@@ -55,7 +55,7 @@
   // compact = the short version used inside the overview cards.
   function redRow(m, i, compact) {
     const d = fx.absent(m);
-    const call = '<a class="icon-btn" href="tel:' + esc(m.phone.replace(/[^\d+]/g, '')) + '" aria-label="Call ' + esc(m.name) + ' on ' + esc(m.phone) + '" title="Call ' + esc(m.phone) + '">' + icon('phone') + '</a>';
+    const call = '<a class="icon-btn" data-act="call" data-id="' + m.id + '" href="tel:' + esc(m.phone.replace(/[^\d+]/g, '')) + '" aria-label="Call ' + esc(m.name) + ' on ' + esc(m.phone) + '" title="Call ' + esc(m.phone) + '">' + icon('phone') + '</a>';
     const wa = '<button type="button" class="icon-btn wa-ic" data-act="wa" data-id="' + m.id + '" aria-label="WhatsApp ' + esc(m.name) + '" title="WhatsApp">' + icon('chat') + '</button>';
     return '<div class="row' + (m.contacted ? ' done' : '') + '" style="--i:' + i + '">' + av(m) +
       '<div class="who"><b>' + esc(m.name) + '</b><small>Last visit ' + U.date(fx.last(m) || m.joined) + (compact ? '' : ' · ' + esc(S.plan(m.plan).name) + ' · <span class="nowrap">' + esc(m.phone) + '</span>') + '</small></div>' +
@@ -87,7 +87,7 @@
   }
   function leadRow(l, i, compact) {
     const [cls, when] = leadWhen(l), by = l.by ? S.member(l.by) : null;
-    const call = '<a class="icon-btn" href="tel:' + esc(l.phone.replace(/[^\d+]/g, '')) + '" aria-label="Call ' + esc(l.name) + ' on ' + esc(l.phone) + '" title="Call ' + esc(l.phone) + '">' + icon('phone') + '</a>';
+    const call = '<a class="icon-btn" data-act="call" data-lid="' + l.id + '" href="tel:' + esc(l.phone.replace(/[^\d+]/g, '')) + '" aria-label="Call ' + esc(l.name) + ' on ' + esc(l.phone) + '" title="Call ' + esc(l.phone) + '">' + icon('phone') + '</a>';
     const wa = '<button type="button" class="icon-btn wa-ic" data-act="leadWa" data-lid="' + l.id + '" aria-label="WhatsApp ' + esc(l.name) + '" title="WhatsApp">' + icon('chat') + '</button>';
     const open = l.stage === 'new' || l.stage === 'trial';
     const lost = open ? '<button type="button" class="icon-btn" data-act="lost" data-lid="' + l.id + '" aria-label="Mark ' + esc(l.name) + ' as not interested" title="Not interested">' + icon('x') + '</button>' : '';
@@ -96,7 +96,7 @@
       : l.stage === 'lost' ? '<button type="button" class="btn sm ghost" data-act="reopen" data-lid="' + l.id + '">Reopen</button>'
       : '<span class="tag active">' + icon('check') + esc(l.member || 'Member') + '</span>';
     return '<div class="row' + (l.stage === 'lost' ? ' done' : '') + '" style="--i:' + i + '">' + av(l) +
-      '<div class="who"><b>' + esc(l.name) + '</b><small>' + esc(l.source) + (by ? ' from ' + esc(U.first(by.name)) : '') + ' · ' + esc(l.goal) + (compact ? '' : ' · ' + rel(l.created).toLowerCase()) + '</small></div>' +
+      '<div class="who"><b>' + esc(l.name) + '</b><small>' + esc(l.source) + (by ? ' from ' + esc(U.first(by.name)) : '') + ' · ' + esc(l.goal) + (compact ? '' : ' · ' + rel(l.created).toLowerCase() + ' · <span class="nowrap">' + esc(l.phone) + '</span>') + '</small></div>' +
       '<span class="days ' + cls + '">' + when + '</span>' +
       '<div class="acts">' + (compact ? wa : call + wa + lost + next) + '</div></div>';
   }
@@ -472,6 +472,7 @@
     if (b.dataset.leadf) { leadF = b.dataset.leadf; return body(true); }
     const id = b.dataset.id, m = id ? S.member(id) : null, l = b.dataset.lid ? S.lead(b.dataset.lid) : null;
     switch (b.dataset.act) {
+      case 'call': { const who = m || l; if (who) U.toast('Calling ' + who.name + ' · ' + who.phone); break; }
       case 'wa':
         U.waModal(m, nudgeText(m), () => { S.setContacted(id, true); refresh(); U.toast(U.first(m.name) + ' marked as contacted'); });
         break;
