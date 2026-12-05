@@ -25,9 +25,10 @@
     ['bday', 'Birthday', 'Birthday wish'],
     ['enquiry', 'Enquiry reply', 'First reply to someone who asked about joining'],
     ['trial', 'Trial booked', 'Confirms a free trial time'],
+    ['refer', 'Referral thank-you', 'When a friend a member referred joins, with their free days'],
   ];
-  const VARS = { name: 'First name', gym: 'Gym name', days: 'Days since last visit', date: 'Plan end date', plan: 'Plan name', amount: 'Amount paid', item: 'What they paid for', link: 'Their app link', price: 'Lowest plan price', time: 'Trial date and time' };
-  const MSG_VARS = { missed: ['name', 'gym', 'days', 'date'], renew: ['name', 'gym', 'plan', 'date', 'link'], welcome: ['name', 'gym', 'plan', 'date', 'link'], pass: ['name', 'gym', 'link'], receipt: ['name', 'gym', 'amount', 'item', 'date', 'link'], bday: ['name', 'gym'], enquiry: ['name', 'gym', 'price'], trial: ['name', 'gym', 'time'] };
+  const VARS = { name: 'First name', gym: 'Gym name', days: 'Days since last visit', date: 'Plan end date', plan: 'Plan name', amount: 'Amount paid', item: 'What they paid for', link: 'Their app link', price: 'Lowest plan price', time: 'Trial date and time', friend: 'Friend who joined', free: 'Free days given' };
+  const MSG_VARS = { missed: ['name', 'gym', 'days', 'date'], renew: ['name', 'gym', 'plan', 'date', 'link'], welcome: ['name', 'gym', 'plan', 'date', 'link'], pass: ['name', 'gym', 'link'], receipt: ['name', 'gym', 'amount', 'item', 'date', 'link'], bday: ['name', 'gym'], enquiry: ['name', 'gym', 'price'], trial: ['name', 'gym', 'time'], refer: ['name', 'gym', 'friend', 'free', 'date', 'link'] };
   const OK = '<div class="ok-big"><svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="25"/><path d="M15 27l7 7 15-16"/></svg></div>';
 
   let host = null, sec = 'today', unlocked = false, pendingIn = null, wiz = null;
@@ -420,8 +421,11 @@
       ['Member since', dateY(m.joined)],
       ['Phone', esc(m.phone || '—')],
       ['Birthday', m.dob ? date(S.fromIso(m.dob), { day: 'numeric', month: 'long' }) : '—'],
-      ['Goal', esc(m.goal || '—')],
+      ['Goal', m.body ? esc(CB.goal.line(m.body)) : esc(m.goal || '—')],
     ];
+    if (m.ref) { const rb = S.member(m.ref); facts.push(['Referred by', rb ? '<button class="link" type="button" data-pa="ref">' + esc(rb.name) + '</button>' : esc(m.ref) + ' <small>No longer a member</small>']); }
+    if (m.refs.length) { const days = m.refs.reduce((n, x) => n + (x.d || 0), 0); facts.push(['Friends referred', m.refs.length + (days ? ' <small>' + plural(days, 'free day') + ' earned</small>' : '')]); }
+    const gr = m.body ? CB.goal.calc(m.body) : null;
     const inT = fx.inToday(m);
     const waKey = st === 'away' ? 'missed' : st === 'ending' || st === 'expired' ? 'renew' : 'pass';
     const body =
@@ -437,6 +441,8 @@
       (m.notes ? '<p class="pf-notes">' + icon('edit') + '<span>' + esc(m.notes) + '</span></p>' : '') +
       '<h4 class="pf-h">Member app</h4><p class="muted sm">Send ' + esc(first(m.name)) + ' a personal link with their pass, plan dates and prices. They can pay you by UPI from it.</p>' +
       '<div class="pf-row"><button class="btn wa sm" type="button" data-pa="link">' + icon('link') + ' Send app link</button><button class="btn ghost sm" type="button" data-pa="preview">' + icon('eye') + ' Preview their app</button></div>' +
+      '<h4 class="pf-h">Goal plan</h4><p class="muted sm">' + (gr ? esc(CB.goal.title(m.body)) + ' · ' + gr.kcal.toLocaleString('en-IN') + ' kcal and ' + gr.protein + ' g protein a day · made ' + date(S.fromIso(m.body.at)) : 'Work out the calories and protein ' + esc(first(m.name)) + ' needs each day for their goal, and when they can reach it. It shows in their app.') + '</p>' +
+      '<div class="pf-row"><button class="btn sm" type="button" data-pa="goal">' + icon('target') + ' ' + (gr ? 'Open goal plan' : 'Make a goal plan') + '</button></div>' +
       '<h4 class="pf-h">Payments</h4>' +
       (pays.length ? '<div class="pay-list">' + pays.slice(0, 6).map(payRow).join('') + '</div>' + (pays.length > 6 ? '<p class="fine">' + (pays.length - 6) + ' older payments are in Money.</p>' : '') : '<p class="muted sm">No payments recorded yet.</p>') +
       '<div class="pf-more">' +
@@ -462,6 +468,8 @@
           case 'edit': editModal(id); break;
           case 'delete': U.confirm({ title: 'Delete ' + m.name + '?', text: 'Their details and visits are removed from this device. Payments stay in Money so your totals don’t change. This can’t be undone.', ok: 'Delete member', danger: true, onOk: () => { S.deleteMember(id); U.toast(m.name + ' deleted'); refresh(); } }); break;
           case 'payEdit': payEditModal(b.dataset.pid, back); break;
+          case 'goal': goalModal('m', id, back); break;
+          case 'ref': if (S.member(m.ref)) profile(m.ref); break;
         }
       });
     }, { focus: false, cls: 'sheet' });
@@ -510,6 +518,8 @@
         '<label class="fld"><span>Mobile number</span><input name="phone" type="tel" inputmode="tel" maxlength="16" autocomplete="off" value="' + esc(pre.phone || '') + '"></label></div>' +
         '<label class="fld"><span>Plan</span><select name="plan">' + pl.map((p) => '<option value="' + p.id + '"' + (p.id === pick ? ' selected' : '') + '>' + esc(p.name) + ' · ' + plural(p.months, 'month') + ' · ' + money(p.price) + '</option>').join('') + '</select></label>' +
         '<div class="two"><label class="fld"><span>Plan starts</span><input type="date" name="start" value="' + S.iso(Date.now()) + '"></label><div class="fld"><span>Valid till</span><b class="py-end" id="adEnd"></b></div></div>' +
+        '<div class="ref-f">' + (pre.ref ? '' : '<button class="link add-ref" type="button" id="adRefOpen">' + icon('gift') + ' Referred by a member?</button>') +
+          '<div class="fld" id="adRefBox"' + (pre.ref ? '' : ' hidden') + '><span>Referred by</span><div id="adRef"></div><small class="ref-note" id="adRefNote"></small></div></div>' +
         '<label class="check"><input type="checkbox" name="pay" checked><span>Record the payment now</span></label>' +
         '<div id="adPay"><div class="two"><label class="fld"><span>Amount (₹)</span><input name="amount" inputmode="numeric" maxlength="7"></label><label class="fld"><span>Paid on</span><input type="date" name="day" value="' + S.iso(Date.now()) + '"></label></div>' +
         '<div class="fld"><span>Paid by</span>' + seg('method', METHOD_OPTS, method) + '</div></div>' +
@@ -522,14 +532,24 @@
         '<div class="modal-actions"><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn primary" type="submit" id="adGo">' + icon('check') + ' Add member</button></div>' +
       '</form>',
       (card, close) => {
-        const f = $('#fAdd', card), el = f.elements;
-        let dupOk = false;
+        const f = $('#fAdd', card), el = f.elements, R = S.state.rules;
+        let dupOk = false, getRef = () => '';
         const upd = (amt) => {
-          const p = S.plan(el.plan.value), s = S.fromIso(el.start.value);
-          $('#adEnd', card).textContent = p && s != null ? dateY(S.endFor(s, p.months)) : '—';
+          const p = S.plan(el.plan.value), s = S.fromIso(el.start.value), bonus = getRef() && R.friendDays > 0 ? R.friendDays : 0;
+          $('#adEnd', card).innerHTML = p && s != null ? dateY(S.addDays(S.endFor(s, p.months), bonus)) + (bonus ? '<small>+' + bonus + ' free days</small>' : '') : '—';
           if (amt && p) el.amount.value = p.price;
           $('#adPay', card).hidden = !el.pay.checked;
         };
+        // Who referred them, and what each side gets.
+        getRef = refPicker($('#adRef', card), pre.ref, (mid) => {
+          const by = mid && S.member(mid), note = $('#adRefNote', card);
+          note.textContent = !by ? '' : R.referDays > 0 || R.friendDays > 0 ?
+            [R.referDays > 0 ? first(by.name) + ' gets ' + plural(R.referDays, 'free day') + ' on their plan.' : '', R.friendDays > 0 ? 'The new member gets ' + plural(R.friendDays, 'free day') + ' too.' : ''].join(' ').trim() :
+            'Saved on both profiles. Free days for referrals are off in Settings.';
+          upd(false);
+        });
+        const open = $('#adRefOpen', card);
+        if (open) open.addEventListener('click', () => { open.hidden = true; $('#adRefBox', card).hidden = false; const q = $('#adRef input', card); if (q) q.focus(); });
         el.plan.addEventListener('change', () => upd(true));
         el.start.addEventListener('input', () => upd(false));
         el.start.addEventListener('change', () => upd(false));
@@ -549,11 +569,11 @@
           if (same && !dupOk) { dupOk = true; $('#adGo', card).innerHTML = icon('check') + ' Add anyway'; return err(same.name + ' (' + same.id + ') already has this number. Check it isn’t the same person, then press Add anyway.'); }
           const day = S.fromIso(el.day.value);
           const how = ($('input[name=method]:checked', card) || {}).value || 'cash';
-          const r = S.addMember({ name, phone, planId: el.plan.value, start, pay: el.pay.checked, amount, method: how, payDay: day, dob: el.dob.value, goal: el.goal.value, notes: el.notes.value, leadId: pre.leadId });
+          const r = S.addMember({ name, phone, planId: el.plan.value, start, pay: el.pay.checked, amount, method: how, payDay: day, dob: el.dob.value, goal: el.goal.value, notes: el.notes.value, leadId: pre.leadId, ref: getRef() });
           if (el.pay.checked) U.setPref('paym', how);
           U.setPref('aplan', el.plan.value);
           refresh();
-          addedView(card, close, r.m);
+          addedView(card, close, r.m, r.reward);
         });
       }, { focus: true });
   }
@@ -568,9 +588,11 @@
     const own = S.state.plans.find((p) => p.active);
     return own ? own.id : pl[0].id;
   }
-  function addedView(card, close, m) {
-    $('.modal-body', card).innerHTML = '<div class="ok-wrap">' + OK + '<b class="ok-t">' + esc(first(m.name)) + ' is added</b><p class="muted">' + esc(m.planName) + ' plan · valid till ' + dateY(m.expiry) + ' · member ID ' + m.id + '</p>' +
+  function addedView(card, close, m, reward) {
+    $('.modal-body', card).innerHTML = '<div class="ok-wrap">' + OK + '<b class="ok-t">' + esc(first(m.name)) + ' is added</b><p class="muted">' + esc(m.planName) + ' plan · valid till ' + dateY(m.expiry) + (m.bonus ? ' with ' + plural(m.bonus, 'free day') : '') + ' · member ID ' + m.id + '</p>' +
+      (reward ? '<div class="ref-done">' + icon('gift') + '<div><b>' + esc(reward.m.name) + (reward.days ? ' gets ' + plural(reward.days, 'free day') : ' referred ' + esc(first(m.name))) + '</b><small>' + (reward.days ? 'For referring ' + esc(first(m.name)) + '. Their plan is now valid till ' + dateY(reward.m.expiry) + '.' : 'Saved on both profiles.') + '</small></div></div>' : '') +
       '<div class="ok-acts col"><button class="btn wa" type="button" data-ok="welcome">' + icon('chat') + ' Send welcome and app link</button>' +
+      (reward && reward.days ? '<button class="btn wa" type="button" data-ok="thank">' + icon('gift') + ' Thank ' + esc(first(reward.m.name)) + ' on WhatsApp</button>' : '') +
       (S.sod(m.start) <= S.sod(Date.now()) ? '<button class="btn primary" type="button" data-ok="checkin">' + icon('check') + ' Check in now</button>' : '') +
       '<div class="ok-row"><button class="btn ghost" type="button" data-ok="another">' + icon('plus') + ' Add another</button><button class="btn ghost" type="button" data-ok="done">Done</button></div></div></div>';
     $('#modalTitle', card).textContent = 'Member added';
@@ -579,10 +601,95 @@
       const b = e.target.closest('[data-ok]');
       if (!b) return;
       if (b.dataset.ok === 'welcome') sendMsg(m, 'welcome');
+      if (b.dataset.ok === 'thank') sendMsg(reward.m, 'refer', null, { friend: first(m.name), free: reward.days });
       if (b.dataset.ok === 'checkin') { close(); doCheckIn(m.id); }
       if (b.dataset.ok === 'another') addModal();
       if (b.dataset.ok === 'done') close();
     });
+  }
+
+  /* Pick the member who referred someone: a search box, or the chosen member with Remove.
+     Returns a function that gives the chosen member ID ('' for none). */
+  function refPicker(box, mid, onChange) {
+    let cur = mid && S.member(mid) ? mid : '';
+    const paint2 = (focus) => {
+      const m = cur && S.member(cur);
+      if (m) box.innerHTML = '<div class="py-who">' + av(m.name) + '<span class="who"><b>' + esc(m.name) + '</b><small>' + m.id + ' · ' + esc(m.planName) + '</small></span><button class="link" type="button" data-rf="clear">Remove</button></div>';
+      else {
+        box.innerHTML = '<span class="search sm">' + icon('search') + '<input type="search" data-rf="q" placeholder="Search name, phone or member ID" autocomplete="off" aria-label="Member who referred them"></span><div class="py-res" data-rf="res"></div>';
+        if (focus) setTimeout(() => { const q = $('[data-rf=q]', box); if (q) q.focus(); }, 30);
+      }
+      if (onChange) onChange(cur);
+    };
+    const results = (q) => S.search(q).slice(0, 4);
+    box.addEventListener('input', (e) => {
+      if (e.target.dataset.rf !== 'q') return;
+      const v = e.target.value, res = results(v);
+      $('[data-rf=res]', box).innerHTML = res.map((m) => '<button class="py-pick" type="button" data-rf="pick" data-mid="' + m.id + '">' + av(m.name) + '<span class="who"><b>' + esc(m.name) + '</b><small>' + m.id + ' · ' + esc(endText(m)) + '</small></span></button>').join('') || (v.trim() ? '<p class="muted sm">No member found.</p>' : '');
+    });
+    // Enter picks the only match instead of sending the form.
+    box.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || e.target.dataset.rf !== 'q') return;
+      e.preventDefault();
+      const res = results(e.target.value);
+      if (res.length === 1) { cur = res[0].id; paint2(); }
+    });
+    box.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-rf]');
+      if (!b || b.tagName === 'INPUT') return;
+      if (b.dataset.rf === 'pick') { cur = b.dataset.mid; paint2(); }
+      if (b.dataset.rf === 'clear') { cur = ''; paint2(true); }
+    });
+    paint2();
+    return () => cur;
+  }
+
+  /* The goal calculator for a member (kind 'm') or an enquiry (kind 'l'). The plan is saved on them,
+     and a member sees it in their app the next time they open their link. */
+  const GOAL_KEY = { 'Weight loss': 'lose', 'Muscle gain': 'gain', Strength: 'gain' };
+  function ageOf(dob) {
+    const b = S.fromIso(dob);
+    if (b == null) return '';
+    const d = new Date(b), n = new Date();
+    const a = n.getFullYear() - d.getFullYear() - (n < new Date(n.getFullYear(), d.getMonth(), d.getDate()) ? 1 : 0);
+    return a >= 14 && a <= 80 ? a : '';
+  }
+  function goalModal(kind, id, back) {
+    const G = CB.goal, isM = kind === 'm', p = isM ? S.member(id) : S.lead(id);
+    if (!p) return;
+    const base = p.body || { g: GOAL_KEY[p.goal] || (p.goal ? 'fit' : 'lose'), a: isM ? ageOf(p.dob) : '' };
+    U.modal('Goal plan for ' + first(p.name),
+      '<p class="muted">' + (isM ? 'What ' + esc(first(p.name)) + ' needs each day to reach their goal. It’s saved on their profile and shows in their app after you send their link.' : 'Show ' + esc(first(p.name)) + ' what they can achieve at your gym, then send the plan on WhatsApp.') + '</p>' +
+      '<div id="gmOut"></div><h4 class="pf-h" id="gmFormH"' + (p.body ? '' : ' hidden') + '>Change the details</h4>' +
+      G.form('gmForm', base, { other: true, cancel: !!back, submit: 'Work out the plan' }),
+      (card, close) => {
+        const f = $('#gmForm', card), out = $('#gmOut', card);
+        G.wire(f);
+        card.addEventListener('click', (e) => { if (e.target.closest('[data-gcancel]')) back(); });
+        const show = (v, scroll) => {
+          const r = G.calc(v);
+          out.innerHTML = '<div class="gm-res"><h4 class="pf-h">' + esc(G.title(v)) + (r.weeks ? '<small>by about ' + dateY(r.by) + '</small>' : '') + '</h4>' + G.plan(v, r) + G.bodyCard(v, r) +
+            '<div class="modal-actions"><button class="btn wa" type="button" id="gmSend">' + icon('chat') + ' Send to ' + esc(first(p.name)) + '</button></div></div>';
+          $('#gmFormH', card).hidden = false;
+          G.animate(out);
+          $('#gmSend', out).addEventListener('click', () => {
+            const text = 'Hi ' + first(p.name) + ', here’s your goal plan from ' + S.state.gym.name + '.\n' + G.text(v, r) + '\n' + (isM ? 'Your app has your plan and a weight log: ' + S.passLink(id) : 'Come for a free trial workout this week and we’ll help you start.');
+            U.msgModal({ title: 'Send the goal plan', who: p.name, phone: p.phone, num: waNumFor(p.phone), text });
+          });
+          if (scroll) { const sc = card; sc.scrollTo({ top: Math.max(0, out.offsetTop - 70), behavior: U.reduced() ? 'auto' : 'smooth' }); }
+        };
+        f.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const x = G.read(f);
+          if (!x.v) { G.showErr(f, x); return; }
+          $('[data-gerr]', f).textContent = '';
+          const b = isM ? S.setBody(id, x.v) : S.setLeadBody(id, x.v);
+          refresh();
+          show(b || x.v, true);
+          U.toast('Goal plan saved for ' + first(p.name));
+        });
+        if (p.body) show(p.body, false);
+      }, { focus: false, cls: 'sheet' });
   }
 
   function editModal(id) {
@@ -780,7 +887,8 @@
         empty('inbox', vs.leadF === 'new' ? 'When someone calls, walks in or messages about joining, add them here so nobody is forgotten.' : 'Nobody here yet.', vs.leadF === 'new' ? btn('addLead', 'Add enquiry', 'plus', 'primary') : ''));
   }
   function leadRow(l, i, acts) {
-    let sub = esc(l.source) + ' · ' + U.ago(l.t);
+    const by = l.ref && S.member(l.ref);
+    let sub = (by ? 'Friend of ' + esc(by.name) : esc(l.source)) + ' · ' + U.ago(l.t);
     if (l.stage === 'trial' && l.trialAt) sub = 'Trial ' + (S.sod(l.trialAt) === S.sod(Date.now()) ? 'today' : date(l.trialAt, { weekday: 'short', day: 'numeric', month: 'short' })) + ' at ' + time(l.trialAt);
     if (l.stage === 'new' && l.contacted) sub += ' · replied ' + U.ago(l.contacted);
     if (l.note) sub += ' · ' + esc(l.note);
@@ -795,9 +903,9 @@
   function leadModal(id) {
     const l = S.lead(id);
     if (!l) return;
-    const stage = STAGES.find((s) => s[0] === l.stage)[1];
+    const stage = STAGES.find((s) => s[0] === l.stage)[1], by = l.ref && S.member(l.ref);
     U.modal(l.name,
-      '<p class="muted">' + esc(l.phone || 'No phone') + ' · ' + esc(l.source) + ' · added ' + U.ago(l.t) + '</p>' +
+      '<p class="muted">' + esc(l.phone || 'No phone') + ' · ' + (by ? 'Friend of ' + esc(by.name) : esc(l.source)) + ' · added ' + U.ago(l.t) + '</p>' +
       '<dl class="facts"><div><dt>Stage</dt><dd>' + stage + '</dd></div><div><dt>Trial</dt><dd>' + (l.trialAt ? date(l.trialAt, { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + time(l.trialAt) : '—') + '</dd></div>' +
       '<div><dt>Last reply</dt><dd>' + (l.contacted ? U.ago(l.contacted) : 'Not yet') + '</dd></div><div><dt>Note</dt><dd>' + esc(l.note || '—') + '</dd></div></dl>' +
       '<div class="pf-acts">' + (ex() || !S.waNum(l.phone) ? '<button class="btn" type="button" data-la="nocall">' + icon('phone') + ' Call</button>' : '<a class="btn" href="tel:+' + S.waNum(l.phone) + '" data-la="call">' + icon('phone') + ' Call</a>') +
@@ -805,6 +913,7 @@
         (l.stage === 'joined' ? '' : '<button class="btn" type="button" data-la="trial">' + icon('calendar') + ' ' + (l.trialAt ? 'Change trial' : 'Book trial') + '</button><button class="btn primary" type="button" data-la="join">' + icon('userPlus') + ' Joined</button>') + '</div>' +
       '<div class="pf-more">' + (l.stage === 'lost' || l.stage === 'joined' ? '' : '<button class="btn sm ghost" type="button" data-la="lost">' + icon('x') + ' Not interested</button>') +
         (l.stage === 'new' ? '' : '<button class="btn sm ghost" type="button" data-la="back">' + icon('undo') + ' Move to new</button>') +
+        '<button class="btn sm ghost" type="button" data-la="goal">' + icon('target') + ' Goal plan</button>' +
         '<button class="btn sm ghost" type="button" data-la="edit">' + icon('edit') + ' Edit</button><button class="btn sm danger" type="button" data-la="del">' + icon('trash') + ' Delete</button></div>',
       (card, close) => card.addEventListener('click', (e) => {
         const b = e.target.closest('[data-la]');
@@ -814,7 +923,8 @@
           case 'nocall': U.toast(ex() ? 'Example enquiry: there’s no real number to call' : 'No phone number saved', 'warn'); break;
           case 'wa': sendLeadMsg(l, l.stage === 'trial' ? 'trial' : 'enquiry', () => { S.leadContacted(id); refresh(); }); break;
           case 'trial': trialModal(id); break;
-          case 'join': addModal({ name: l.name, phone: l.phone, leadId: id }); break;
+          case 'join': addModal({ name: l.name, phone: l.phone, leadId: id, ref: l.ref }); break;
+          case 'goal': goalModal('l', id, () => leadModal(id)); break;
           case 'lost': S.setLeadStage(id, 'lost'); U.toast(first(l.name) + ' moved to Not interested'); refresh(); close(); break;
           case 'back': S.setLeadStage(id, 'new'); refresh(); close(); break;
           case 'edit': leadForm(id); break;
@@ -823,20 +933,24 @@
       }), { focus: false, cls: 'sheet' });
   }
   function leadForm(id) {
-    const l = id ? S.lead(id) : { name: '', phone: '', source: 'Walk-in', note: '' };
+    const l = id ? S.lead(id) : { name: '', phone: '', source: 'Walk-in', note: '', ref: '' };
     U.modal(id ? 'Edit enquiry' : 'Add an enquiry',
       '<form class="form" id="fLead" novalidate><div class="two"><label class="fld"><span>Name</span><input name="name" maxlength="60" value="' + esc(l.name) + '"></label>' +
         '<label class="fld"><span>Mobile number</span><input name="phone" type="tel" inputmode="tel" maxlength="16" value="' + esc(l.phone) + '"></label></div>' +
         '<div class="fld"><span>How did they find you?</span>' + seg('source', S.SOURCES.map((s) => [s, s]), l.source) + '</div>' +
+        '<div class="fld" id="lfRefF"' + (l.source === 'Friend' ? '' : ' hidden') + '><span>Which member sent them? (optional)</span><div id="lfRef"></div></div>' +
         '<label class="fld"><span>Note (optional)</span><input name="note" maxlength="120" value="' + esc(l.note) + '" placeholder="e.g. wants morning batch, asked about PT"></label>' +
         '<p class="err" id="lfErr" role="alert"></p><div class="modal-actions"><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn primary" type="submit">' + (id ? 'Save' : 'Add enquiry') + '</button></div></form>',
       (card, close) => {
         const f = $('#fLead', card), el = f.elements;
+        const getRef = refPicker($('#lfRef', card), l.ref);
+        const src = () => ($('input[name=source]:checked', card) || {}).value || 'Other';
+        f.addEventListener('change', (e) => { if (e.target.name === 'source') $('#lfRefF', card).hidden = src() !== 'Friend'; });
         f.addEventListener('submit', (e) => {
           e.preventDefault();
           if (!el.name.value.trim()) { $('#lfErr', card).textContent = 'Please type their name.'; return; }
           if (el.phone.value.trim() && !S.validPhone(el.phone.value)) { $('#lfErr', card).textContent = 'That number looks too short. Use 10 digits.'; return; }
-          const o = { name: el.name.value, phone: el.phone.value, source: ($('input[name=source]:checked', card) || {}).value || 'Other', note: el.note.value };
+          const o = { name: el.name.value, phone: el.phone.value, source: src(), note: el.note.value, ref: src() === 'Friend' ? getRef() : '' };
           if (id) { S.updateLead(id, o); refresh(); leadModal(id); return; }
           const nl = S.addLead(o);
           vs.leadF = 'new';
@@ -892,7 +1006,7 @@
   /* ---------- Settings ---------- */
   function settingsView() {
     const st = S.state, g = st.gym, R = st.rules;
-    const jump = [['set-gym', 'Gym'], ['set-plans', 'Plans'], ['set-addons', 'Extras'], ['set-rules', 'Reminders'], ['set-msgs', 'Messages'], ['set-pin', 'PIN'], ['set-backup', 'Backup']];
+    const jump = [['set-gym', 'Gym'], ['set-plans', 'Plans'], ['set-addons', 'Extras'], ['set-rules', 'Reminders'], ['set-refer', 'Referrals'], ['set-msgs', 'Messages'], ['set-pin', 'PIN'], ['set-backup', 'Backup']];
     const planRows = S.plans(true).map((p) => setRow(p.name, plural(p.months, 'month') + ' · ' + money(p.price) + (S.saving(p) ? ' · saves ' + money(S.saving(p)) : ''), 'plan', p.id, p.active)).join('');
     const addonRows = st.addons.map((a) => setRow(a.name, S.CATS[a.cat] + ' · ' + money(a.price) + S.UNITS[a.unit], 'addon', a.id, a.active)).join('');
     const num = (n, v, lo, hi) => '<input class="num" name="' + n + '" type="number" inputmode="numeric" min="' + lo + '" max="' + hi + '" value="' + v + '">';
@@ -914,6 +1028,11 @@
         '<label class="rule"><span>Each member can pause up to</span>' + num('pauseDays', R.pauseDays, 0, 120) + '<span>days a year</span></label>' +
         '<label class="check"><input type="checkbox" name="memberPause"' + (R.memberPause ? ' checked' : '') + '><span>Members can ask for a pause from their app</span></label>' +
         '<div class="form-foot"><button class="btn primary" type="submit">Save reminders</button></div></form>') +
+      setCard('set-refer', 'Refer a friend', 'Members invite friends from their app. When a friend joins, choose who sent them in the add-member form, and both get free days. Set 0 for no free days.',
+        '<form class="form" id="fRefer" novalidate>' +
+        '<label class="rule"><span>The member who referred gets</span>' + num('referDays', R.referDays, 0, 60) + '<span>free days on their plan</span></label>' +
+        '<label class="rule"><span>The friend who joins gets</span>' + num('friendDays', R.friendDays, 0, 60) + '<span>free days on their first plan</span></label>' +
+        '<div class="form-foot"><button class="btn primary" type="submit">Save referral rewards</button></div></form>') +
       setCard('set-msgs', 'WhatsApp messages', 'The messages Gymora writes for you. Change them to your own words, or write them in Hindi.',
         '<div class="set-list">' + MSG_INFO.map((x) => '<button class="set-row btn-row" type="button" data-act="msgEdit" data-k="' + x[0] + '"><span class="set-main"><b>' + x[1] + (st.msgs[x[0]] ? ' <em class="tag active">Edited</em>' : '') + '</b><small>' + esc(S.msg(x[0])) + '</small></span>' + icon('chev') + '</button>').join('') + '</div>') +
       setCard('set-pin', 'PIN lock', st.pin ? 'On. The app asks for the PIN when it’s opened in a new tab or window.' : 'Off. Set a PIN if staff or members can see this device.',
@@ -976,7 +1095,7 @@
   function msgEditModal(k) {
     const info = MSG_INFO.find((x) => x[0] === k);
     const g = S.state.gym;
-    const sample = { name: 'Aarav', gym: g.name, days: S.state.rules.awayDays + 2, date: dateY(S.addDays(Date.now(), 40)), plan: (S.plans()[0] || { name: 'Monthly' }).name, amount: money(3300), item: 'Quarterly plan', link: S.appUrl() + '#pass=…', price: money(S.lowestPrice()), time: date(S.addDays(Date.now(), 1), { weekday: 'short', day: 'numeric', month: 'short' }) + ', 6:00 pm' };
+    const sample = { name: 'Aarav', gym: g.name, days: S.state.rules.awayDays + 2, date: dateY(S.addDays(Date.now(), 40)), plan: (S.plans()[0] || { name: 'Monthly' }).name, amount: money(3300), item: 'Quarterly plan', link: S.appUrl() + '#pass=…', price: money(S.lowestPrice()), time: date(S.addDays(Date.now(), 1), { weekday: 'short', day: 'numeric', month: 'short' }) + ', 6:00 pm', friend: 'Rahul', free: S.state.rules.referDays || 7 };
     U.modal(info[1] + ' message',
       '<p class="muted">' + info[2] + '. Words in {curly brackets} are filled in for each person. Tap one to add it.</p>' +
       '<textarea id="meText" rows="5" maxlength="700">' + esc(S.msg(k)) + '</textarea>' +
@@ -1100,7 +1219,7 @@
       case 'leadF': vs.leadF = b.dataset.f; paint(false); break;
       case 'lwa': if (l) sendLeadMsg(l, b.dataset.msg || 'enquiry', () => { S.leadContacted(lid); refresh(); }); break;
       case 'ltrial': if (l) trialModal(lid); break;
-      case 'ljoin': if (l) addModal({ name: l.name, phone: l.phone, leadId: lid }); break;
+      case 'ljoin': if (l) addModal({ name: l.name, phone: l.phone, leadId: lid, ref: l.ref }); break;
       case 'lback': S.setLeadStage(lid, 'new'); refresh(); break;
       case 'lmember': if (l && l.mid) profile(l.mid); break;
       // money
@@ -1165,6 +1284,13 @@
       U.toast('Gym details saved');
       draw();
       requestAnimationFrame(() => { const c = document.getElementById('set-gym'); if (c) c.scrollIntoView({ block: 'start' }); });
+    }
+    if (f.id === 'fRefer') {
+      const el = f.elements;
+      S.saveRules({ referDays: el.referDays.value, friendDays: el.friendDays.value });
+      U.toast('Referral rewards saved');
+      paint(false);
+      requestAnimationFrame(() => { const c = document.getElementById('set-refer'); if (c) c.scrollIntoView({ block: 'start' }); });
     }
     if (f.id === 'fRules') {
       const el = f.elements;

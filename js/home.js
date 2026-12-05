@@ -46,7 +46,7 @@
         '<span class="kicker"><b>' + CB.brand.name + '</b> Gym software for India</span>' +
         '<h1><span class="line"><span>Keep your</span></span><span class="line"><span>members</span></span><span class="line"><span>coming</span></span><span class="line"><span>back.</span></span></h1>' +
         '<p class="lead">Gymora shows you who stopped coming, whose plan is ending and who asked about joining. Call, renew or reply in one tap. Your members get their own app on a WhatsApp link.</p>' +
-        '<div class="cta-row"><a class="btn primary lg" href="#owner">Set up your gym, free ' + icon('arrow') + '</a><button class="btn ghost lg" type="button" data-act="example">See an example gym</button></div>' +
+        '<div class="cta-row"><a class="btn primary lg" href="#owner">Set up your gym ' + icon('arrow') + '</a><button class="btn ghost lg" type="button" data-act="example">See an example gym</button></div>' +
         '<div class="ticks"><span>' + icon('check') + 'Works on any phone or laptop</span><span>' + icon('check') + 'UPI payments go straight to you</span><span>' + icon('check') + 'Your plans, your prices</span></div>' +
       '</div>' +
       '<div class="hero-vis"><div class="tilt" id="heroTilt"><div class="floaty">' + phone(scrToday(st), 'hero-phone') + '</div></div>' +
@@ -55,13 +55,13 @@
         '<div class="fcard f3"><span class="fdot wa">' + icon('chat') + '</span><div><b>Reminder sent</b><small>Written for you on WhatsApp</small></div></div>' +
       '</div></div>' +
       '<div class="wrap"><div class="hero-stats rv">' +
-        '<div><b>2 min</b><span>to set up your gym</span></div><div><b>₹0</b><span>to start</span></div>' +
+        '<div><b>2 min</b><span>to set up your gym</span></div><div><b>₹999</b><span>a month, all included</span></div>' +
         '<div><b>0</b><span>apps to install</span></div><div><b>1 link</b><span>for each member’s app</span></div>' +
       '</div></div></section>';
   }
 
   function marquee() {
-    const words = ['Check-ins', 'Renewal reminders', 'UPI payments', 'WhatsApp messages', 'Enquiries', 'Free trials', 'Member app', 'Personal training', 'Diet plans', 'Pause plans', 'Birthdays', 'Money by month', 'Backups'];
+    const words = ['Check-ins', 'Renewal reminders', 'UPI payments', 'WhatsApp messages', 'Enquiries', 'Free trials', 'Member app', 'Goal calculator', 'Refer a friend', 'Personal training', 'Diet plans', 'Pause plans', 'Birthdays', 'Money by month', 'Backups'];
     const row = (hide) => '<div class="marquee-set"' + (hide ? ' aria-hidden="true"' : '') + '>' + words.map((w) => '<span>' + w + '</span>').join('') + '</div>';
     return '<div class="marquee"><div class="marquee-track">' + row(false) + row(true) + '</div></div>';
   }
@@ -82,7 +82,7 @@
     const steps = [
       ['gear', 'You set up your gym', 'Open Gymora on your phone or laptop. Add your gym’s name, plans, prices and UPI ID. It takes about two minutes, and you can change anything later in Settings.', ['Your own plans and prices', 'Extras like PT and diet plans', 'PIN lock for the front desk'], ''],
       ['scan', 'Your desk runs the day', 'Check members in by name, or scan the pass on their phone. Record payments by cash or UPI. Each morning, Today shows who to call, who to renew and who to reply to.', ['Check-in in one tap', 'WhatsApp messages written for you', 'Money for every month'], ''],
-      ['user', 'Members get their own app', 'Send each member their link on WhatsApp. They see their check-in pass, plan dates and your prices, and pay you by UPI. No download, no password.', ['QR check-in pass', 'Renew and pay by UPI', 'Your extras, with prices'], '<button class="more-go" type="button" data-act="memberEx">See a member’s app ' + icon('arrow') + '</button>'],
+      ['user', 'Members get their own app', 'Send each member their link on WhatsApp. They see their check-in pass, plan dates and your prices, pay you by UPI, and plan their fitness goal. No download, no password.', ['QR check-in pass', 'Renew and pay by UPI', 'Goal calculator and referrals'], '<button class="more-go" type="button" data-act="memberEx">See a member’s app ' + icon('arrow') + '</button>'],
     ];
     return '<section class="band how-band" id="how"><div class="wrap">' +
       '<div class="sec-h rv"><span class="eyebrow">How it works</span><h2>One link for you, your desk and your members</h2><p>Everyone opens the same Gymora website. You and your staff see the gym’s app; each member sees only their own.</p></div>' +
@@ -118,6 +118,10 @@
     const L = ex.leads, all = L.length, trial = L.filter((l) => l.stage === 'trial' || l.stage === 'joined').length, joined = L.filter((l) => l.stage === 'joined').length;
     const pz = ex.members.find(fx.paused), bd = st.bdays[0];
     const line = (lead, title, sub, tail) => '<div class="mini-line">' + lead + '<span class="ml-t"><b>' + title + '</b><small>' + sub + '</small></span>' + (tail || '') + '</div>';
+    // The example member's goal plan, eight weeks in, and the example gym's referrals.
+    const me = ex.members[0], G = CB.goal, gv = me.body, gnow = gv.w - 3.6, gr = G.calc(gv, gnow), gpct = Math.round((gv.w - gnow) / (gv.w - gv.t) * 100);
+    const refs = ex.members.filter((m) => m.ref).map((m) => ({ m, by: ex.members.find((x) => x.id === m.ref) })).filter((x) => x.by);
+    const days = ex.rules.referDays;
     return '<section class="band" id="more"><div class="wrap">' +
       '<div class="sec-h rv"><span class="eyebrow">Also in Gymora</span><h2>The small jobs that keep a gym full</h2></div>' +
       '<div class="bento">' +
@@ -132,6 +136,12 @@
         '<article class="card glow rv" style="--d:2"><span class="leak-ic">' + icon('pause') + '</span><h3>Pauses and birthdays</h3><p>Travelling members pause instead of quitting. Birthdays this week come with a wish ready to send.</p>' +
           '<div class="mini-stack">' + (pz ? line('<span class="tag paused">' + icon('pause') + 'Paused</span>', esc(short(pz.name)), 'Back ' + U.date(pz.frozen.until)) : '') +
           (bd ? line('<span class="pz-ic sm">' + icon('cake') + '</span>', esc(short(bd.m.name)), 'Turns ' + fx.turning(bd.m) + ' ' + (S.diffDays(Date.now(), bd.t) === 0 ? 'today' : U.date(bd.t, { weekday: 'long' })), '<span class="ml-btn wa">' + icon('chat') + 'Wish</span>') : '') + '</div></article>' +
+        '<article class="card glow b-wide rv"><span class="leak-ic">' + icon('target') + '</span><h3>A goal calculator for every member</h3><p>Members choose a goal and see what to eat each day, how much protein they need and when they’ll reach their target. Trainers can make the plan for them, too.</p>' +
+          '<div class="mini-goal"><div class="mg-k"><b>' + gr.kcal.toLocaleString('en-IN') + '</b><span>kcal a day</span></div>' +
+          '<div class="mg-m"><span><i class="p"></i>' + gr.protein + ' g protein</span><span><i class="c"></i>' + gr.carbs + ' g carbs</span><span><i class="f"></i>' + gr.fat + ' g fat</span></div>' +
+          '<div class="mg-p"><span>' + G.kg(gv.w) + '</span><i style="--p:' + gpct + '%"><em>' + G.kg(gnow) + '</em></i><span>' + G.kg(gv.t) + '</span></div></div></article>' +
+        '<article class="card glow b-wide rv" style="--d:1"><span class="leak-ic">' + icon('gift') + '</span><h3>Refer a friend, ' + days + ' days free</h3><p>Members invite friends from their app. When a friend joins, both get free days on their plan. You choose how many in Settings.</p>' +
+          '<div class="mini-stack">' + refs.map((x) => line('<i class="av">' + esc(U.initials(x.by.name)) + '</i>', esc(short(x.by.name)) + ' brought ' + esc(short(x.m.name)), 'Joined ' + U.rel(x.m.joined), '<span class="ml-btn">' + icon('gift') + '+' + days + ' days each</span>')).join('') + '</div></article>' +
       '</div></div></section>';
   }
 
@@ -150,15 +160,12 @@
   }
 
   function pricing() {
-    const tiers = [
-      { name: 'Free', price: '₹0', per: '', for: 'Everything you need to run one gym', pts: ['Unlimited members', 'Check-ins, renewals and enquiries', 'UPI payments and receipts', 'A member app link for everyone', 'Your own plans, prices and extras', 'Backup and restore'], hot: true },
-      { name: 'Pro', price: '₹999', per: '/month', for: 'For busy gyms with staff', pts: ['Everything in Free', 'Use on many phones and laptops at once', 'Reminders sent on WhatsApp automatically', 'A login for each staff member', 'Online payments and auto-renewal'] },
-    ];
+    const pts = ['Unlimited members', 'Check-ins with a QR pass', 'Renewal and missed-visit reminders', 'UPI payments and receipts', 'Enquiries and free trials', 'A member app for everyone', 'Goal calculator for members', 'Refer a friend rewards', 'Your own plans, prices and extras', 'Money by month and backups'];
     return '<section class="band" id="pricing"><div class="wrap">' +
-      '<div class="sec-h rv"><span class="eyebrow">Pricing</span><h2>Free to start. No card needed.</h2><p>Run your whole gym on Gymora for free. Pro adds more devices and automatic reminders when it launches.</p></div>' +
-      '<div class="prices duo">' + tiers.map((t, i) => '<article class="card price rv' + (t.hot ? ' hot' : '') + '" style="--d:' + i + '">' + (t.hot ? '<span class="badge-hot">Available now</span>' : '<span class="badge-soon">Coming soon</span>') +
-        '<h3>' + t.name + '</h3><p class="muted">' + t.for + '</p><div class="amt">' + t.price + (t.per ? '<small>' + t.per + '</small>' : '') + '</div><ul>' + t.pts.map((p) => '<li>' + icon('check') + p + '</li>').join('') + '</ul>' +
-        (t.hot ? '<a class="btn primary" href="#owner">Set up your gym ' + icon('arrow') + '</a>' : '<a class="btn ghost" href="#owner">Start free today</a>') + '</article>').join('') + '</div>' +
+      '<div class="sec-h rv"><span class="eyebrow">Pricing</span><h2>One plan. Everything included.</h2><p>One simple monthly price for your whole gym, with every feature.</p></div>' +
+      '<article class="card price price-one hot rv"><div class="po-l"><h3>Gymora</h3><p class="muted">For one gym, with all its members</p>' +
+        '<div class="amt">₹999<small>/month</small></div><a class="btn primary lg" href="#owner">Set up your gym ' + icon('arrow') + '</a></div>' +
+        '<ul class="po-r">' + pts.map((p) => '<li>' + icon('check') + p + '</li>').join('') + '</ul></article>' +
       '</div></section>';
   }
 
@@ -166,8 +173,11 @@
     const qs = [
       ['Do my members need to download an app?', 'No. You send each member their own link on WhatsApp. It opens in any phone browser and shows their check-in pass, plan dates and your prices. They can add it to their home screen to open it like an app.'],
       ['Where is my gym’s data kept?', 'On the phone or laptop where you set up Gymora, inside its browser. Nobody else can see it. Download a backup from Settings every week and keep it somewhere safe, like Google Drive or your email.'],
-      ['Can I use it on two phones?', 'For now, Gymora keeps your gym on one device at a time. To move to a new phone or laptop, download a backup and restore it there. Using several devices at once is coming in Pro.'],
+      ['Can I use it on two phones?', 'For now, Gymora keeps your gym on one device at a time. To move to a new phone or laptop, download a backup and restore it there. Using it on several devices at once is coming later.'],
+      ['How much does Gymora cost?', '₹999 a month for one gym. Every feature is included: unlimited members, check-ins, reminders, UPI payments, the member app, the goal calculator and referral rewards.'],
       ['How do members pay?', 'With any UPI app, straight to your own UPI ID. Gymora never touches the money. When it reaches you, record the payment in one tap and send the receipt on WhatsApp.'],
+      ['Can members track their fitness goals?', 'Yes. In their app, members choose a goal (lose weight, build muscle or stay fit) and get a daily plan: calories, protein, water and steps, and the date they can reach their target. They log their weight to see their progress. Trainers can make the same plan from a member’s profile and send it on WhatsApp.'],
+      ['How does refer a friend work?', 'Members invite friends from their app. When a friend joins, choose who referred them in the add-member form. The member gets 7 free days on their plan and the friend gets 7 free days on their first plan. You can change the days, or set them to 0, in Settings.'],
       ['Can I change my prices and plans?', 'Yes. In Settings you can change plan names, lengths and prices, switch extras on or off, and choose when reminders appear. Members see new prices the next time you send them their link.'],
       ['How does check-in work?', 'At the desk, type the member’s name and tap Check in. Or open your phone’s camera and scan the QR pass in the member’s app: it opens Gymora and checks them in.'],
       ['Does it work in Hindi?', 'The WhatsApp messages can be in any language, including Hindi: change them in Settings → WhatsApp messages. The app itself is in English for now.'],
@@ -182,7 +192,7 @@
   function cta() {
     return '<section class="band"><div class="wrap"><div class="cta-band rv">' +
       '<h2>Set up your gym in two minutes</h2>' +
-      '<div class="cta-foot"><p>Add your plans and prices, then your members. Free, with nothing to install.</p>' +
+      '<div class="cta-foot"><p>Add your plans and prices, then your members. ₹999 a month, with nothing to install.</p>' +
       '<div class="cta-row"><a class="btn dark lg" href="#owner">Set up your gym ' + icon('arrow') + '</a><button class="btn outline-dark lg" type="button" data-act="example">See an example gym</button></div></div>' +
       '</div></div></section>';
   }
