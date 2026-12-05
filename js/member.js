@@ -1,328 +1,270 @@
-/* Comeback — member app (the #member view), shown inside a phone on wide screens. */
+/* Gymora — the member's app (the #member view).
+   It opens from the personal link the gym sends on WhatsApp (#pass=…). Everything it shows, from the
+   check-in pass to the prices, comes from that link, and the last link is kept on the member's phone. */
 (function () {
   'use strict';
-  const CB = window.CB, S = CB.store, U = CB.ui, fx = S.fx;
-  const { icon, esc, money, $ } = U;
+  const CB = window.CB, S = CB.store, U = CB.ui;
+  const { $, $$, esc, icon, money, date, dateY, plural, first } = U;
+  const ME_KEY = 'gymora-me-v1';
 
-  const TABS = [['home', 'Home', 'home'], ['pass', 'Check-in', 'scan'], ['plan', 'Plan', 'card'], ['shop', 'Shop', 'bag'], ['ranks', 'Ranks', 'trophy']];
-  const CATS = [['all', 'All'], ['training', 'Training'], ['nutrition', 'Nutrition'], ['recovery', 'Recovery']];
-  const BADGES = [
-    { name: 'First rep', icon: 'star', hint: 'First check-in', ok: (m) => m.visits.length > 0 },
-    { name: 'Week warrior', icon: 'flame', hint: '7-day streak', ok: (m) => fx.best(m) >= 7 },
-    { name: 'Fortnight', icon: 'zap', hint: '14-day streak', ok: (m) => fx.best(m) >= 14 },
-    { name: 'Early bird', icon: 'sun', hint: '5 visits before 7 am', ok: (m) => m.visits.filter((t) => new Date(t).getHours() < 7).length >= 5 },
-    { name: 'Night owl', icon: 'moon', hint: '5 visits after 9 pm', ok: (m) => m.visits.filter((t) => new Date(t).getHours() >= 21).length >= 5 },
-    { name: '50 club', icon: 'trophy', hint: '50 visits', ok: (m) => m.visits.length >= 50 },
-  ];
-  const CALLOUTS = {
-    l: [['home', 'flame', (me) => fx.streak(me) + '-day streak', 'Streaks make skipping a day feel like losing something.'],
-      ['home', 'scale', () => 'Progress you can see', 'Members log their weight and watch the line move.'],
-      ['pass', 'qr', () => 'QR gate pass', 'Shown at the desk. Check-in takes a second, no register.']],
-    r: [['plan', 'calendar', () => 'Renew or pause', 'Longer plans show what they save. Going away? Pause instead of quitting.'],
-      ['shop', 'bag', () => 'Add-on store', 'Personal training, diet plans and protein in two taps.'],
-      ['ranks', 'trophy', () => 'Streak board', 'A little competition keeps regulars regular.']],
-  };
+  // mode: 'link' (opened from a link), 'saved' (last link on this phone), 'preview' (the gym looking), 'none'
+  let host = null, data = null, mode = 'none', back = '#owner', bad = false;
+  let tab = U.pref('mtab', 'home'), cat = 'all', pick = null;
 
-  let tab = U.pref('mtab', 'home');
-  if (!TABS.some((t) => t[0] === tab)) tab = 'home';
-  let cat = 'all', cart = [], pick = 'm12', busy = false, done = null, sec = null;
+  const readMe = () => { try { return JSON.parse(localStorage.getItem(ME_KEY)) || {}; } catch (e) { return {}; } };
+  const writeMe = (o) => { try { localStorage.setItem(ME_KEY, JSON.stringify(o)); } catch (e) { /* ignore */ } };
+  const preview = () => mode === 'preview';
 
-  const longDate = (t) => U.date(t, { day: 'numeric', month: 'short', year: 'numeric' });
-  const partOfDay = () => { const h = new Date().getHours(); return h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening'; };
-
-  /* ---------- screens ---------- */
-  function ring(n, goal) {
-    const C = 2 * Math.PI * 34, off = C * (1 - Math.min(1, n / goal));
-    return '<svg class="ring" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="34" class="ring-bg"/><circle cx="40" cy="40" r="34" class="ring-fg" style="--c:' + C.toFixed(1) + ';--o:' + off.toFixed(1) + '"/></svg><b class="ring-n">' + n + '<small>/' + goal + '</small></b>';
+  // Called by the router for #pass=…
+  function open(b64) {
+    const d = S.decode(b64);
+    bad = !d;
+    data = d;
+    mode = d ? 'link' : 'none';
+    pick = null;
+    if (d) { const me = readMe(); me.pass = b64; writeMe(me); }
+  }
+  // The gym looking at a member's app, or the website showing the example member.
+  function showPreview(d, backHash) {
+    data = d; mode = 'preview'; bad = false; back = backHash || '#owner'; tab = 'home'; pick = null;
+  }
+  function loadSaved() {
+    const me = readMe(), d = me.pass ? S.decode(me.pass) : null;
+    data = d; mode = d ? 'saved' : 'none'; bad = false;
   }
 
-  function streakCard(me) {
-    const streak = fx.streak(me), inToday = fx.inToday(me);
-    const days = new Set(me.visits.map(S.sod)), today = S.sod(Date.now());
-    let dots = '';
-    for (let k = 13; k >= 0; k--) { const d = S.addDays(today, -k); dots += '<i class="' + (days.has(d) ? 'on' : '') + (k === 0 ? ' today' : '') + '" title="' + U.date(d) + '"></i>'; }
-    return '<div class="m-card"><div class="streak"><span class="flame big">' + icon('flame') + '</span><div><b class="streak-n">' + streak + '<small> day streak</small></b><small>' +
-      (inToday ? 'Checked in today. See you tomorrow.' : streak ? 'Check in today to make it ' + (streak + 1) + '.' : 'Check in today to start a streak.') + '</small></div></div><div class="dots" aria-label="Last 14 days">' + dots + '</div><div class="dots-x"><span>2 weeks ago</span><span>Today</span></div></div>';
+  /* ---------- facts from the link ---------- */
+  function info(d) {
+    const today = S.sod(Date.now()), end = S.fromIso(d.m.e), start = S.fromIso(d.m.s);
+    const left = S.diffDays(today, end), till = d.m.z ? S.fromIso(d.m.z) : null;
+    const paused = till != null && till > today && left >= 0;
+    return { start, end, left, till, paused, status: left < 0 ? 'expired' : paused ? 'paused' : left <= 7 ? 'ending' : 'active' };
+  }
+  const perMonth = (d) => { const m1 = d.p.find((p) => p[1] === 1); return m1 ? m1[2] : 0; };
+  const saving = (d, p) => { const b = perMonth(d); return b ? Math.max(0, b * p[1] - p[2]) : 0; };
+  function openNow(o, c) {
+    const mins = (s) => { const x = /^(\d{1,2}):(\d{2})$/.exec(s || ''); return x ? +x[1] * 60 + +x[2] : null; };
+    const a = mins(o), b = mins(c), d = new Date(), n = d.getHours() * 60 + d.getMinutes();
+    if (a == null || b == null) return null;
+    return a <= b ? n >= a && n < b : n >= a || n < b;
+  }
+  const hello = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
+  const gymAv = (d) => '<i class="m-gym">' + esc(U.initials(d.g.n)) + '</i>';
+  const weights = (d) => { const me = readMe(); return (me.w && me.w[d.g.k + '.' + d.m.i]) || []; };
+
+  /* ---------- drawing ---------- */
+  function draw(anim) {
+    if (!host) return;
+    const bar = preview() ? '<div class="m-bar">' + icon('eye') + '<span>' + (back === '#home' ? 'An example member’s app' : 'This is what ' + esc(first(data.m.n)) + ' sees') + '</span><a class="btn sm ghost" href="' + back + '">' + icon('back') + ' Back</a></div>' : '';
+    host.innerHTML = bar + '<div class="stage"><div class="device"><div class="mapp">' + (data ? app(anim) : nopass()) + '</div></div>' +
+      (data ? '<p class="stage-tip">' + icon('phone') + ' On a phone, open this link and tap <b>Add to Home screen</b> to keep it like an app.</p>' : '') + '</div>';
   }
 
-  function progress(me) {
-    const w = me.weights || [];
-    if (!w.length) return '<div class="m-card wt-card"><div class="wt-h"><div><small>Weight</small><b class="none">Not logged yet</b></div></div><div class="wt-f"><small>Log once a week to see your progress line.</small><button type="button" class="btn sm primary" data-act="weigh">' + icon('plus') + 'Log weight</button></div></div>';
-    const now = w[w.length - 1].kg, start = w[0].kg, d = Math.round((now - start) * 10) / 10, goal = me.goalKg;
-    const lose = goal != null ? goal < start : d <= 0, good = lose ? d < 0 : d > 0;
-    const reached = goal != null && (lose ? now <= goal : now >= goal);
-    const left = goal != null ? Math.round(Math.abs(now - goal) * 10) / 10 : null;
-    return '<div class="m-card wt-card"><div class="wt-h"><div><small>Weight</small><b>' + now.toFixed(1) + '<em> kg</em></b></div>' +
-      (w.length > 1 ? '<span class="delta' + (good ? ' good' : '') + '">' + (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(d).toFixed(1) + ' kg<small>since ' + U.date(w[0].t) + '</small></span>' : '') + '</div>' +
-      U.spark(w.slice(-24).map((x) => x.kg), 'Weight over time, from ' + start + ' to ' + now + ' kg') +
-      '<div class="wt-f"><small>' + (goal == null ? 'Set a goal to track it here' : reached ? icon('check') + 'Goal of ' + goal + ' kg reached' : 'Goal ' + goal + ' kg · ' + left + ' kg to go') + '</small><button type="button" class="btn sm ghost" data-act="weigh">' + icon('plus') + 'Log weight</button></div></div>';
+  function nopass() {
+    return '<div class="m-empty"><span class="m-empty-ic">' + icon(bad ? 'alert' : 'qr') + '</span>' +
+      '<h1>' + (bad ? 'This link isn’t complete' : 'Your gym app') + '</h1>' +
+      '<p>' + (bad ? 'Part of the link is missing. Ask your gym to send it again, and open it straight from WhatsApp.' : 'Open the link your gym sent you on WhatsApp. It has your check-in pass, your plan dates and the gym’s prices, and you can pay the gym by UPI from it.') + '</p>' +
+      '<div class="m-empty-acts"><a class="btn ghost" href="#home">What is Gymora?</a><a class="link" href="#owner">I run a gym</a></div></div>';
   }
 
-  function invite(me) {
-    const code = fx.refCode(me), mine = S.state.leads.filter((l) => l.by === me.id);
-    const joined = mine.filter((l) => l.stage === 'joined').length;
-    const text = 'Train with me at ' + S.GYM.name + ', ' + S.GYM.area + '! Show the code ' + code + ' at the desk: your trial is free, and we both get 7 extra days when you join.';
-    return '<div class="m-card ref"><div class="ref-h"><span class="ref-ic">' + icon('gift') + '</span><div><b>Bring a friend</b><small>You both get 7 extra days when they join.</small></div></div>' +
-      '<div class="ref-code"><span>Your code</span><b>' + code + '</b><button type="button" class="icon-btn" data-act="copyCode" aria-label="Copy your code ' + code + '" title="Copy code">' + icon('copy') + '</button></div>' +
-      '<a class="btn wa" href="https://wa.me/?text=' + encodeURIComponent(text) + '" target="_blank" rel="noopener">' + icon('chat') + 'Invite on WhatsApp</a>' +
-      (mine.length ? '<small class="ref-f">' + U.plural(mine.length, 'friend') + ' invited so far · ' + joined + ' joined</small>' : '') + '</div>';
+  function app(anim) {
+    const d = data, I = info(d);
+    const tabs = [['home', 'Home', 'home'], ['plan', 'My plan', 'card']].concat(d.a.length ? [['shop', 'Extras', 'bag']] : []);
+    if (!tabs.some((t) => t[0] === tab)) tab = 'home';
+    const body = tab === 'plan' ? planTab(d, I) : tab === 'shop' ? shopTab(d) : homeTab(d, I);
+    return '<header class="m-top">' + gymAv(d) + '<div><small>' + esc(d.g.n) + '</small><b>' + hello() + ', ' + esc(first(d.m.n)) + '</b></div></header>' +
+      '<div class="m-body" id="mBody"><div class="m-in' + (anim ? ' enter' : '') + '">' + body + '</div></div>' +
+      '<nav class="m-nav" style="--n:' + tabs.length + '" aria-label="Sections">' + tabs.map((t) => '<button type="button" data-tab="' + t[0] + '"' + (t[0] === tab ? ' class="on" aria-current="page"' : '') + '>' + icon(t[2]) + '<span>' + t[1] + '</span></button>').join('') + '</nav>';
   }
 
-  function pausedCard(me) {
-    return '<div class="m-card pause-card"><span class="pz-ic">' + icon('pause') + '</span><div><b>Paused till ' + U.date(S.addDays(me.frozen.until, -1)) + '</b><small>Your plan now ends ' + longDate(me.expiry) + '.</small></div><button type="button" class="btn sm" data-act="resume">' + icon('play') + 'Resume</button></div>';
+  function alertCard(tone, ic, title, sub, action) {
+    return '<div class="m-card m-alert ' + tone + '"><span class="m-ic">' + icon(ic) + '</span><div><b>' + title + '</b><small>' + sub + '</small></div>' +
+      (action ? '<button class="btn sm primary" type="button" data-tab="plan">' + action + '</button>' : '') + '</div>';
   }
 
-  function home(me) {
-    const left = fx.left(me), streak = fx.streak(me), inToday = fx.inToday(me);
-    const st = S.stats();
-    const weekFrom = S.addDays(S.sod(Date.now()), -6);
-    const week = new Set(me.visits.filter((t) => t >= weekFrom).map(S.sod)).size;
-    let peak = 5;
-    st.hourAvg.forEach((v, h) => { if (v > st.hourAvg[peak]) peak = h; });
-    const p12 = S.plan('m12');
-    const title = left < 0 ? 'Your plan has ended' : inToday ? 'Done for today. Nice.' : streak ? 'Keep the ' + streak + '-day streak going' : 'Let’s get a session in';
-    const bday = me.dob && S.diffDays(Date.now(), fx.nextBday(me)) === 0;
-    return '<p class="m-hi">Good ' + partOfDay() + ', ' + esc(U.first(me.name)) + '</p><h2 class="m-h1">' + title + '</h2>' +
-      (bday ? '<div class="m-card bday-card"><span class="pz-ic">' + icon('cake') + '</span><div><b>Happy birthday, ' + esc(U.first(me.name)) + '!</b><small>Bring a friend for a free workout this week. It’s on us.</small></div></div>' : '') +
-      (fx.paused(me) ? pausedCard(me) : '') +
-      (left <= 7 && !fx.paused(me) ? '<button type="button" class="m-card alert-card" data-mtab="plan">' + icon('alert') + '<div><b>' + (left < 0 ? 'Plan ended ' + U.plural(-left, 'day') + ' ago' : left === 0 ? 'Your plan ends today' : 'Your plan ends in ' + U.plural(left, 'day')) + '</b><small>Renew now. A year saves you ' + money(p12.mrp - p12.price) + '.</small></div>' + icon('chev') + '</button>' : '') +
-      streakCard(me) +
-      '<div class="m-grid2"><div class="m-card ring-card"><div class="ring-w">' + ring(week, 5) + '</div><small>Weekly goal: 5</small></div>' +
-      '<div class="m-card crowd-card"><small>Gym floor</small><b>' + U.crowdWord(st.live, st.hourAvg) + '</b><small>Usually busiest around ' + U.fmtHour(peak) + '</small></div></div>' +
-      progress(me) +
-      '<div class="m-actions"><button type="button" class="btn primary" data-mtab="pass">' + icon('scan') + 'Check in</button><button type="button" class="btn ghost" data-mtab="shop">' + icon('bag') + 'Add-ons</button></div>' +
-      invite(me);
+  function homeTab(d, I) {
+    let out = '';
+    if (I.status === 'expired') out += alertCard('red', 'alert', 'Your plan ended on ' + date(I.end), 'Renew to keep training.', 'Renew');
+    else if (I.status === 'ending') out += alertCard('amber', 'calendar', I.left === 0 ? 'Your plan ends today' : 'Your plan ends in ' + plural(I.left, 'day'), 'Renew now so there’s no break.', 'Renew');
+    else if (I.paused) out += alertCard('blue', 'pause', 'Paused till ' + date(I.till), 'Your end date has moved forward. Checking in ends the pause early.', '');
+
+    out += '<section class="m-card pass' + (I.status === 'expired' ? ' off' : '') + '"><div class="pass-qr">' + U.qrSvg(S.checkinUrl(d.g.k, d.m.i), 'Check-in pass for ' + d.m.n) + '</div>' +
+      '<div class="pass-who"><div><small>Member</small><b>' + esc(d.m.n) + '</b></div><div class="r"><small>ID</small><b class="mono">' + esc(d.m.i) + '</b></div></div>' +
+      '<div class="pass-who"><div><small>Plan</small><b>' + esc(d.m.p) + '</b></div><div class="r"><small>Valid till</small><b>' + dateY(I.end) + '</b></div></div>' +
+      '<p class="pass-tip">' + icon('scan') + ' Show this at the desk to check in</p></section>';
+
+    out += weightCard(d);
+
+    const g = d.g, hours = g.o && g.c ? U.hm(g.o) + ' to ' + U.hm(g.c) : '', on = openNow(g.o, g.c);
+    out += '<section class="m-card gym"><div class="m-row">' + gymAv(d) + '<div><b>' + esc(g.n) + '</b>' + (g.a ? '<small>' + esc(g.a) + '</small>' : '') + '</div></div>' +
+      (hours ? '<p class="gym-hours">' + icon('clock') + '<span>Open ' + hours + '</span>' + (on == null ? '' : '<em class="' + (on ? 'open' : '') + '">' + (on ? 'Open now' : 'Closed now') + '</em>') + '</p>' : '') +
+      '<div class="m-actions">' + (g.p && !preview() ? '<a class="btn" href="tel:+' + esc(g.p) + '">' + icon('phone') + ' Call</a>' : '<button class="btn" type="button" data-act="call">' + icon('phone') + ' Call</button>') +
+      '<button class="btn wa" type="button" data-act="waGym">' + icon('chat') + ' WhatsApp</button></div></section>';
+
+    out += '<section class="m-card"><div class="m-row"><span class="m-ic lime">' + icon('gift') + '</span><div><b>Bring a friend</b><small>Training is easier together. Send them the gym’s details.</small></div></div>' +
+      '<button class="btn wa wide" type="button" data-act="invite">' + icon('chat') + ' Invite on WhatsApp</button></section>';
+
+    out += '<p class="m-foot">Plan dates and prices as of ' + dateY(S.fromIso(d.t) || Date.now()) + '. ' + esc(d.g.n) + ' sends you a new link when they change.</p><p class="m-pow">Gym app by <b>' + CB.brand.name + '</b></p>';
+    return out;
   }
 
-  function pass(me) {
-    const inToday = fx.inToday(me), expired = fx.left(me) < 0;
-    return '<h2 class="m-h1 c">Your gate pass</h2><p class="m-sub c">Show this at the desk scanner and hold steady.</p>' +
-      '<div class="qr-box' + (inToday ? ' ok' : '') + '" id="qrBox">' + U.qrSvg('COMEBACK:MEMBER:' + me.id, 'Gate pass for ' + me.name) + '<i class="scanline"></i><i class="cn tl"></i><i class="cn tr"></i><i class="cn bl"></i><i class="cn br"></i>' +
-      (inToday ? '<div class="qr-ok"><svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-16"/></svg></div>' : '') + '</div>' +
-      '<p class="c m-id">' + me.id + ' · ' + esc(me.name) + '</p>' +
-      (fx.paused(me) && !inToday ? '<p class="m-note">' + icon('pause') + 'Your plan is paused. Checking in ends the pause early.</p>' : '') +
-      (expired ? '<button type="button" class="btn red pay" data-mtab="plan">Plan ended. Renew to check in</button>'
-        : inToday ? '<p class="checked">' + icon('check') + 'Checked in at ' + U.time(fx.last(me)) + '</p>'
-        : '<button type="button" class="btn primary pay" data-act="scan">' + icon('scan') + 'Simulate the desk scan</button>') +
-      streakCard(me);
+  function weightCard(d) {
+    const w = weights(d);
+    const last = w[w.length - 1], firstW = w[0];
+    let head = '<div class="wt-h"><div><small>My weight</small>' + (last ? '<b>' + last.kg.toFixed(1) + '<em> kg</em></b>' : '<b class="none">Not logged yet</b>') + '</div>';
+    if (w.length > 1) {
+      const dlt = Math.round((last.kg - firstW.kg) * 10) / 10;
+      head += '<span class="delta">' + (dlt > 0 ? '+' : dlt < 0 ? '−' : '') + Math.abs(dlt).toFixed(1) + ' kg<small>since ' + date(firstW.t) + '</small></span>';
+    }
+    head += '</div>';
+    return '<section class="m-card wt">' + head + (w.length > 1 ? U.spark(w.slice(-30).map((x) => x.kg), 'Weight from ' + firstW.kg + ' to ' + last.kg + ' kg') : '') +
+      '<form class="wt-form" id="wtForm" novalidate><input name="kg" type="number" inputmode="decimal" step="0.1" min="20" max="300" placeholder="Today’s weight in kg" aria-label="Today’s weight in kg"><button class="btn sm primary" type="submit">Save</button></form>' +
+      '<small class="wt-note">Saved on this phone only.</small></section>';
   }
 
-  function plan(me) {
-    const cur = S.plan(me.plan), left = fx.left(me), sel = S.plan(pick);
-    const base = left < 0 ? S.sod(Date.now()) : me.expiry;
-    const tagCls = left < 0 ? 'expired' : left <= 7 ? 'expiring' : 'active';
-    const tagTxt = left < 0 ? 'Ended ' + U.plural(-left, 'day') + ' ago' : left === 0 ? 'Ends today' : 'Ends in ' + U.plural(left, 'day');
-    return '<div class="mem-card"><div class="mc-top"><span>' + icon('crown') + esc(cur.name) + ' plan</span><small>' + me.id + '</small></div><small>' + (left < 0 ? 'Ended on' : 'Valid till') + '</small><b class="mc-date">' + longDate(me.expiry) + '</b><span class="tag ' + tagCls + '">' + tagTxt + '</span></div>' +
-      '<h3 class="m-lbl">Renew for</h3><div class="opts">' + S.PLANS.slice().reverse().map((p) =>
-        '<label class="opt"><input type="radio" name="pl" value="' + p.id + '"' + (p.id === pick ? ' checked' : '') + '><div><b>' + U.plural(p.months, 'month') + '</b>' + (p.mrp > p.price ? '<small class="save">Save ' + money(p.mrp - p.price) + '</small>' : '<small>Pay month by month</small>') + '</div><span class="opt-p">' + money(p.price) + (p.mrp > p.price ? '<s>' + money(p.mrp) + '</s>' : '') + '</span></label>').join('') + '</div>' +
-      '<div class="m-card sum"><div><span>Plan price</span><span>' + money(sel.mrp) + '</span></div><div><span>Discount</span><span class="save">− ' + money(sel.mrp - sel.price) + '</span></div><div class="tot"><span>Total</span><span>' + money(sel.price) + '</span></div><div><span>New end date</span><span>' + longDate(S.addMonths(base, sel.months)) + '</span></div></div>' +
-      '<button type="button" class="btn primary pay" data-act="pay">Pay ' + money(sel.price) + '</button><p class="fine c">Demo checkout. No money moves.</p>' +
-      (left < 0 ? '' : fx.paused(me) ? pausedCard(me)
-        : '<div class="m-card pz"><div><b>Going away?</b><small>Pause up to ' + S.PAUSE_DAYS + ' days a year and your end date moves with it. ' + U.plural(fx.pauseLeft(me), 'day') + ' left.</small></div><button type="button" class="btn sm ghost" data-act="pause">' + icon('pause') + 'Pause</button></div>');
+  function planTab(d, I) {
+    let out = '<section class="m-card now"><small>Current plan</small><b>' + esc(d.m.p) + '</b><span>' + date(I.start) + ' to ' + dateY(I.end) + '</span>' +
+      '<em class="' + I.status + '">' + (I.status === 'expired' ? 'Ended ' + U.rel(I.end) : I.paused ? 'Paused till ' + date(I.till) : I.left === 0 ? 'Last day today' : plural(I.left, 'day') + ' left') + '</em></section>';
+    if (!d.p.length) return out + '<p class="m-sub">Ask at the desk about plans and prices.</p>';
+    if (pick == null || !d.p[pick]) { const i = d.p.findIndex((p) => p[0] === d.m.p); pick = i < 0 ? 0 : i; }
+    out += '<h2 class="m-h">Renew</h2><div class="opts" role="radiogroup" aria-label="Plans">' + d.p.map((p, i) => {
+      const sv = saving(d, p);
+      return '<label class="opt"><input type="radio" name="mp" value="' + i + '"' + (i === pick ? ' checked' : '') + '><span><b>' + esc(p[0]) + '</b><small>' + plural(p[1], 'month') + (sv ? ' · <em class="save">save ' + money(sv) + '</em>' : '') + '</small></span>' +
+        '<span class="opt-p">' + money(p[2]) + (p[1] > 1 ? '<small>' + money(Math.round(p[2] / p[1])) + ' a month</small>' : '') + '</span></label>';
+    }).join('') + '</div><div class="m-card sum" id="mSum">' + sumHtml(d, I) + '</div>' +
+      '<button class="btn primary lg wide" type="button" data-act="payPlan" id="mPay">' + payLabel(d) + '</button>';
+    if (d.z > 0 && I.status !== 'expired' && !I.paused) {
+      const opts = [7, 14, 21, 30].filter((n) => n <= d.z);
+      if (!opts.length) opts.push(d.z);
+      out += '<section class="m-card pz"><div class="m-row"><span class="m-ic blue">' + icon('pause') + '</span><div><b>Going away?</b><small>Ask the gym to pause your plan instead of losing days. You have ' + plural(d.z, 'day') + ' of pause left this year.</small></div></div>' +
+        '<div class="picks" role="radiogroup" aria-label="Pause length">' + opts.map((n, i) => '<label class="pick"><input type="radio" name="pz" value="' + n + '"' + (i === Math.min(1, opts.length - 1) ? ' checked' : '') + '><span>' + n + ' days</span></label>').join('') + '</div>' +
+        '<button class="btn wide" type="button" data-act="askPause">' + icon('chat') + ' Ask the gym on WhatsApp</button></section>';
+    }
+    return out;
+  }
+  function sumHtml(d, I) {
+    const p = d.p[pick], start = I.left >= 0 ? S.addDays(I.end, 1) : S.sod(Date.now());
+    return '<div><span>New plan</span><span>' + esc(p[0]) + '</span></div><div><span>Starts</span><span>' + dateY(start) + '</span></div>' +
+      '<div><span>Valid till</span><span>' + dateY(S.endFor(start, p[1])) + '</span></div><div class="tot"><span>To pay</span><span>' + money(p[2]) + '</span></div>';
+  }
+  const payLabel = (d) => icon('wallet') + ' Pay ' + money(d.p[pick][2]);
+
+  function shopTab(d) {
+    const cats = Object.keys(S.CATS).filter((k) => d.a.some((a) => a[3] === k));
+    if (cat !== 'all' && !cats.includes(cat)) cat = 'all';
+    const list = d.a.map((a, i) => ({ a, i })).filter((x) => cat === 'all' || x.a[3] === cat);
+    return '<h2 class="m-h">Extras</h2><p class="m-sub">From ' + esc(d.g.n) + '. Pay by UPI here, or ask at the desk.</p>' +
+      (cats.length > 1 ? '<div class="m-tabs" role="tablist">' + [['all', 'All']].concat(cats.map((k) => [k, S.CATS[k]])).map((c) => '<button type="button" role="tab" data-act="cat" data-c="' + c[0] + '" aria-selected="' + (cat === c[0]) + '" class="' + (cat === c[0] ? 'on' : '') + '">' + c[1] + '</button>').join('') + '</div>' : '') +
+      list.map((x) => '<article class="m-card prod"><div><b>' + esc(x.a[0]) + '</b>' + (x.a[4] ? '<small>' + esc(x.a[4]) + '</small>' : '') +
+        '<strong>' + money(x.a[1]) + '<em>' + (S.UNITS[x.a[2]] || '') + '</em></strong><button class="btn sm primary" type="button" data-act="buy" data-i="' + x.i + '">Get this</button></div>' +
+        '<i class="art ' + esc(x.a[3]) + '">' + icon(U.CAT_ICON[x.a[3]] || 'star') + '</i></article>').join('');
   }
 
-  function shop(me) {
-    const items = S.ADDONS.filter((a) => cat === 'all' || a.cat === cat);
-    return '<h2 class="m-h1">Add-ons</h2><div class="m-tabs" role="group" aria-label="Category">' + CATS.map(([id, l]) => '<button type="button" class="' + (cat === id ? 'on' : '') + '" data-cat="' + id + '" aria-pressed="' + (cat === id) + '">' + l + '</button>').join('') + '</div>' +
-      items.map((a, i) => {
-        const owned = a.unit !== '' && me.addons.includes(a.id), inCart = cart.includes(a.id);
-        const btn = owned ? '<span class="tag active">' + icon('check') + 'Active</span>'
-          : '<button type="button" class="btn sm ' + (inCart ? 'done-btn' : 'primary') + '" data-act="cart" data-id="' + a.id + '" aria-pressed="' + inCart + '">' + (inCart ? icon('check') + 'Added' : icon('plus') + 'Add') + '</button>';
-        return '<div class="m-card prod" style="--i:' + i + '"><div><b>' + a.name + '</b><small>' + a.blurb + '</small><strong>' + money(a.price) + '<em>' + a.unit + '</em></strong>' + btn + '</div><i class="art ' + a.cat + '">' + icon(a.icon) + '</i></div>';
-      }).join('') + (cart.length ? '<div class="cart-space"></div>' : '');
+  /* ---------- talking to the gym ---------- */
+  function toGym(text, title) {
+    const g = data.g;
+    U.msgModal({ title: title || 'Message ' + g.n, who: g.n, phone: g.p ? '+' + g.p : '', num: g.p, text, preview: preview(),
+      note: preview() ? 'In the member’s app this opens WhatsApp with the gym’s number.' : g.p ? 'Opens WhatsApp with this message to the gym. Press send.' : 'Opens WhatsApp with this message. Choose the gym’s chat and press send.' });
   }
+  const sign = () => esc(data.m.n) + ' (member ID ' + esc(data.m.i) + ')';
 
-  function ranks(me) {
-    const since = S.addDays(S.sod(Date.now()), -29);
-    const all = S.state.members.filter((m) => fx.left(m) >= 0)
-      .map((m) => ({ m, s: fx.streak(m), v: m.visits.filter((t) => t >= since).length }))
-      .sort((a, b) => b.s - a.s || b.v - a.v);
-    const pos = all.findIndex((x) => x.m.id === me.id) + 1;
-    const row = (x, i) => '<li class="' + (x.m.id === me.id ? 'me' : '') + '" style="--i:' + i + '"><span class="rk r' + (i + 1) + '">' + (i + 1) + '</span><i class="av">' + esc(U.initials(x.m.name)) + '</i><div><b>' + (x.m.id === me.id ? 'You' : esc(U.short(x.m.name))) + '</b><small>' + U.plural(x.v, 'visit') + ' in 30 days</small></div><em>' + icon('flame') + x.s + '</em></li>';
-    return '<h2 class="m-h1">Streak board</h2><p class="m-sub">Longest current streaks at ' + esc(S.GYM.name) + '.' + (pos ? ' You’re number ' + pos + '.' : '') + '</p>' +
-      '<ol class="lb">' + all.slice(0, 8).map(row).join('') + (pos > 8 ? '<li class="gap" aria-hidden="true">···</li>' + row(all[pos - 1], pos - 1) : '') + '</ol>' +
-      '<h3 class="m-lbl">Badges</h3><div class="badges">' + BADGES.map((b) => { const ok = b.ok(me); return '<div class="badge-i' + (ok ? '' : ' locked') + '">' + icon(b.icon) + '<b>' + b.name + '</b><small>' + (ok ? 'Unlocked' : b.hint) + '</small></div>'; }).join('') + '</div>';
-  }
-
-  function success() {
-    return '<div class="done"><div class="ok-big"><svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-16"/></svg></div><h2 class="m-h1 c">' + done.title + '</h2><p class="c m-sub">' + esc(done.line) + '</p>' +
-      '<div class="m-card sum"><div><span>Paid</span><span>' + money(done.amount) + '</span></div><div><span>Receipt</span><span>' + esc(done.receipt) + '</span></div><div><span>Date</span><span>' + longDate(Date.now()) + '</span></div></div>' +
-      '<button type="button" class="btn primary pay" data-mtab="home">Back to home</button><p class="fine c">Demo payment. No money moved.</p></div>';
-  }
-
-  const SCREENS = { home, pass, plan, shop, ranks };
-
-  /* ---------- painting ---------- */
-  function cartBar() {
-    const total = cart.reduce((s, id) => s + S.addon(id).price, 0);
-    return '<div class="cartbar"><div><b>' + U.plural(cart.length, 'item') + '</b><small>' + money(total) + '</small></div><button type="button" class="btn primary sm" data-act="checkout">Pay ' + money(total) + '</button></div>';
-  }
-
-  function app(keepScroll) {
-    const me = S.me(), box = $('#mapp');
-    const prev = $('#mbody');
-    const y = keepScroll && prev ? prev.scrollTop : 0;
-    const t = TABS.find((x) => x[0] === tab);
-    box.innerHTML = '<header class="m-top"><div><small>' + esc(S.GYM.name) + '</small><b>' + (done ? 'All set' : t[1]) + '</b></div><button type="button" class="icon-btn" data-mtab="' + (fx.left(me) <= 7 ? 'plan' : 'home') + '" aria-label="Alerts">' + icon('bell') + (fx.left(me) <= 7 ? '<i class="ping"></i>' : '') + '</button></header>' +
-      '<div class="m-body" id="mbody"><div class="m-in' + (keepScroll ? '' : ' enter') + '">' + (done ? success() : SCREENS[tab](me)) + '</div></div>' +
-      (tab === 'shop' && cart.length && !done ? cartBar() : '') +
-      '<nav class="m-nav" aria-label="Member app">' + TABS.map(([id, l, ic]) => '<button type="button" class="' + (tab === id ? 'on' : '') + '" data-mtab="' + id + '"' + (tab === id ? ' aria-current="page"' : '') + '>' + icon(ic) + '<span>' + l + '</span>' + (id === 'shop' && cart.length ? '<i class="cnt">' + cart.length + '</i>' : '') + '</button>').join('') + '</nav>';
-    if (y) $('#mbody').scrollTop = y;
-  }
-
-  function callouts() {
-    const me = S.me();
-    const c = (list) => list.map(([id, ic, title, text]) => '<button type="button" class="card glow callout' + (tab === id ? ' on' : '') + '" data-mtab="' + id + '"><span class="leak-ic">' + icon(ic) + '</span><b>' + esc(title(me)) + '</b><small>' + text + '</small></button>').join('');
-    $('#sideL').innerHTML = c(CALLOUTS.l);
-    $('#sideR').innerHTML = c(CALLOUTS.r);
-  }
-
-  function fillWho() {
-    const me = S.me();
-    const list = S.state.members.filter((m) => fx.left(m) >= -45).sort((a, b) => a.name.localeCompare(b.name));
-    $('#whoSel').innerHTML = list.map((m) => '<option value="' + m.id + '"' + (m.id === me.id ? ' selected' : '') + '>' + esc(m.name) + ' · ' + (fx.streak(m) ? fx.streak(m) + '-day streak' : fx.status(m) === 'expired' ? 'plan ended' : fx.paused(m) ? 'paused' : 'no streak') + '</option>').join('');
-  }
-
-  // Payments and scans finish after a short delay; skip the repaint if the member view was left meanwhile.
-  function paint(keepScroll) { if (!sec || !sec.isConnected) return; callouts(); app(keepScroll); }
-
-  /* ---------- actions ---------- */
-  const wait = (ms, fn) => setTimeout(fn, U.reduced() ? 250 : ms);
-
-  function scan(btn) {
-    if (busy) return;
-    busy = true;
-    const box = $('#qrBox');
-    if (box) box.classList.add('scanning');
-    btn.disabled = true;
-    btn.innerHTML = '<i class="spinner"></i>Scanning…';
-    wait(1400, () => {
-      busy = false;
-      const res = S.checkIn(S.me().id);
-      paint(true);
-      if (res.ok) { U.burstAt($('#qrBox')); U.toast(res.resumed != null ? 'Welcome back! Your pause has ended' : 'Checked in · ' + res.streak + '-day streak'); }
-      else if (res.why === 'already') U.toast('Already checked in today', 'warn');
-    });
-  }
-
-  function pay(btn) {
-    if (busy) return;
-    busy = true;
-    btn.disabled = true;
-    btn.innerHTML = '<i class="spinner"></i>Processing payment…';
-    wait(1300, () => {
-      busy = false;
-      const me = S.me(), p = S.plan(pick);
-      const receipt = S.renew(me.id, pick);
-      done = { title: 'Plan renewed', amount: p.price, receipt: receipt.id, line: p.name + ' plan, valid till ' + longDate(me.expiry) };
-      paint(false);
-      U.burstAt($('.ok-big'));
-      U.toast('Payment received · ' + money(p.price));
-    });
-  }
-
-  function checkout(btn) {
-    if (busy || !cart.length) return;
-    busy = true;
-    btn.disabled = true;
-    btn.innerHTML = '<i class="spinner"></i>Paying…';
-    wait(1200, () => {
-      busy = false;
-      const me = S.me();
-      const total = cart.reduce((s, id) => s + S.addon(id).price, 0);
-      const names = cart.map((id) => S.addon(id).name);
-      const receipt = S.buy(me.id, cart);
-      cart = [];
-      done = { title: 'Order confirmed', amount: total, receipt: receipt ? receipt.id : '—', line: names.join(', ') };
-      paint(false);
-      U.burstAt($('.ok-big'));
-      U.toast('Paid ' + money(total));
-    });
-  }
-
-  function weighModal() {
-    const me = S.me(), w = me.weights || [];
-    U.modal('Log your weight',
-      '<form id="wF" class="form" novalidate><div class="two"><div><label class="lbl" for="wKg">Today, in kg</label><input id="wKg" type="number" inputmode="decimal" step="0.1" min="25" max="250" value="' + (w.length ? w[w.length - 1].kg : '') + '"></div>' +
-      '<div><label class="lbl" for="wGoal">Goal, in kg</label><input id="wGoal" type="number" inputmode="decimal" step="0.5" min="25" max="250" value="' + (me.goalKg || '') + '"></div></div>' +
-      '<p class="err" id="wErr" role="alert" hidden></p>' +
-      '<div class="modal-actions"><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn primary" type="submit" id="wGo">Save</button></div></form>' +
-      '<p class="fine">Weigh in at the same time of day, ideally in the morning, so the line is fair.</p>',
-      (card, close) => {
-        const err = (t) => { const e = $('#wErr', card); e.textContent = t; e.hidden = false; };
-        $('#wF', card).addEventListener('submit', (e) => {
-          e.preventDefault();
-          const kg = parseFloat($('#wKg', card).value), gRaw = $('#wGoal', card).value.trim(), goal = parseFloat(gRaw);
-          if (!(kg >= 25 && kg <= 250)) return err('Enter a weight between 25 and 250 kg.');
-          if (gRaw && !(goal >= 25 && goal <= 250)) return err('Enter a goal between 25 and 250 kg, or leave it empty.');
-          const start = w.length ? w[0].kg : kg, lows = w.length ? Math.min(...w.map((x) => x.kg)) : null;
-          S.logWeight(me.id, kg, gRaw ? goal : null);
-          close();
-          paint(true);
-          const d = Math.round((kg - start) * 10) / 10;
-          U.toast('Logged ' + kg + ' kg' + (d ? ' · ' + (d < 0 ? 'down ' : 'up ') + Math.abs(d) + ' kg since you started' : ''));
-          const g = S.me().goalKg;
-          if (lows != null && kg < lows && g != null && g < start) U.burstAt($('.wt-card'));
-        });
-      });
-  }
-
-  function onClick(e) {
-    const b = e.target.closest('[data-mtab],[data-act],[data-cat]');
-    if (!b || b.disabled) return;
-    if (b.dataset.mtab) {
-      tab = b.dataset.mtab;
-      done = null;
-      U.setPref('mtab', tab);
-      paint(false);
+  // Paying the gym: UPI straight to the gym's account, then a WhatsApp message so they can record it.
+  function payModal(title, amount, what) {
+    const d = data, g = d.g;
+    if (d.x) {
+      U.modal(title, '<p class="muted">This is the example gym, so payments are switched off. In your gym’s app, this is where you pay ' + money(amount) + ' with any UPI app, straight to the gym.</p><div class="modal-actions"><button class="btn primary" type="button" data-close>OK</button></div>', null, { focus: false });
       return;
     }
-    if (b.dataset.cat) { cat = b.dataset.cat; app(true); return; }
+    const tell = 'Hi ' + g.n + ', this is ' + data.m.n + ' (member ID ' + data.m.i + '). I’ve paid ' + money(amount) + ' by UPI for ' + what + '.';
+    if (!g.u) {
+      U.modal(title, '<p class="muted">Pay <b>' + money(amount) + '</b> for ' + esc(what) + ' at the front desk, by cash, UPI or card.</p>' +
+        '<div class="modal-actions"><button class="btn wa" type="button" id="mpAsk">' + icon('chat') + ' Tell the gym on WhatsApp</button></div>',
+        (card) => $('#mpAsk', card).addEventListener('click', () => toGym('Hi ' + g.n + ', this is ' + data.m.n + ' (member ID ' + data.m.i + '). I’d like to pay for ' + what + ' (' + money(amount) + '). When can I come?')), { focus: false });
+      return;
+    }
+    const upi = S.upiLink(g.u, g.n, amount, data.m.i + ' ' + what);
+    U.modal(title,
+      '<p class="muted">Pay <b>' + money(amount) + '</b> to ' + esc(g.n) + '. The money goes straight to the gym’s UPI account.</p>' +
+      (preview() ? '<button class="btn primary lg wide" type="button" id="mpUpi">' + icon('wallet') + ' Pay with a UPI app</button>' : '<a class="btn primary lg wide" href="' + esc(upi) + '">' + icon('wallet') + ' Pay with a UPI app</a>') +
+      '<p class="fine c">Opens GPay, PhonePe, Paytm or your bank’s app.</p>' +
+      '<div class="upi-qr">' + U.qrSvg(upi, 'UPI QR code for ' + money(amount)) + '<small>Paying from another phone? Scan this with any UPI app.<span class="upi-id">UPI ID <b>' + esc(g.u) + '</b> <button class="link" type="button" id="mpCopy">Copy</button></span></small></div>' +
+      '<h4 class="pf-h">After you pay</h4><p class="muted sm">Tell the gym, so they can update your plan and send your receipt.</p>' +
+      '<button class="btn wa wide" type="button" id="mpTell">' + icon('chat') + ' I’ve paid, tell the gym</button>',
+      (card) => {
+        const u = $('#mpUpi', card);
+        if (u) u.addEventListener('click', () => U.toast('In the member’s app, this opens their UPI app'));
+        $('#mpCopy', card).addEventListener('click', () => U.copy(g.u, 'UPI ID'));
+        $('#mpTell', card).addEventListener('click', () => toGym(tell));
+      }, { focus: false });
+  }
+
+  /* ---------- events ---------- */
+  function onClick(e) {
+    const t = e.target.closest('[data-tab]');
+    if (t) {
+      tab = t.dataset.tab;
+      U.setPref('mtab', tab);
+      draw(true);
+      const b = $('#mBody', host);
+      if (b) b.scrollTop = 0;
+      if (window.matchMedia('(max-width: 560px)').matches) window.scrollTo({ top: 0, behavior: 'instant' });
+      return;
+    }
+    const b = e.target.closest('[data-act]');
+    if (!b || !data) return;
+    const d = data;
     switch (b.dataset.act) {
-      case 'scan': scan(b); break;
-      case 'pay': pay(b); break;
-      case 'checkout': checkout(b); break;
-      case 'weigh': weighModal(); break;
-      case 'copyCode': U.copy(fx.refCode(S.me())); break;
-      case 'pause':
-        U.pauseModal(S.me(), true, (d) => { paint(true); U.toast('Plan paused for ' + d + ' days. Enjoy the break!'); });
-        break;
-      case 'resume': {
-        const n = S.resume(S.me().id);
-        paint(true);
-        U.toast('Welcome back!' + (n ? ' ' + U.plural(n, 'unused pause day') + ' saved for later' : ''));
+      case 'payPlan': { const p = d.p[pick]; payModal('Renew: ' + p[0], p[2], 'the ' + p[0] + ' plan'); break; }
+      case 'buy': { const a = d.a[+b.dataset.i]; payModal(a[0], a[1], a[0]); break; }
+      case 'cat': cat = b.dataset.c; draw(false); break;
+      case 'call': U.toast(preview() ? 'In the member’s app, this calls the gym' : 'The gym hasn’t added a phone number', 'warn'); break;
+      case 'waGym': toGym('Hi ' + d.g.n + ', this is ' + d.m.n + ' (member ID ' + d.m.i + ').'); break;
+      case 'askPause': {
+        const n = +($('input[name=pz]:checked', host) || { value: 14 }).value;
+        toGym('Hi ' + d.g.n + ', this is ' + d.m.n + ' (member ID ' + d.m.i + '). I’ll be away and would like to pause my plan for ' + n + ' days from ' + dateY(Date.now()) + '.', 'Ask for a pause');
         break;
       }
-      case 'cart': {
-        const id = b.dataset.id, i = cart.indexOf(id);
-        if (i < 0) cart.push(id); else cart.splice(i, 1);
-        app(true);
+      case 'invite': {
+        const g = d.g;
+        const text = 'Hey! I train at ' + g.n + (g.a ? ', ' + g.a : '') + '. Come for a free trial workout with me.' + (g.p ? ' Call or WhatsApp the gym on +' + g.p + '.' : '');
+        U.msgModal({ title: 'Invite a friend', text, num: '', preview: preview(), note: 'Opens WhatsApp with this message. Choose your friend’s chat and press send.' });
         break;
       }
     }
   }
-
   function onChange(e) {
-    const t = e.target;
-    if (t.id === 'whoSel') { S.setMe(t.value); cart = []; done = null; fillWho(); paint(false); U.toast('Now viewing as ' + S.me().name); }
-    else if (t.name === 'pl') { pick = t.value; app(true); }
+    if (e.target.name !== 'mp') return;
+    pick = +e.target.value;
+    const s = $('#mSum', host), p = $('#mPay', host);
+    if (s) s.innerHTML = sumHtml(data, info(data));
+    if (p) p.innerHTML = payLabel(data);
+  }
+  function onSubmit(e) {
+    if (e.target.id !== 'wtForm') return;
+    e.preventDefault();
+    const kg = Math.round(parseFloat(String(e.target.elements.kg.value).replace(',', '.')) * 10) / 10;
+    if (!(kg >= 20 && kg <= 300)) { U.toast('Type your weight in kg, for example 72.5', 'warn'); return; }
+    if (preview()) { U.toast('Members log their weight on their own phone'); return; }
+    const me = readMe(), key = data.g.k + '.' + data.m.i;
+    me.w = me.w || {};
+    const list = (me.w[key] || []).filter((x) => S.sod(x.t) !== S.sod(Date.now()));
+    list.push({ t: Date.now(), kg });
+    me.w[key] = list.slice(-200);
+    writeMe(me);
+    U.toast('Weight saved: ' + kg.toFixed(1) + ' kg');
+    draw(false);
   }
 
-  function render(root) {
-    tab = U.pref('mtab', tab);
-    if (!TABS.some((t) => t[0] === tab)) tab = 'home';
-    done = null; // a receipt screen is only shown right after paying
-    root.innerHTML = '<section class="member view"><div class="stage">' +
-      '<div class="stage-bar"><label class="who-pick">' + icon('users') + '<span>Viewing as</span><select id="whoSel" aria-label="Member to view as"></select></label><span class="fine">Sample members. Payments are simulated.</span></div>' +
-      '<div class="stage-side l" id="sideL"></div><div class="device"><div class="mapp" id="mapp"></div></div><div class="stage-side r" id="sideR"></div>' +
-      '</div></section>';
-    sec = $('.member', root);
-    fillWho();
-    paint(false);
-    sec.addEventListener('click', onClick);
-    sec.addEventListener('change', onChange);
-    return null;
+  function render(rootEl) {
+    if (mode !== 'preview' && mode !== 'link') loadSaved();
+    rootEl.innerHTML = '<div class="member view" id="member"></div>';
+    host = $('#member', rootEl);
+    host.addEventListener('click', onClick);
+    host.addEventListener('change', onChange);
+    host.addEventListener('submit', onSubmit);
+    draw(true);
+    return () => { host = null; if (mode === 'preview') { mode = 'none'; data = null; } };
   }
 
-  CB.member = { render };
+  CB.member = { render, open, preview: showPreview };
 })();

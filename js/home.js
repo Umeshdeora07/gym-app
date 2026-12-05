@@ -1,100 +1,104 @@
-/* Comeback — marketing website (the #home view). */
+/* Gymora — the website (the #home view). The phones and numbers on it come from the example gym. */
 (function () {
   'use strict';
   const CB = window.CB, S = CB.store, U = CB.ui, fx = S.fx;
-  const { icon, esc, money, $, $$ } = U;
+  const { $, $$, esc, icon, money } = U;
 
   let storyObs = null, calcRaf = 0;
 
-  /* ---------- phone mock-ups ---------- */
+  /* ---------- phone pictures ---------- */
   const phone = (inner, cls) => '<div class="phone ' + (cls || '') + '"><div class="screen">' + inner + '</div></div>';
   const bar = (l, title, r, red) => '<div class="s-top">' + (l ? icon(l) : '<i></i>') + '<b class="' + (red ? 's-red' : '') + '">' + title + '</b>' + (r ? icon(r) : '<i></i>') + '</div>';
+  const short = (n) => { const p = String(n).split(' '); return p[0] + (p[1] ? ' ' + p[1][0] + '.' : ''); };
 
-  function scrRed(st) {
-    const list = st.red.filter((m) => fx.absent(m) >= 10);
-    return bar('back', '10+ days absent', 'filter', true) +
-      '<div class="s-big"><b>' + list.length + '</b><small>members</small></div>' +
-      list.slice(0, 6).map((m, i) => '<div class="s-row" style="--i:' + i + '"><i class="av">' + U.initials(m.name) + '</i><div class="who"><b>' + esc(U.short(m.name)) + '</b><small>Last visit ' + U.date(fx.last(m)) + '</small></div><em>' + fx.absent(m) + ' days</em><span class="s-call">' + icon('phone') + '</span></div>').join('');
+  function scrToday(st) {
+    return bar('', 'Today', 'bell') +
+      '<div class="s-big"><b>' + st.toCall.length + '</b><small>members to call</small></div>' +
+      st.toCall.slice(0, 6).map((m, i) => '<div class="s-row" style="--i:' + i + '"><i class="av">' + U.initials(m.name) + '</i><div class="who"><b>' + esc(short(m.name)) + '</b><small>Last came ' + U.date(fx.last(m)) + '</small></div><em>' + fx.absent(m) + ' days</em><span class="s-call">' + icon('phone') + '</span></div>').join('');
   }
-  function scrQR(me) {
-    const streak = fx.streak(me) + (fx.inToday(me) ? 0 : 1);
-    const days = new Set(me.visits.map(S.sod)), today = S.sod(Date.now());
-    let week = '';
-    for (let k = 6; k >= 0; k--) week += '<i class="' + (k === 0 || days.has(S.addDays(today, -k)) ? 'on' : '') + '"></i>';
-    return bar('menu', 'Check-in', 'bell') +
-      '<p class="s-c"><b>Show at the desk</b><small>Hold steady</small></p>' +
-      '<div class="s-qr">' + U.qrSvg('COMEBACK:MEMBER:' + me.id, 'Member pass') + '<i class="scanline"></i></div>' +
-      '<p class="s-ok">' + icon('check') + ' Checked in · 6:45 pm</p>' +
-      '<div class="s-streak"><span class="flame">' + icon('flame') + '</span><div><b>' + streak + '-day streak</b><small>Great consistency</small></div></div>' +
-      '<div class="s-week"><small>This week</small><div class="s-dots">' + week + '</div></div>';
+  function scrPass(ex, me) {
+    return bar('', esc(ex.gym.name), '') +
+      '<p class="s-c"><b>Show this at the desk</b><small>' + esc(me.name) + ' · ' + me.id + '</small></p>' +
+      '<div class="s-qr">' + U.qrSvg(S.checkinUrl(ex.gym.code, me.id), 'Member check-in pass') + '<i class="scanline"></i></div>' +
+      '<p class="s-ok">' + icon('check') + ' Checked in at 6:45 pm</p>' +
+      '<div class="s-streak"><span class="fdot lime">' + icon('calendar') + '</span><div><b>' + esc(me.planName) + ' plan</b><small>Valid till ' + U.dateY(me.expiry) + '</small></div></div>';
   }
-  function scrRenew(me) {
-    const p12 = S.plan('m12');
-    return bar('back', 'Membership', '') +
-      '<div class="s-mem"><b>' + icon('crown') + ' ' + esc(S.plan(me.plan).name) + ' plan</b><small>Expires on</small><strong>' + U.date(me.expiry, { day: 'numeric', month: 'short', year: 'numeric' }) + '</strong><em>' + icon('alert') + ' Ends in ' + Math.max(0, fx.left(me)) + ' days</em></div>' +
+  function scrRenew(ex, me) {
+    const pl = ex.plans.filter((p) => p.active), base = S.perMonthBase(pl), opts = pl.slice(1).reverse();
+    return bar('back', 'My plan', '') +
+      '<div class="s-mem"><b>' + icon('calendar') + ' ' + esc(me.planName) + ' plan</b><small>Valid till</small><strong>' + U.dateY(me.expiry) + '</strong><em>' + icon('alert') + ' Ends in ' + Math.max(0, fx.left(me)) + ' days</em></div>' +
       '<small class="s-lbl">Renew for</small>' +
-      S.PLANS.slice(1).reverse().map((p, i) => '<div class="s-opt ' + (i === 0 ? 'on' : '') + '" style="--i:' + i + '"><i></i><div><b>' + p.months + ' months</b><small>Save ' + money(p.mrp - p.price) + '</small></div><span>' + money(p.price) + '<s>' + money(p.mrp) + '</s></span></div>').join('') +
-      '<div class="s-pay">Pay ' + money(p12.price) + '</div>';
+      opts.map((p, i) => '<div class="s-opt ' + (i === 0 ? 'on' : '') + '" style="--i:' + i + '"><i></i><div><b>' + esc(p.name) + '</b><small>' + (S.saving(p, base) ? 'Save ' + money(S.saving(p, base)) : U.plural(p.months, 'month')) + '</small></div><span>' + money(p.price) + '</span></div>').join('') +
+      '<div class="s-pay">Pay ' + money(opts[0].price) + ' by UPI</div>';
   }
-  function scrShop() {
-    return bar('back', 'Add-ons', 'bag') +
+  function scrShop(ex) {
+    const list = Object.keys(S.CATS).map((k) => ex.addons.find((a) => a.active && a.cat === k)).filter(Boolean);
+    return bar('back', 'Extras', 'bag') +
       '<div class="s-tabs"><b>All</b><span>Training</span><span>Nutrition</span><span>Recovery</span></div>' +
-      ['pt', 'diet', 'physio'].map((id, i) => { const a = S.addon(id); return '<div class="s-prod" style="--i:' + i + '"><div><b>' + a.name + '</b><small>' + a.blurb + '</small><strong>' + money(a.price) + a.unit + '</strong><span class="s-btn">View plan</span></div><i class="art ' + a.cat + '">' + icon(a.icon) + '</i></div>'; }).join('');
+      list.map((a, i) => '<div class="s-prod" style="--i:' + i + '"><div><b>' + esc(a.name) + '</b><small>' + esc(a.blurb) + '</small><strong>' + money(a.price) + S.UNITS[a.unit] + '</strong><span class="s-btn">Get this</span></div><i class="art ' + a.cat + '">' + icon(U.CAT_ICON[a.cat]) + '</i></div>').join('');
   }
 
   /* ---------- sections ---------- */
-  function hero(st, me) {
-    const r0 = st.red[0];
-    const redN = st.red.filter((m) => fx.absent(m) >= 10).length;
-    const p12 = S.plan('m12');
+  function hero(ex, st) {
+    const r0 = st.toCall[0], q = ex.plans.find((p) => p.months === 3) || ex.plans[0];
     return '<section class="hero" id="top"><div class="hero-bg" aria-hidden="true"><i class="orb a"></i><i class="orb b"></i><div class="grid-bg"></div></div>' +
       '<div class="wrap hero-in"><div class="hero-copy">' +
-        '<span class="kicker"><b>For gym owners</b> Works in any phone browser</span>' +
-        '<h1><span class="line"><span>Members</span></span><span class="line"><span>don’t quit.</span></span><span class="line"><span>They stop</span></span><span class="line"><span>showing up.</span></span></h1>' +
-        '<p class="lead">Comeback spots the quiet ones before they’re gone, brings them back with one call or message, and turns renewals and add-ons into extra revenue. Nothing to install.</p>' +
-        '<div class="cta-row"><a class="btn primary lg" href="#owner">Open the owner dashboard ' + icon('arrow') + '</a><a class="btn ghost lg" href="#member">Try the member app</a></div>' +
-        '<div class="ticks"><span>' + icon('check') + 'Red list of no-shows</span><span>' + icon('check') + 'QR check-in</span><span>' + icon('check') + 'One-tap renewals</span></div>' +
+        '<span class="kicker"><b>' + CB.brand.name + '</b> Gym software for India</span>' +
+        '<h1><span class="line"><span>Keep your</span></span><span class="line"><span>members</span></span><span class="line"><span>coming</span></span><span class="line"><span>back.</span></span></h1>' +
+        '<p class="lead">Gymora shows you who stopped coming, whose plan is ending and who asked about joining. Call, renew or reply in one tap. Your members get their own app on a WhatsApp link.</p>' +
+        '<div class="cta-row"><a class="btn primary lg" href="#owner">Set up your gym, free ' + icon('arrow') + '</a><button class="btn ghost lg" type="button" data-act="example">See an example gym</button></div>' +
+        '<div class="ticks"><span>' + icon('check') + 'Works on any phone or laptop</span><span>' + icon('check') + 'UPI payments go straight to you</span><span>' + icon('check') + 'Your plans, your prices</span></div>' +
       '</div>' +
-      '<div class="hero-vis"><div class="tilt" id="heroTilt"><div class="floaty">' + phone(scrRed(st), 'hero-phone') + '</div></div>' +
-        (r0 ? '<div class="fcard f1"><span class="fdot red">' + icon('phone') + '</span><div><b>' + esc(U.short(r0.name)) + ' · ' + fx.absent(r0) + ' days</b><small>Top of today’s call list</small></div></div>' : '') +
-        '<div class="fcard f2"><span class="flame">' + icon('flame') + '</span><div><b>' + (fx.streak(me) + (fx.inToday(me) ? 0 : 1)) + '-day streak</b><small>' + esc(U.first(me.name)) + ' just checked in</small></div></div>' +
-        '<div class="fcard f3"><span class="fdot lime">' + icon('rupee') + '</span><div><b>' + money(p12.price) + ' renewed</b><small>Annual plan, one tap</small></div></div>' +
+      '<div class="hero-vis"><div class="tilt" id="heroTilt"><div class="floaty">' + phone(scrToday(st), 'hero-phone') + '</div></div>' +
+        (r0 ? '<div class="fcard f1"><span class="fdot red">' + icon('phone') + '</span><div><b>' + esc(short(r0.name)) + ' · ' + fx.absent(r0) + ' days</b><small>Top of today’s call list</small></div></div>' : '') +
+        '<div class="fcard f2"><span class="fdot lime">' + icon('rupee') + '</span><div><b>' + money(q.price) + ' by UPI</b><small>' + esc(q.name) + ' plan renewed</small></div></div>' +
+        '<div class="fcard f3"><span class="fdot wa">' + icon('chat') + '</span><div><b>Reminder sent</b><small>Written for you on WhatsApp</small></div></div>' +
       '</div></div>' +
       '<div class="wrap"><div class="hero-stats rv">' +
-        '<div><b data-count="' + S.state.members.length + '">' + S.state.members.length + '</b><span>members tracked</span></div>' +
-        '<div><b data-count="' + st.total30 + '">' + st.total30 + '</b><span>check-ins in 30 days</span></div>' +
-        '<div><b data-count="' + redN + '">' + redN + '</b><span>on the red list today</span></div>' +
-        '<div><b data-count="' + st.thisMonth + '" data-fmt="money">' + money(st.thisMonth) + '</b><span>collected this month</span></div>' +
-      '</div><p class="fine">Live numbers from the sample gym in this demo.</p></div></section>';
+        '<div><b>2 min</b><span>to set up your gym</span></div><div><b>₹0</b><span>to start</span></div>' +
+        '<div><b>0</b><span>apps to install</span></div><div><b>1 link</b><span>for each member’s app</span></div>' +
+      '</div></div></section>';
   }
 
   function marquee() {
-    const words = ['Red list', 'QR check-in', 'Auto renewal', 'Add-on store', 'Enquiries & trials', 'Day streaks', 'Plan pause', 'Crowd meter', 'WhatsApp nudges', 'Birthday wishes', 'Bring a friend', 'Weight progress', 'Revenue at a glance'];
+    const words = ['Check-ins', 'Renewal reminders', 'UPI payments', 'WhatsApp messages', 'Enquiries', 'Free trials', 'Member app', 'Personal training', 'Diet plans', 'Pause plans', 'Birthdays', 'Money by month', 'Backups'];
     const row = (hide) => '<div class="marquee-set"' + (hide ? ' aria-hidden="true"' : '') + '>' + words.map((w) => '<span>' + w + '</span>').join('') + '</div>';
     return '<div class="marquee"><div class="marquee-track">' + row(false) + row(true) + '</div></div>';
   }
 
   function leaks() {
     const items = [
-      ['pulse', 'Quiet quits', 'Five days a week becomes two, then none. Nobody cancels, so nobody notices until the fee doesn’t come.'],
-      ['users', 'A blind front desk', 'Who came today? Who hasn’t been in for a fortnight? A paper register can’t tell you without an hour of flipping pages.'],
-      ['calendar', 'Missed renewals', 'Plans end on a date nobody is watching. The reminder call happens after the member has already joined somewhere else.'],
+      ['pulse', 'Members stop coming', 'Five days a week becomes two, then none. Nobody cancels, so nobody notices until the fee doesn’t come.'],
+      ['calendar', 'Plans end unnoticed', 'Renewal dates sit in a register. The reminder call happens after the member has joined another gym.'],
+      ['inbox', 'Enquiries go cold', 'Someone asks about fees at the desk or on Instagram. Nobody follows up, and they never come for a trial.'],
     ];
     return '<section class="band" id="problem"><div class="wrap">' +
-      '<div class="sec-h rv"><span class="eyebrow">Where gyms lose money</span><h2>Members don’t leave at the door. They fade out a few weeks in.</h2><p>The fix isn’t more ads for new joiners. It’s noticing the people you already have, early enough to do something.</p></div>' +
+      '<div class="sec-h rv"><span class="eyebrow">Where gyms lose money</span><h2>Members don’t leave at the door. They fade out.</h2><p>Gymora puts everyone who needs a call, a reminder or a reply into one list, every morning.</p></div>' +
       '<div class="leaks">' + items.map((it, i) => '<article class="card glow leak rv" style="--d:' + i + '"><span class="leak-ic">' + icon(it[0]) + '</span><h3>' + it[1] + '</h3><p>' + it[2] + '</p></article>').join('') + '</div>' +
       '</div></section>';
   }
 
-  function story(st, me) {
+  function how() {
     const steps = [
-      { icon: 'alert', tag: 'Red list', title: 'See who’s slipping before they’re gone', body: 'Anyone who hasn’t checked in for 7, 10 or 14 days lands on a list, longest gap first. Call or WhatsApp them from the list, then mark them contacted.', pts: ['Sorted by days absent', 'Call or message in one tap', 'Clears itself when they’re back'], scr: scrRed(st) },
-      { icon: 'qr', tag: 'QR check-in', title: 'Check-in that takes one second', body: 'Members show the QR pass on their phone at the desk, or the desk searches their name. Every visit is logged with a time, so attendance data builds itself.', pts: ['No register, no fingerprint machine', 'Day streaks keep regulars regular', 'Live count of who’s inside'], scr: scrQR(me) },
-      { icon: 'calendar', tag: 'Auto renewal', title: 'Renewals that land before the plan runs out', body: 'A week before expiry the member sees a renewal card with longer plans and what they save. The front desk sees every plan ending this week.', pts: ['Ending-this-week list for the desk', 'Longer plans shown with savings', 'One-tap checkout'], scr: scrRenew(me) },
-      { icon: 'bag', tag: 'Add-on store', title: 'Earn more from members you already have', body: 'Personal training, diet plans, protein and recovery sessions, sold inside the app at the moment members are most motivated.', pts: ['Training, nutrition and recovery', 'See what sells and who buys', 'Revenue without new sign-ups'], scr: scrShop() },
+      ['gear', 'You set up your gym', 'Open Gymora on your phone or laptop. Add your gym’s name, plans, prices and UPI ID. It takes about two minutes, and you can change anything later in Settings.', ['Your own plans and prices', 'Extras like PT and diet plans', 'PIN lock for the front desk'], ''],
+      ['scan', 'Your desk runs the day', 'Check members in by name, or scan the pass on their phone. Record payments by cash or UPI. Each morning, Today shows who to call, who to renew and who to reply to.', ['Check-in in one tap', 'WhatsApp messages written for you', 'Money for every month'], ''],
+      ['user', 'Members get their own app', 'Send each member their link on WhatsApp. They see their check-in pass, plan dates and your prices, and pay you by UPI. No download, no password.', ['QR check-in pass', 'Renew and pay by UPI', 'Your extras, with prices'], '<button class="more-go" type="button" data-act="memberEx">See a member’s app ' + icon('arrow') + '</button>'],
+    ];
+    return '<section class="band how-band" id="how"><div class="wrap">' +
+      '<div class="sec-h rv"><span class="eyebrow">How it works</span><h2>One link for you, your desk and your members</h2><p>Everyone opens the same Gymora website. You and your staff see the gym’s app; each member sees only their own.</p></div>' +
+      '<div class="how">' + steps.map((s, i) => '<article class="card glow how-c rv" style="--d:' + i + '"><div class="how-top"><span class="leak-ic">' + icon(s[0]) + '</span><b class="how-n">' + (i + 1) + '</b></div><h3>' + s[1] + '</h3><p>' + s[2] + '</p><ul>' + s[3].map((p) => '<li>' + icon('check') + p + '</li>').join('') + '</ul>' + s[4] + '</article>').join('') + '</div>' +
+      '</div></section>';
+  }
+
+  function story(ex, st, me) {
+    const steps = [
+      { icon: 'home', tag: 'Today', title: 'Every morning, know who to call', body: 'Members who haven’t come in 10 days, plans ending this week, enquiries waiting for a reply and birthdays. Tap Call or WhatsApp, then mark it done.', pts: ['You choose after how many days', 'Messages already written', 'Leaves the list when they’re back'], scr: scrToday(st) },
+      { icon: 'qr', tag: 'Check-in', title: 'Check-in in one second', body: 'Type a name at the desk and tap Check in. Or scan the QR pass on the member’s phone with your phone’s camera. Every visit is saved with the time.', pts: ['No register, no machine', 'Ended plans are flagged at the desk', 'Undo if you tap the wrong person'], scr: scrPass(ex, me) },
+      { icon: 'calendar', tag: 'Renewals', title: 'Renewals paid before the plan ends', body: 'Members see when their plan ends and what longer plans save them, and pay you by UPI from their app. You record it and send the receipt in one tap.', pts: ['Money goes straight to your UPI', 'Longer plans shown with savings', 'Receipt on WhatsApp'], scr: scrRenew(ex, me) },
+      { icon: 'bag', tag: 'Extras', title: 'Earn more from members you already have', body: 'Personal training, diet plans, protein, physio. Switch on what you sell, set your price, and members see it in their app.', pts: ['Your extras, your prices', 'Members pay or ask from the app', 'Sales show up in Money'], scr: scrShop(ex) },
     ];
     return '<section class="band story-band" id="features"><div class="wrap">' +
-      '<div class="sec-h rv"><span class="eyebrow">Four screens that pay for themselves</span><h2>Spot them. Check them in. Renew them. Sell to them.</h2></div>' +
+      '<div class="sec-h rv"><span class="eyebrow">What you get</span><h2>Call them. Check them in. Renew them.</h2></div>' +
       '<div class="story"><div class="steps">' + steps.map((s, i) =>
         '<article class="step' + (i === 0 ? ' on' : '') + '" data-i="' + i + '"><span class="chip-l">' + icon(s.icon) + s.tag + '</span><h3>' + s.title + '</h3><p>' + s.body + '</p><ul>' + s.pts.map((p) => '<li>' + icon('check') + p + '</li>').join('') + '</ul><div class="mini">' + phone(s.scr, 'sm') + '</div></article>').join('') +
       '</div><div class="stick-col"><div class="stick"><div class="phone big"><div class="screen layers">' + steps.map((s, i) => '<div class="layer' + (i === 0 ? ' on' : '') + '">' + s.scr + '</div>').join('') + '</div></div>' +
@@ -102,107 +106,112 @@
       '</div></section>';
   }
 
-  function extras(st) {
-    const top = S.state.members.filter((m) => fx.left(m) >= 0).map((m) => ({ m, s: fx.streak(m) })).sort((a, b) => b.s - a.s).slice(0, 3);
-    const maxRev = Math.max(1, ...st.months.map((m) => m.plan + m.addon));
-    const r0 = st.red[0];
-    return '<section class="band" id="extras"><div class="wrap">' +
-      '<div class="sec-h rv"><span class="eyebrow">Beyond the four screens</span><h2>The extras members actually notice</h2><p>Small touches that make a gym feel run by people who pay attention.</p></div>' +
-      '<div class="bento">' +
-        '<article class="card glow b-wide rv"><span class="leak-ic">' + icon('gauge') + '</span><h3>Live crowd meter</h3><p>Members check how busy the floor is before they leave home. Fewer peak-hour queues for the squat rack.</p>' + U.hourBars(st.hourAvg) + '</article>' +
-        '<article class="card glow b-wide rv" style="--d:1"><span class="leak-ic">' + icon('chat') + '</span><h3>WhatsApp nudges, already written</h3><p>One tap opens WhatsApp with a personal message for the member you’re calling about.</p>' +
-          '<div class="chat"><div class="typing"><i></i><i></i><i></i></div><div class="bubble">Hi ' + esc(r0 ? U.first(r0.name) : 'Rohit') + ', it’s ' + esc(S.GYM.name) + '. We haven’t seen you in ' + (r0 ? fx.absent(r0) : 12) + ' days — all okay? Your plan is still active. See you this evening?<time>7:02 pm</time></div></div></article>' +
-        '<article class="card glow rv"><span class="leak-ic">' + icon('trophy') + '</span><h3>Streak board</h3><p>A little competition keeps regulars regular.</p><ol class="mini-lb">' + top.map((x, i) => '<li><span class="rk r' + (i + 1) + '">' + (i + 1) + '</span><b>' + esc(U.short(x.m.name)) + '</b><em>' + icon('flame') + x.s + '</em></li>').join('') + '</ol></article>' +
-        '<article class="card glow rv" style="--d:1"><span class="leak-ic">' + icon('chart') + '</span><h3>Revenue at a glance</h3><p>Plans and add-ons, month by month.</p><div class="mini-rev">' + st.months.map((m, i) => '<span style="--h:' + ((m.plan + m.addon) / maxRev * 100).toFixed(1) + '%;--i:' + i + '" class="' + (i === 5 ? 'now' : '') + '"></span>').join('') + '</div></article>' +
-        '<article class="card glow rv" style="--d:2"><span class="leak-ic">' + icon('scan') + '</span><h3>Front-desk mode</h3><p>Search a name, tap check in. Or print the gate QR for the entrance.</p><div class="mini-qr">' + U.qrSvg('COMEBACK:CHECKIN:' + S.GYM.code, 'Gate QR') + '</div></article>' +
-      '</div></div></section>';
-  }
-
-  function more(st) {
-    const me = S.me(), f = st.funnel, top = Math.max(1, f.all), w = (me.weights || []).map((x) => x.kg);
-    const pz = st.paused[0], bd = st.bdays[0], invited = S.state.leads.filter((l) => l.by === me.id).length;
-    const since = S.addDays(S.sod(Date.now()), -29);
+  function more(ex, st) {
+    const r0 = st.toCall[0] || ex.members[1];
+    const text = S.fill('missed', { name: U.first(r0.name), gym: ex.gym.name, days: fx.absent(r0), date: U.dateY(r0.expiry) }, S.DEFAULT_MSGS.missed);
+    const now = new Date(), months = [];
+    for (let i = 5; i >= 0; i--) {
+      const a = new Date(now.getFullYear(), now.getMonth() - i, 1).getTime(), b = new Date(now.getFullYear(), now.getMonth() - i + 1, 1).getTime();
+      months.push(ex.payments.filter((p) => p.t >= a && p.t < b).reduce((s, p) => s + p.amount, 0));
+    }
+    const top = Math.max(1, ...months);
+    const L = ex.leads, all = L.length, trial = L.filter((l) => l.stage === 'trial' || l.stage === 'joined').length, joined = L.filter((l) => l.stage === 'joined').length;
+    const pz = ex.members.find(fx.paused), bd = st.bdays[0];
     const line = (lead, title, sub, tail) => '<div class="mini-line">' + lead + '<span class="ml-t"><b>' + title + '</b><small>' + sub + '</small></span>' + (tail || '') + '</div>';
-    const cards = [
-      { go: 'owner:leads', icon: 'userPlus', title: 'Enquiries and free trials', body: 'Walk-ins, calls and Instagram messages land in one list with a reply already written. Book the trial, then mark them joined.',
-        vis: '<div class="mini-fn">' + [[f.all, 'Enquiries, 30 days'], [f.trial, 'Came for a trial'], [f.joined, 'Joined']].map(([n, l]) => '<div><span>' + l + '</span><b>' + n + '</b><i style="--w:' + (n / top * 100).toFixed(1) + '%"></i></div>').join('') + '</div>' },
-      { go: 'owner:red', icon: 'pause', title: 'Pause, don’t quit', body: 'Travelling or unwell? Members pause for up to ' + S.PAUSE_DAYS + ' days a year instead of cancelling. The end date moves, and they stay off the red list while away.',
-        vis: pz ? line('<span class="tag paused">' + icon('pause') + 'Paused</span>', esc(U.short(pz.name)), 'Back ' + U.date(pz.frozen.until) + ' · plan now ends ' + U.date(pz.expiry)) : '' },
-      { go: 'owner:overview', icon: 'cake', title: 'Birthday wishes', body: 'See whose birthday falls this week and send a wish with a bring-a-friend treat in one tap.',
-        vis: bd ? line('<span class="pz-ic sm">' + icon('cake') + '</span>', esc(U.short(bd.m.name)), 'Turns ' + fx.turning(bd.m) + ' · ' + (S.diffDays(Date.now(), bd.t) === 0 ? 'today' : U.date(bd.t, { weekday: 'long' })), '<span class="ml-btn">' + icon('gift') + '<span class="ml-l">Wish</span></span>') : '' },
-      { go: 'member:home', icon: 'scale', title: 'Weight progress', body: 'Members log a weigh-in and watch the line move toward their goal. Progress they can see is a reason to keep coming.',
-        vis: w.length > 1 ? '<div class="mini-spark">' + U.spark(w, 'Sample member’s weight trend') + '<small>' + esc(U.first(me.name)) + ': ' + w[0] + ' → ' + w[w.length - 1] + ' kg</small></div>' : '' },
-      { go: 'member:home', icon: 'gift', title: 'Bring a friend', body: 'Every member gets a personal code and a WhatsApp invite. Friends they send show up in your enquiries with their name attached.',
-        vis: line('<span class="ml-code">' + fx.refCode(me) + '</span>', esc(U.first(me.name)), invited ? invited + ' invited' : 'Share to invite', '<span class="ml-btn wa">' + icon('chat') + '<span class="ml-l">Share</span></span>') },
-      { go: 'owner:members', icon: 'user', title: 'Member profiles', body: 'Tap any member for their plan, visits, streak, weight and add-ons, then renew, pause or message them from the same screen.',
-        vis: '<div class="mini-facts"><div><small>Streak</small><b>' + fx.streak(me) + '</b></div><div><small>Visits, 30 days</small><b>' + me.visits.filter((t) => t >= since).length + '</b></div><div><small>Weight</small><b>' + (w.length ? w[w.length - 1] : '—') + '</b></div></div>' },
-    ];
     return '<section class="band" id="more"><div class="wrap">' +
-      '<div class="sec-h rv"><span class="eyebrow">Also in the box</span><h2>The jobs that usually fall through the cracks</h2><p>New enquiries, members going away, birthdays, referrals. Small moments where a gym feels personal or forgettable.</p></div>' +
-      '<div class="more">' + cards.map((c, i) => '<article class="card glow more-c rv" style="--d:' + (i % 3) + '"><span class="leak-ic">' + icon(c.icon) + '</span><h3>' + c.title + '</h3><p>' + c.body + '</p><div class="mv">' + c.vis + '</div><a class="more-go" href="#' + c.go.split(':')[0] + '" data-go="' + c.go + '">See it in the demo ' + icon('arrow') + '</a></article>').join('') + '</div>' +
-      '</div></section>';
+      '<div class="sec-h rv"><span class="eyebrow">Also in Gymora</span><h2>The small jobs that keep a gym full</h2></div>' +
+      '<div class="bento">' +
+        '<article class="card glow b-wide rv"><span class="leak-ic">' + icon('chat') + '</span><h3>WhatsApp messages, written for you</h3><p>Reminders, receipts and replies are ready to send. Change the words, or write them in Hindi, in Settings.</p>' +
+          '<div class="chat"><div class="typing"><i></i><i></i><i></i></div><div class="bubble">' + esc(text) + '<time>7:02 pm</time></div></div></article>' +
+        '<article class="card glow b-wide rv" style="--d:1"><span class="leak-ic">' + icon('chart') + '</span><h3>Money, month by month</h3><p>Cash, UPI and card, plans and extras, for every month. Download any month as a spreadsheet for your accountant.</p>' +
+          '<div class="mini-rev">' + months.map((v, i) => '<span style="--h:' + Math.max(3, v / top * 100).toFixed(1) + '%;--i:' + i + '" class="' + (i === 5 ? 'now' : '') + '" title="' + U.moneyShort(v) + '"></span>').join('') + '</div></article>' +
+        '<article class="card glow rv"><span class="leak-ic">' + icon('userPlus') + '</span><h3>Enquiries and free trials</h3><p>Add walk-ins and calls in seconds, book a trial, then make them a member in one tap.</p>' +
+          '<div class="mini-fn">' + [[all, 'Enquiries'], [trial, 'Came for a trial'], [joined, 'Joined']].map(([n, l]) => '<div><span>' + l + '</span><b>' + n + '</b><i style="--w:' + (n / Math.max(1, all) * 100).toFixed(1) + '%"></i></div>').join('') + '</div></article>' +
+        '<article class="card glow rv" style="--d:1"><span class="leak-ic">' + icon('gear') + '</span><h3>Your prices, your rules</h3><p>Change plans, prices, extras and reminder days whenever you like.</p>' +
+          '<div class="mini-prices">' + ex.plans.map((p) => '<div><span>' + esc(p.name) + '</span><b>' + money(p.price) + '</b>' + icon('edit') + '</div>').join('') + '</div></article>' +
+        '<article class="card glow rv" style="--d:2"><span class="leak-ic">' + icon('pause') + '</span><h3>Pauses and birthdays</h3><p>Travelling members pause instead of quitting. Birthdays this week come with a wish ready to send.</p>' +
+          '<div class="mini-stack">' + (pz ? line('<span class="tag paused">' + icon('pause') + 'Paused</span>', esc(short(pz.name)), 'Back ' + U.date(pz.frozen.until)) : '') +
+          (bd ? line('<span class="pz-ic sm">' + icon('cake') + '</span>', esc(short(bd.m.name)), 'Turns ' + fx.turning(bd.m) + ' ' + (S.diffDays(Date.now(), bd.t) === 0 ? 'today' : U.date(bd.t, { weekday: 'long' })), '<span class="ml-btn wa">' + icon('chat') + 'Wish</span>') : '') + '</div></article>' +
+      '</div></div></section>';
   }
 
   function calc() {
     const field = (id, label, min, max, step, val) => '<div class="field"><label for="c_' + id + '"><span>' + label + '</span><output id="o_' + id + '" for="c_' + id + '"></output></label><input type="range" id="c_' + id + '" name="' + id + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + val + '"></div>';
     return '<section class="band" id="calculator"><div class="wrap">' +
-      '<div class="sec-h rv"><span class="eyebrow">Retention maths</span><h2>What is a saved member worth to you?</h2><p>Slide these to your gym’s numbers.</p></div>' +
+      '<div class="sec-h rv"><span class="eyebrow">Do the maths</span><h2>What is one saved member worth?</h2><p>Slide these to your gym’s numbers.</p></div>' +
       '<div class="calc rv"><form class="card calc-in" id="calcForm">' +
         field('members', 'Active members', 50, 1000, 10, 200) +
         field('fee', 'Average monthly fee', 500, 5000, 100, 1200) +
-        field('churn', 'Members who quietly quit each month', 1, 15, 1, 6) +
-        field('win', 'Share of them you win back', 5, 60, 5, 30) +
+        field('churn', 'Members who stop coming each month', 1, 15, 1, 6) +
+        field('win', 'Share of them you bring back', 5, 60, 5, 30) +
         field('months', 'Extra months a saved member stays', 1, 12, 1, 6) +
-      '</form><div class="card calc-out"><span>Revenue you keep each year</span><b class="calc-big" id="cOut">₹0</b><p id="cWhy"></p><small>An estimate from your own inputs, not a promise.</small></div></div>' +
+      '</form><div class="card calc-out"><span>Money you keep each year</span><b class="calc-big" id="cOut">₹0</b><p id="cWhy"></p><small>An estimate from your own numbers, not a promise.</small></div></div>' +
       '</div></section>';
   }
 
   function pricing() {
     const tiers = [
-      { name: 'Starter', price: '₹999', for: 'One gym, up to 150 members', pts: ['Red list with call and WhatsApp', 'QR check-in and day streaks', 'Renewals ending this week', 'Plan pause and birthday wishes', 'Member app in the browser'] },
-      { name: 'Growth', price: '₹1,999', for: 'Up to 500 members', pts: ['Everything in Starter', 'Enquiries and free-trial tracking', 'Add-on store for PT, diet and protein', 'Weight progress and bring-a-friend codes', 'Revenue dashboard'], hot: true },
-      { name: 'Multi-branch', price: '₹3,999', for: 'Two or more locations', pts: ['Everything in Growth', 'Reports by branch', 'Staff logins for every desk', 'Priority set-up help'] },
+      { name: 'Free', price: '₹0', per: '', for: 'Everything you need to run one gym', pts: ['Unlimited members', 'Check-ins, renewals and enquiries', 'UPI payments and receipts', 'A member app link for everyone', 'Your own plans, prices and extras', 'Backup and restore'], hot: true },
+      { name: 'Pro', price: '₹999', per: '/month', for: 'For busy gyms with staff', pts: ['Everything in Free', 'Use on many phones and laptops at once', 'Reminders sent on WhatsApp automatically', 'A login for each staff member', 'Online payments and auto-renewal'] },
     ];
     return '<section class="band" id="pricing"><div class="wrap">' +
-      '<div class="sec-h rv"><span class="eyebrow">Pricing</span><h2>Costs less than one member who doesn’t renew</h2></div>' +
-      '<div class="prices">' + tiers.map((t, i) => '<article class="card price rv' + (t.hot ? ' hot' : '') + '" style="--d:' + i + '">' + (t.hot ? '<span class="badge-hot">Most picked</span>' : '') +
-        '<h3>' + t.name + '</h3><p class="muted">' + t.for + '</p><div class="amt">' + t.price + '<small>/month</small></div><ul>' + t.pts.map((p) => '<li>' + icon('check') + p + '</li>').join('') + '</ul>' +
-        '<a class="btn ' + (t.hot ? 'primary' : 'ghost') + '" href="#owner">Try it in the demo</a></article>').join('') + '</div>' +
-      '<p class="fine">Sample prices. Set your own in js/home.js.</p></div></section>';
+      '<div class="sec-h rv"><span class="eyebrow">Pricing</span><h2>Free to start. No card needed.</h2><p>Run your whole gym on Gymora for free. Pro adds more devices and automatic reminders when it launches.</p></div>' +
+      '<div class="prices duo">' + tiers.map((t, i) => '<article class="card price rv' + (t.hot ? ' hot' : '') + '" style="--d:' + i + '">' + (t.hot ? '<span class="badge-hot">Available now</span>' : '<span class="badge-soon">Coming soon</span>') +
+        '<h3>' + t.name + '</h3><p class="muted">' + t.for + '</p><div class="amt">' + t.price + (t.per ? '<small>' + t.per + '</small>' : '') + '</div><ul>' + t.pts.map((p) => '<li>' + icon('check') + p + '</li>').join('') + '</ul>' +
+        (t.hot ? '<a class="btn primary" href="#owner">Set up your gym ' + icon('arrow') + '</a>' : '<a class="btn ghost" href="#owner">Start free today</a>') + '</article>').join('') + '</div>' +
+      '</div></section>';
   }
 
   function faq() {
     const qs = [
-      ['Do members have to download an app?', 'No. The member app runs in any phone browser and can be added to the home screen so it opens like an app. Nothing to install from a store.'],
-      ['How does check-in work?', 'Each member has a QR pass in their app. The front desk scans it, or searches the member’s name on the check-in desk screen and taps once. Every visit is saved with the time.'],
-      ['Will it send WhatsApp messages for me?', 'From the red list and renewals screens, one tap opens WhatsApp with a personal message already written. Fully automatic sending needs the WhatsApp Business API, which charges per message.'],
-      ['What if a member goes on holiday?', 'Pause their plan from the red list, or they can do it themselves in the member app. The end date moves by the same number of days and they stay off the red list while they’re away. Checking in ends the pause early.'],
-      ['How do members pay?', 'Renewals and add-ons are built for UPI and cards through a payment gateway such as Razorpay. In this demo, payments are simulated and no money moves.'],
-      ['Where is the data kept?', 'In this demo, everything stays in your own browser and the sample gym refreshes each day. A live set-up keeps it in an online database with separate logins for the owner and front-desk staff.'],
+      ['Do my members need to download an app?', 'No. You send each member their own link on WhatsApp. It opens in any phone browser and shows their check-in pass, plan dates and your prices. They can add it to their home screen to open it like an app.'],
+      ['Where is my gym’s data kept?', 'On the phone or laptop where you set up Gymora, inside its browser. Nobody else can see it. Download a backup from Settings every week and keep it somewhere safe, like Google Drive or your email.'],
+      ['Can I use it on two phones?', 'For now, Gymora keeps your gym on one device at a time. To move to a new phone or laptop, download a backup and restore it there. Using several devices at once is coming in Pro.'],
+      ['How do members pay?', 'With any UPI app, straight to your own UPI ID. Gymora never touches the money. When it reaches you, record the payment in one tap and send the receipt on WhatsApp.'],
+      ['Can I change my prices and plans?', 'Yes. In Settings you can change plan names, lengths and prices, switch extras on or off, and choose when reminders appear. Members see new prices the next time you send them their link.'],
+      ['How does check-in work?', 'At the desk, type the member’s name and tap Check in. Or open your phone’s camera and scan the QR pass in the member’s app: it opens Gymora and checks them in.'],
+      ['Does it work in Hindi?', 'The WhatsApp messages can be in any language, including Hindi: change them in Settings → WhatsApp messages. The app itself is in English for now.'],
+      ['What if I forget my PIN?', 'The PIN can’t be recovered. You can clear the data on that device and restore your latest backup, so keep your backups up to date.'],
     ];
     return '<section class="band" id="faq"><div class="wrap faq-wrap">' +
       '<div class="sec-h rv"><span class="eyebrow">Questions</span><h2>Asked by gym owners</h2></div>' +
-      '<div class="faq">' + qs.map((q, i) => '<details class="rv" style="--d:' + i + '"' + (i === 0 ? ' open' : '') + '><summary>' + q[0] + icon('plus') + '</summary><p>' + q[1] + '</p></details>').join('') + '</div>' +
+      '<div class="faq">' + qs.map((q, i) => '<details class="rv" style="--d:' + Math.min(i, 4) + '"' + (i === 0 ? ' open' : '') + '><summary>' + q[0] + icon('plus') + '</summary><p>' + q[1] + '</p></details>').join('') + '</div>' +
       '</div></section>';
   }
 
   function cta() {
     return '<section class="band"><div class="wrap"><div class="cta-band rv">' +
-      '<h2>Bring back the members you’re already losing</h2>' +
-      '<div class="cta-foot"><p>Open the dashboard and work through today’s red list. It takes five minutes.</p>' +
-      '<div class="cta-row"><a class="btn dark lg" href="#owner">Open the owner dashboard ' + icon('arrow') + '</a><a class="btn outline-dark lg" href="#member">Member app</a></div></div>' +
+      '<h2>Set up your gym in two minutes</h2>' +
+      '<div class="cta-foot"><p>Add your plans and prices, then your members. Free, with nothing to install.</p>' +
+      '<div class="cta-row"><a class="btn dark lg" href="#owner">Set up your gym ' + icon('arrow') + '</a><button class="btn outline-dark lg" type="button" data-act="example">See an example gym</button></div></div>' +
       '</div></div></section>';
   }
 
   function footer() {
     return '<footer class="foot"><div class="wrap foot-in">' +
-      '<div><a class="logo" href="#home"><svg class="logo-mark" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="10" fill="#ff4136"/><path d="M6 18h6l3-7 4 13 3-6h6" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Comeback</span></a><p class="muted">Retention software for independent gyms. This is a working demo: every member, visit and payment is sample data kept in your browser.</p></div>' +
-      '<nav aria-label="Footer"><b>Product</b><a href="#features">Features</a><a href="#extras">Extras</a><a href="#more">More tools</a><a href="#calculator">Calculator</a><a href="#pricing">Pricing</a></nav>' +
-      '<nav aria-label="Demo"><b>Demo</b><a href="#owner">Owner dashboard</a><a href="#member">Member app</a><a href="#faq">FAQ</a></nav>' +
-      '</div></footer>';
+      '<div><a class="logo" href="#home">' + CB.brand.mark + '<span>' + CB.brand.name + '</span></a><p class="muted">Simple gym software for India: check-ins, renewals, enquiries, UPI payments and a member app, all from one link.</p></div>' +
+      '<nav aria-label="Website"><b>Gymora</b><a href="#how">How it works</a><a href="#features">Features</a><a href="#pricing">Pricing</a><a href="#faq">Questions</a></nav>' +
+      '<nav aria-label="Apps"><b>Apps</b><a href="#owner">Gym app</a><a href="#member">Member app</a><a href="#home" data-act="example">Example gym</a></nav>' +
+      '</div><div class="wrap foot-base"><span>© ' + new Date().getFullYear() + ' Gymora</span><span>Made for gyms in India</span></div></footer>';
   }
 
   /* ---------- behaviour ---------- */
+  function openExample() {
+    if (S.state.setup && !S.state.example) {
+      U.modal('Your gym is set up here', '<p class="muted">Opening the example would replace your gym’s data on this device, so it stays closed. To look around the example, open this website in another browser.</p><div class="modal-actions"><a class="btn primary" href="#owner" data-close>Open my gym</a></div>', null, { focus: false });
+      return;
+    }
+    if (!S.state.example) S.loadExample();
+    location.hash = '#owner';
+  }
+  function onClick(e) {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    e.preventDefault();
+    if (b.dataset.act === 'example') openExample();
+    if (b.dataset.act === 'memberEx') { CB.member.preview(S.examplePass(), '#home'); location.hash = '#member'; }
+  }
+
   function mountStory(root) {
     const steps = $$('.step', root), layers = $$('.stick .layer', root), dots = $$('.stick-dots i', root);
     const set = (i) => {
@@ -241,7 +250,7 @@
       const quit = Math.round(v.members * v.churn / 100 * 12);
       const saved = Math.round(quit * v.win / 100);
       target = saved * v.fee * v.months;
-      why.textContent = 'Of ' + v.members.toLocaleString('en-IN') + ' members, about ' + quit + ' quietly quit over a year. Win back ' + v.win + '% of them (' + saved + (saved === 1 ? ' person' : ' people') + ') and each pays ' + money(v.fee) + ' a month for ' + v.months + ' more month' + (v.months === 1 ? '' : 's') + '.';
+      why.textContent = 'Of ' + v.members.toLocaleString('en-IN') + ' members, about ' + quit + ' stop coming over a year. Bring back ' + v.win + '% of them (' + saved + (saved === 1 ? ' person' : ' people') + ') and each pays ' + money(v.fee) + ' a month for ' + U.plural(v.months, 'more month') + '.';
       animate();
     };
     form.addEventListener('input', update);
@@ -250,16 +259,10 @@
   }
 
   function render(root) {
-    const st = S.stats(), me = S.me();
-    root.innerHTML = '<div class="view home" id="home">' + hero(st, me) + marquee() + leaks() + story(st, me) + extras(st) + more(st) + calc() + pricing() + faq() + cta() + footer() + '</div>';
+    const ex = S.example(), st = S.stats(ex), me = ex.members[0];
+    root.innerHTML = '<div class="view home" id="home">' + hero(ex, st) + marquee() + leaks() + how() + story(ex, st, me) + more(ex, st) + calc() + pricing() + faq() + cta() + footer() + '</div>';
     U.reveal(root);
-    // "See it in the demo" links open the right tab of the dashboard or member app.
-    $('#home', root).addEventListener('click', (e) => {
-      const a = e.target.closest('[data-go]');
-      if (!a) return;
-      const [view, tab] = a.dataset.go.split(':');
-      U.setPref(view === 'owner' ? 'otab' : 'mtab', tab);
-    });
+    $('#home', root).addEventListener('click', onClick);
     const t = $('#heroTilt', root);
     if (t) U.tilt(t, 12);
     mountStory(root);

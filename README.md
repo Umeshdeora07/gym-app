@@ -1,22 +1,90 @@
-# Comeback: gym retention website + live demo
+# Gymora: gym software for India
 
-Comeback is a website for gym software that finds members who are slipping away, brings them back in one tap, and turns renewals and add-ons into money.
+Gymora helps a gym keep its members. It shows the owner who has stopped coming, whose plan is ending and who asked about joining, and lets them call, send a WhatsApp message or renew in one tap. Each member gets their own app from a link: a QR pass for check-in, their plan dates, prices, and a button to pay the gym by UPI.
 
-It has three parts. Switch between them with the buttons at the top right:
+It is one website with three parts:
 
-| View | What it is |
-| --- | --- |
-| **Website** | The marketing page: animated hero, how it works, features, a savings calculator, pricing and FAQ. |
-| **Owner** | The dashboard a gym owner or front desk uses every day. |
-| **Member** | The member app, shown inside a phone frame. It runs in the browser, so there is nothing to install. |
+| Part | Address | Who uses it |
+| --- | --- | --- |
+| **Website** | `index.html` (or `#home`) | Anyone. Explains Gymora, with a savings calculator, pricing and questions. |
+| **Gym app** | `#owner` | The gym owner or front desk, on a phone or laptop. |
+| **Member app** | the member's personal link (`#pass=…`) | Each member, on their own phone. Nothing to install. |
 
-Everything runs in the browser with a sample gym, *Iron Temple Gym*, so you can click through every feature right away.
+## How it works, step by step
 
-## How to open it
+1. **The owner sets up the gym** (about two minutes): gym name, area, phone, opening hours, plans and prices, and optionally a UPI ID and a 4-digit PIN.
+2. **The owner adds members**: name, mobile number, plan and start date, and the payment if they paid. Existing members can be added with the date their current plan started.
+3. **Each member gets a personal link** on WhatsApp ("Send app link"). The link opens their member app. The phone remembers it, so they can add it to the home screen like an app.
+4. **Check-in at the desk**: the member shows the QR pass in their app. The owner scans it with the gym phone's camera, and Gymora checks them in. Or the owner types the name, phone or member ID on the Today screen.
+5. **Every morning, Today shows the work** for the day:
+   - **Call these members**: no visit for 10+ days.
+   - **Renewals due**: plans ending in the next 7 days, or ended in the last 30.
+   - **Free trials today** and **Reply to enquiries**.
+   - **Birthdays this week.**
+   Each row has Call, WhatsApp (with the message already written) and Done.
+6. **Getting paid**: the owner records cash, UPI, card or bank payments. For UPI, Gymora shows a QR with the amount filled in. Members can also pay from their app with GPay, PhonePe, Paytm or any UPI app. The money goes straight to the gym's own UPI account; Gymora never touches it.
+7. **Money** shows what came in each month, split by cash and UPI, with the last 6 months and a spreadsheet download.
 
-Double-click `index.html` and it opens in your browser. Nothing needs to be installed.
+## What the owner can change (Settings)
 
-Or serve the folder with any static server, for example:
+Everything important is editable from **Settings**, with no code:
+
+- **Gym details**: name, area, phone, UPI ID, opening hours.
+- **Plans and prices**: add, edit, delete, or switch a plan off. Members already on a plan keep their dates. A new price applies from their next renewal.
+- **Extras you sell**: personal training, diet plans, supplements and more, with a price per month, per session or one time. Members see the ones switched on in the Extras tab of their app.
+- **Reminders and rules**: after how many days without a visit to call someone, how many days before the end of a plan to remind them, and how many pause days a member gets each year.
+- **WhatsApp messages**: change every message (missed visits, renewal, welcome, receipt, trial, birthday…) to your own words or to Hindi, with a live preview.
+- **PIN lock**, **Backup and restore**, and **Start again**.
+
+## Other features
+
+- **Enquiries and free trials**: add walk-ins and calls, reply on WhatsApp, book a trial, then mark them **Joined** (the add-member form opens already filled in) or **Not interested**.
+- **Pause a plan**: for a member who is travelling or unwell. The end date moves forward by the same number of days. Members can ask for a pause from their app.
+- **Member profile**: plan, dates, visits, payments, notes, birthday and goal, with Check in, Renew, WhatsApp and Call buttons.
+- **Undo**: check-ins and "Done" can be undone from the message at the bottom of the screen.
+- **Member app**: QR pass, plan dates, renew with any plan (longer plans show the saving), extras shop, weight tracker, gym hours with "Open now", call or WhatsApp the gym, and an invite-a-friend message.
+- **Example gym**: "See an example gym" on the website opens a gym full of sample members, so anyone can try every screen. It never replaces a real gym's data.
+
+## How each person gets to it once it's live
+
+Put these files on any web host (see below). Say the address is `https://gymora.in`.
+
+| Person | What they open | What they need |
+| --- | --- | --- |
+| **Anyone** | `https://gymora.in` | Nothing. It's the website. |
+| **Gym owner** | `https://gymora.in/#owner` on the gym's phone or laptop | Set up once. Then add it to the home screen. Use the PIN if staff can see the device. |
+| **Member** | Their personal link, sent by the gym on WhatsApp | Nothing to install or sign up for. |
+
+## Important: what works today, and what needs a server
+
+**Works today, for real:**
+- Setup, members, check-ins, renewals, extras, enquiries, trials, pauses, money, settings, messages, PIN, backup and restore.
+- UPI payment links and QR codes that open real UPI apps and pay the gym's real UPI ID.
+- WhatsApp buttons that open the member's chat with the message written. The owner presses Send.
+- Member links and QR check-in.
+
+**Limits of this version (no server yet):**
+- **Data lives in one browser on one device.** The gym's data is saved in the browser of the phone or laptop that set it up. Another device won't see it. Download a backup every week (Settings → Backup); restore it to move to a new device.
+- **A member's link is a snapshot.** It shows the plan dates and prices from when it was sent. After a renewal or a price change, send the link again (the profile has a "Send app link" button).
+- **Payments are confirmed by people.** When a member pays by UPI, they tap "I've paid, tell the gym". The owner checks the money arrived and records it.
+- **Messages are sent by hand.** WhatsApp opens with the message ready; nothing is sent automatically.
+
+### Next step: an online database
+
+To let the owner, staff and members all see the same live data on any device, connect a database such as **Supabase** (free to start):
+
+1. **Database and logins** (Supabase): owner and staff sign in with a phone number and OTP; members sign in from their link. Replace the save and load functions in `js/store.js` with Supabase calls.
+2. **Domain and hosting**: a name like `gymora.in` (a few hundred rupees a year) on free hosting such as GitHub Pages, Netlify or Vercel.
+3. **Later**:
+   - **Razorpay** for automatic payment confirmation and UPI AutoPay renewals.
+   - **WhatsApp Business API** for automatic reminders.
+   - **GST invoices** and multi-branch support.
+
+## Open it on your computer
+
+Double-click `index.html`. It opens in your browser. Nothing needs to be installed.
+
+Or serve the folder with any static web server, for example:
 
 ```bash
 python3 -m http.server 8000
@@ -24,96 +92,31 @@ python3 -m http.server 8000
 
 Then open http://localhost:8000.
 
-In the owner view, **Reset demo data** (bottom of the sidebar) loads a fresh sample gym.
+## Put it online
 
-## The four screens from the reel
+The folder is a plain static website, so any static host works:
 
-1. **Red list (no-shows).** Members who haven't trained in 10+ days (filters for 7, 10, 14 and 21 days), worst first. Call or WhatsApp with a message already written, then mark them as contacted.
-2. **QR check-in with streaks.** Members show their QR pass at the desk. Each visit grows their day streak and unlocks badges.
-3. **Renewals.** Plans ending this week, with one-tap WhatsApp reminders and a button to record the payment. Members can also renew in the app; longer plans show how much they save.
-4. **Add-on store.** Personal training, diet plans, HIIT, physio, steam & sauna and protein, bought in two taps.
-
-## Extras added on top
-
-- **Live crowd meter:** how busy the gym is now, plus a typical day by hour.
-- **WhatsApp messages already written** for every situation (missed visits, renewal, enquiry, trial, birthday).
-- **Streak board and badges:** First rep, Week warrior, Fortnight, Early bird, Night owl, 50 club.
-- **Revenue:** daily check-ins for 30 days, plans vs add-ons for 6 months, and add-on sales.
-- **Check-in desk:** search a name or ID and press Enter to check someone in. Includes a gate QR to print for the entrance.
-- **Members list:** search, filters (active, at risk, ending soon, paused, expired) and an add-member form.
-- **Website:** savings calculator, pricing plans and FAQ.
-
-## More gym features
-
-- **Enquiries and free trials.** Walk-ins, calls and Instagram enquiries in one list. Reply with a ready message, book a free trial (day and time), then mark them **Joined** (opens the add-member form already filled in) or **Not interested**. A funnel shows enquiries → trials → joined for the last 30 days.
-- **Pause, don't quit.** A member who is travelling or unwell can pause for up to 30 days a year. The end date moves, and they stay off the red list while away. Checking in ends the pause early, and unused days stay in their allowance. Pause from the red list, a member's profile or the member app.
-- **Birthday wishes.** Birthdays this week on the overview, with a one-tap WhatsApp wish.
-- **Weight progress.** Members log their weight and see a line toward their goal.
-- **Bring a friend.** Every member gets a personal code and a WhatsApp invite. Friends they send show up in Enquiries with the member's name.
-- **Member profiles.** Tap any name in Members for plan, visits, streak, weight and add-ons, then renew, pause or message from the same screen.
-
-## Animations
-
-- Sections fade in as you scroll, and numbers count up.
-- The "how it works" phone sticks while you scroll through the steps.
-- Cards have a soft light that follows the cursor and a slight 3D tilt.
-- Confetti plays on check-in, payment and new records.
-- Charts draw themselves, and the words band scrolls.
-- Tabs change smoothly.
-
-All motion is turned down for people who set *Reduce motion* on their device.
+- **GitHub Pages**: in the repository's Settings → Pages, choose the branch and the root folder. (`.nojekyll` is already included.)
+- **Netlify** or **Vercel**: drag the folder in, or connect the repository.
 
 ## Files
 
 ```
-index.html            page shell, top bar and view switch
+index.html            page shell and top bar
 css/style.css         all styles and animations
-js/store.js           sample gym data and every action (check in, renew, pause, enquiries…)
-js/ui.js              shared parts: icons, toasts, pop-ups, charts, QR codes, WhatsApp message box
+js/store.js           the gym's data and every action (setup, members, check-in, payments, enquiries, settings, backup)
+js/ui.js              shared parts: icons, messages, pop-ups, QR codes, WhatsApp message box, charts
 js/home.js            the website
-js/owner.js           owner dashboard
-js/member.js          member app
-js/main.js            switches between Website, Owner and Member
+js/owner.js           the gym app (Today, Members, Enquiries, Money, Settings)
+js/member.js          the member app
+js/main.js            opens the right part for the address (#home, #owner, #member, #pass=…, #in=…)
 js/vendor/qrcode.js   QR code library (MIT license)
 ```
 
-## Make it yours
-
-| To change | Where |
-| --- | --- |
-| Gym name and area | `GYM` in `js/store.js` |
-| Membership plans and prices | `PLANS` in `js/store.js` |
-| Add-ons and prices | `ADDONS` in `js/store.js` |
-| Pause allowance (30 days a year) | `PAUSE_DAYS` in `js/store.js` |
-| Comeback's own pricing on the website | `tiers` in `js/home.js` |
-| WhatsApp behaviour | `CB.config.waDirect` in `js/store.js`. Leave it `false` to open WhatsApp with the message ready so you pick the chat. Set it to `true` to open the member's own chat (needs real phone numbers). |
-
-## Good to know: this is a demo
-
-- Data is kept only in this browser (localStorage) and the sample gym is made fresh each day, so dates stay current. Nothing is sent to a server.
-- Payments are simulated. No money moves.
-- WhatsApp buttons open WhatsApp with the message ready; nothing is sent automatically.
-- The fonts come from Google Fonts. Offline, the page falls back to system fonts.
-
-## What to add next to make it a real product
-
-1. **Backend and database** (Supabase or Firebase). Replace the functions in `js/store.js` with real calls so every phone and desk sees the same data.
-2. **Logins** for owner, staff and members (phone number + OTP).
-3. **Real payments and auto-renewal** with Razorpay or UPI AutoPay.
-4. **Automatic WhatsApp reminders** through the WhatsApp Business API (approved message templates).
-5. **Install as an app (PWA)** with offline check-in at the desk.
-6. **Camera QR scanning** at the front desk, or a tablet at the gate.
-7. **Workout and diet plans** from trainers, shown in the member app.
-8. **Trainer, PT and class booking** with time slots and limits.
-9. **GST invoices and receipts** as PDF.
-10. **Multi-branch** with staff roles and reports per branch.
-11. **Export to Excel or Google Sheets.**
-12. **Hindi and regional languages.**
-13. **Part payments and dues** tracking.
-14. **Body measurements and progress photos**, not just weight.
+Default plans, extras and rules for a new gym are at the top of `js/store.js` (`DEFAULT_PLANS`, `DEFAULT_ADDONS`, `DEFAULT_RULES`). Each gym changes its own in Settings.
 
 ## Credits
 
 - QR codes: [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) by Kazuhiko Arase, MIT license. "QR Code" is a registered trademark of DENSO WAVE INCORPORATED.
-- Fonts: Archivo and Inter from Google Fonts.
+- Fonts: Archivo and Inter from Google Fonts. Offline, the page uses the device's own fonts.
 - Icons are drawn in `js/ui.js`.

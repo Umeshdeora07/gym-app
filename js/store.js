@@ -1,266 +1,199 @@
-/* Comeback — demo data store.
-   Generates a believable sample gym and keeps it in this browser (localStorage).
-   The sample is regenerated once a day so dates like "18 days absent" stay fresh.
-   To go live, replace this file with calls to your backend (see README). */
+/* Gymora — the gym's data, kept on this device.
+   Gym details, plans and prices, members, check-ins, payments and enquiries are saved in this
+   browser's storage. Settings → Backup writes them to a file that can be restored on another device.
+   One shared copy for several devices needs an online database: see README, "Going live". */
 (function () {
   'use strict';
   const CB = (window.CB = window.CB || {});
-  const KEY = 'comeback-demo-v2';
-  const DAY = 864e5;
-  const MIN = 6e4;
-
-  CB.config = {
-    // true = WhatsApp buttons open the member's own chat (needs real phone numbers).
-    // false = WhatsApp opens with the message ready and you pick the chat.
-    waDirect: false,
+  CB.brand = {
+    name: 'Gymora',
+    mark: '<svg class="logo-mark" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="10" fill="#ff4136"/><path d="M6 18h6l3-7 4 13 3-6h6" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   };
 
-  const GYM = { name: 'Iron Temple Gym', area: 'Andheri West, Mumbai', code: 'IRONTEMPLE' };
+  const KEY = 'gymora-v1';
+  const DAY = 864e5, MIN = 6e4;
 
-  const PLANS = [
-    { id: 'm1', name: 'Monthly', months: 1, price: 1200, mrp: 1200 },
-    { id: 'm3', name: 'Quarterly', months: 3, price: 3300, mrp: 3600 },
-    { id: 'm6', name: 'Half-yearly', months: 6, price: 6000, mrp: 7200 },
-    { id: 'm12', name: 'Annual', months: 12, price: 10800, mrp: 14400 },
+  /* ---------- what a new gym starts with; every value can be changed in Settings ---------- */
+  const DEFAULT_PLANS = [
+    { id: 'p1', name: 'Monthly', months: 1, price: 1200, active: true },
+    { id: 'p2', name: 'Quarterly', months: 3, price: 3300, active: true },
+    { id: 'p3', name: 'Half-yearly', months: 6, price: 6000, active: true },
+    { id: 'p4', name: 'Annual', months: 12, price: 10800, active: true },
   ];
-
-  const ADDONS = [
-    { id: 'pt', cat: 'training', name: 'Personal training', blurb: '12 one-on-one sessions a month with a certified coach', price: 3999, unit: '/month', icon: 'dumbbell' },
-    { id: 'hiit', cat: 'training', name: 'HIIT group pass', blurb: 'Unlimited 45-minute evening HIIT classes', price: 999, unit: '/month', icon: 'zap' },
-    { id: 'diet', cat: 'nutrition', name: 'Diet plan', blurb: 'A meal plan from our nutritionist, updated every month', price: 1499, unit: '/month', icon: 'bowl' },
-    { id: 'whey', cat: 'nutrition', name: 'Whey protein, 1 kg', blurb: 'Collect at the front desk. Chocolate or unflavoured', price: 2499, unit: '', icon: 'jar' },
-    { id: 'physio', cat: 'recovery', name: 'Physio session', blurb: '45 minutes of mobility work and injury care', price: 799, unit: '/session', icon: 'pulse' },
-    { id: 'sauna', cat: 'recovery', name: 'Steam & sauna', blurb: 'Unlimited steam and sauna after your workout', price: 599, unit: '/month', icon: 'drop' },
+  // Extras start switched off: the owner turns on only what their gym sells.
+  const DEFAULT_ADDONS = [
+    { id: 'a1', cat: 'training', name: 'Personal training', blurb: '12 one-on-one sessions a month with a coach', price: 3999, unit: 'month', active: false },
+    { id: 'a2', cat: 'training', name: 'Group classes', blurb: 'Unlimited HIIT, Zumba and yoga classes', price: 999, unit: 'month', active: false },
+    { id: 'a3', cat: 'nutrition', name: 'Diet plan', blurb: 'A meal plan from our nutritionist, updated monthly', price: 1499, unit: 'month', active: false },
+    { id: 'a4', cat: 'nutrition', name: 'Whey protein, 1 kg', blurb: 'Collect it at the front desk', price: 2499, unit: 'once', active: false },
+    { id: 'a5', cat: 'recovery', name: 'Physio session', blurb: '45 minutes of mobility work and injury care', price: 799, unit: 'session', active: false },
+    { id: 'a6', cat: 'recovery', name: 'Steam and sauna', blurb: 'Unlimited steam and sauna after workouts', price: 599, unit: 'month', active: false },
   ];
+  const DEFAULT_RULES = { awayDays: 10, renewDays: 7, pauseDays: 30, memberPause: true };
+  // {name} is the member's first name. The owner can rewrite any of these in Settings.
+  const DEFAULT_MSGS = {
+    missed: 'Hi {name}, this is {gym}. We haven’t seen you for {days} days. All okay? Your plan is active till {date}. See you at the gym soon!',
+    renew: 'Hi {name}, your {plan} plan at {gym} ends on {date}. Renew to keep training without a break. See prices and pay here: {link}',
+    welcome: 'Hi {name}, welcome to {gym}! Your {plan} plan is active till {date}. Your member pass and plan details: {link}',
+    pass: 'Hi {name}, here’s your {gym} member app with your pass, plan dates and prices: {link}',
+    receipt: 'Hi {name}, we received {amount} for {item} at {gym}. Your plan is active till {date}. Thank you! Your pass: {link}',
+    bday: 'Happy birthday, {name}! Everyone at {gym} wishes you a great year ahead. Bring a friend for a free workout this week, on us.',
+    enquiry: 'Hi {name}, thanks for asking about {gym}. Come for a free trial workout any day this week. Plans start at {price}. What time suits you?',
+    trial: 'Hi {name}, your free trial at {gym} is booked for {time}. Wear sports shoes and bring a water bottle. See you!',
+  };
+  const CATS = { training: 'Training', nutrition: 'Nutrition', recovery: 'Recovery', other: 'Other' };
+  const UNITS = { month: '/month', session: '/session', once: '' };
+  const METHODS = { cash: 'Cash', upi: 'UPI', card: 'Card', bank: 'Bank transfer' };
+  const SOURCES = ['Walk-in', 'Phone call', 'Instagram', 'Google', 'Friend', 'Other'];
+  const GOALS = ['Weight loss', 'Muscle gain', 'General fitness', 'Strength', 'Yoga & mobility', 'Sports'];
 
-  const SOURCES = ['Walk-in', 'Instagram', 'Google', 'Referral', 'Website'];
-  const GOALS = ['Weight loss', 'Muscle gain', 'General fitness', 'Personal training', 'Yoga & mobility'];
-  const PAUSE_DAYS = 30; // how many days a member may pause their plan each year
-
-  const FIRST = ['Rohit', 'Sandeep', 'Prakash', 'Amit', 'Vikram', 'Deepak', 'Neha', 'Priya', 'Karan', 'Arjun', 'Sneha', 'Rahul', 'Pooja', 'Ankit', 'Kavya', 'Manish', 'Ishaan', 'Riya', 'Siddharth', 'Tanvi', 'Harsh', 'Meera', 'Yash', 'Nikhil', 'Aditi', 'Varun', 'Simran', 'Kunal', 'Divya', 'Rakesh', 'Anjali', 'Gaurav', 'Shreya', 'Mohit', 'Ritika', 'Abhishek', 'Nisha', 'Saurabh', 'Payal', 'Vivek', 'Jatin', 'Komal', 'Tarun', 'Sakshi', 'Aman', 'Lavanya', 'Farhan', 'Zoya', 'Imran', 'Sana'];
-  const LAST = ['Sharma', 'Kumar', 'Singh', 'Gupta', 'Verma', 'Patel', 'Reddy', 'Iyer', 'Nair', 'Joshi', 'Khan', 'Bose', 'Das', 'Chauhan', 'Malhotra', 'Kapoor', 'Rao', 'Yadav', 'Mishra', 'Shaikh', 'Pillai', 'Desai'];
-
+  /* ---------- dates and phone numbers ---------- */
+  const pad = (n) => (n < 10 ? '0' : '') + n;
   const sod = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
   const addDays = (t, n) => { const d = new Date(t); d.setDate(d.getDate() + n); return d.getTime(); };
-  const addMonths = (t, n) => { const d = new Date(t); d.setMonth(d.getMonth() + n); return d.getTime(); };
+  const daysIn = (y, m) => new Date(y, m + 1, 0).getDate();
+  const addMonths = (t, n) => {
+    const d = new Date(t), day = d.getDate();
+    d.setDate(1); d.setMonth(d.getMonth() + n);
+    d.setDate(Math.min(day, daysIn(d.getFullYear(), d.getMonth())));
+    return d.getTime();
+  };
+  // A plan's last valid day: a 1-month plan from 5 Dec runs till 4 Jan.
+  const endFor = (start, months) => addDays(addMonths(sod(start), months), -1);
   const diffDays = (a, b) => Math.round((sod(b) - sod(a)) / DAY);
-  const dayKey = (t) => { const d = new Date(t); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+  const iso = (t) => { const d = new Date(t); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+  const fromIso = (s) => { const x = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(s || '').trim()); return x ? new Date(+x[1], +x[2] - 1, +x[3]).getTime() : null; };
+  const hhmm = (t) => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+  const digits = (s) => String(s == null ? '' : s).replace(/\D/g, '');
+  // WhatsApp and phone links want the country code; a plain 10-digit Indian number gets 91.
+  function waNum(phone) {
+    let d = digits(phone);
+    if (d.length === 11 && d[0] === '0') d = d.slice(1);
+    if (d.length === 10) d = '91' + d;
+    return d.length >= 11 && d.length <= 15 ? d : '';
+  }
+  const validPhone = (p) => { const n = digits(p).length; return n >= 10 && n <= 15; };
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  const int = (v) => { const n = Math.round(Number(String(v == null ? '' : v).replace(/[,\s₹]/g, ''))); return isFinite(n) ? n : NaN; };
 
-  function rng(a) {
-    return function () {
-      a = (a + 0x6d2b79f5) | 0;
-      let t = Math.imul(a ^ (a >>> 15), 1 | a);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  /* ---------- state ---------- */
+  function blank() {
+    return {
+      v: 1, setup: false, example: false, created: Date.now(), pin: '', backupAt: null,
+      gym: { name: '', area: '', phone: '', upi: '', open: '06:00', close: '22:00', code: '' },
+      plans: clone(DEFAULT_PLANS), addons: clone(DEFAULT_ADDONS), rules: clone(DEFAULT_RULES), msgs: {},
+      members: [], payments: [], leads: [],
+      seq: { m: 1001, r: 1, e: 1, p: 5, a: 7 },
     };
   }
 
-  function seed() {
-    const r = rng(7331);
-    const int = (a, b) => a + Math.floor(r() * (b - a + 1));
-    const pick = (arr) => arr[Math.floor(r() * arr.length)];
-    const now = Date.now();
-    const today = sod(now);
-    // Morning (5:30–10:00), midday (11:00–16:30) or evening (17:00–21:30) visit on a given day.
-    const slot = (day) => { const x = r(); return day + (x < 0.38 ? int(330, 600) : x < 0.5 ? int(660, 990) : int(1020, 1290)) * MIN; };
-
-    const groups = [].concat(Array(60).fill('regular'), Array(18).fill('risk'), Array(10).fill('expiring'), Array(8).fill('expired'));
-    for (let i = groups.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); const x = groups[i]; groups[i] = groups[j]; groups[j] = x; }
-    groups.unshift('me');
-
-    const members = [];
-    const payments = [];
-    const used = new Set();
-    let pid = 5001;
-    const pay = (m, kind, ref, label, amount, ts) => payments.push({ id: 'R' + pid++, member: m.id, kind, ref, label, amount, ts: Math.min(ts, now) });
-
-    groups.forEach((g, i) => {
-      let name = 'Aarav Mehta';
-      if (g !== 'me') { do { name = pick(FIRST) + ' ' + pick(LAST); } while (used.has(name)); }
-      used.add(name);
-      const w = r();
-      const plan = g === 'me' ? PLANS[1] : PLANS[w < 0.35 ? 0 : w < 0.7 ? 1 : w < 0.88 ? 2 : 3];
-      const span = plan.months * 30;
-      let expiry, last;
-      if (g === 'me') { expiry = addDays(today, 5); last = addDays(today, -1); }
-      else if (g === 'regular') { expiry = addDays(today, int(9, Math.max(9, span - 2))); last = addDays(today, -pick([0, 0, 0, 1, 1, 2, 3])); }
-      else if (g === 'risk') { expiry = addDays(today, int(8, Math.max(8, span - 3))); last = addDays(today, -int(7, 26)); }
-      else if (g === 'expiring') { expiry = addDays(today, int(0, 7)); last = addDays(today, -int(0, 3)); }
-      else { expiry = addDays(today, -int(1, 12)); last = addDays(expiry, -int(1, 6)); }
-
-      let lastT = slot(last);
-      if (last === today && lastT > now) { last = addDays(today, -1); lastT = slot(last); }
-
-      const start = addMonths(expiry, -plan.months);
-      let joined = g === 'me' ? addDays(today, -210) : addDays(start, -int(0, 420));
-      joined = Math.min(joined, addDays(last, -int(14, 60)));
-
-      const m = {
-        id: 'M' + (1001 + i), name,
-        phone: '+91 9' + int(1000, 9999) + ' ' + int(10000, 99999),
-        plan: plan.id, joined, start, expiry,
-        visits: [], addons: [], contacted: null, reminded: null,
-      };
-
-      const from = Math.max(sod(joined), addDays(today, -80));
-      if (g === 'me') {
-        for (let d = from; d < addDays(today, -18); d = addDays(d, 1)) if (r() < 0.55) m.visits.push(slot(d));
-        for (let k = 17; k >= 1; k--) m.visits.push(slot(addDays(today, -k)));
-      } else {
-        const p = g === 'regular' ? 0.4 + r() * 0.4 : 0.3 + r() * 0.35;
-        for (let d = from; d < last; d = addDays(d, 1)) if (r() < p) m.visits.push(slot(d));
-        m.visits.push(lastT);
-      }
-      m.visits.sort((a, b) => a - b);
-
-      // Plan payments going back through earlier renewals (last ~13 months).
-      for (let s = start, k = 0; s >= joined && s > addDays(today, -400) && k < 12; s = addMonths(s, -plan.months), k++) {
-        pay(m, 'plan', plan.id, plan.name + ' plan', plan.price, s + int(7, 20) * 36e5);
-      }
-
-      if (g !== 'me' && r() < 0.38) {
-        const n = r() < 0.7 ? 1 : 2;
-        for (let k = 0; k < n; k++) {
-          const a = pick(ADDONS);
-          if (m.addons.includes(a.id)) continue;
-          m.addons.push(a.id);
-          const firstBuy = Math.min(addDays(today, -1), addDays(Math.max(joined, addDays(today, -170)), int(0, 40)));
-          const times = a.unit === '/month' ? Math.max(1, Math.min(6, Math.floor((now - firstBuy) / (30 * DAY)) + 1)) : 1;
-          for (let q = 0; q < times; q++) pay(m, 'addon', a.id, a.name, a.price, addDays(firstBuy, q * 30) + int(8, 20) * 36e5);
-        }
-      }
-      members.push(m);
+  // Fill in anything an older save or a hand-edited backup is missing.
+  function upgrade(s) {
+    const b = blank();
+    s.gym = Object.assign(b.gym, s.gym || {});
+    s.rules = Object.assign(b.rules, s.rules || {});
+    s.msgs = s.msgs && typeof s.msgs === 'object' ? s.msgs : {};
+    ['plans', 'addons', 'members', 'payments', 'leads'].forEach((k) => { if (!Array.isArray(s[k])) s[k] = k === 'plans' || k === 'addons' ? b[k] : []; });
+    s.members.forEach((m) => {
+      ['visits', 'addons'].forEach((k) => { if (!Array.isArray(m[k])) m[k] = []; });
+      if (m.added == null) m.added = m.joined || m.start || Date.now();
+      if (!m.planName) { const p = s.plans.find((x) => x.id === m.plan); m.planName = p ? p.name : 'Plan'; }
+      ['dob', 'goal', 'notes', 'phone'].forEach((k) => { if (m[k] == null) m[k] = ''; });
     });
-
-    /* Everything below is drawn after the core sample, so adding it didn't change the members above. */
-    const nameUsed = new Set(members.map((m) => m.name));
-    const usedF = new Set(), usedL = new Set();
-    const newName = () => { // new names, with no first or last name repeated among them
-      for (let k = 0; k < 400; k++) {
-        const f = pick(FIRST), l = pick(LAST), n = f + ' ' + l;
-        if (nameUsed.has(n) || (k < 300 && (usedF.has(f) || usedL.has(l)))) continue;
-        nameUsed.add(n); usedF.add(f); usedL.add(l);
-        return n;
-      }
-      return 'Guest ' + int(100, 999);
-    };
-    const newPhone = () => '+91 9' + int(1000, 9999) + ' ' + int(10000, 99999);
-    const regulars = members.filter((m, i) => groups[i] === 'regular');
-
-    // Five members who joined in the last month; one of them already drifted off after week one.
-    [2, 6, 11, 19, 27].forEach((ago, k) => {
-      const p = PLANS[k === 2 ? 1 : 0], joined = addDays(today, -ago);
-      const m = { id: 'M' + (1001 + members.length), name: newName(), phone: newPhone(), plan: p.id, joined, start: joined, expiry: addMonths(joined, p.months), visits: [], addons: [], contacted: null, reminded: null };
-      const stopAt = k === 3 ? addDays(joined, 6) : today;
-      for (let d = joined; d < stopAt; d = addDays(d, 1)) if (d === joined || r() < 0.62) m.visits.push(slot(d));
-      if (k !== 3 && !m.visits.some((t) => t >= addDays(today, -2))) m.visits.push(slot(addDays(today, -1)));
-      m.visits.sort((a, b) => a - b);
-      pay(m, 'plan', p.id, p.name + ' plan', p.price, joined + int(8, 12) * 36e5);
-      members.push(m);
-    });
-
-    // Birthdays, weigh-ins and plan pauses.
-    members.forEach((m) => {
-      m.dob = new Date(new Date(today).getFullYear() - int(19, 44), int(0, 11), int(1, 28)).getTime();
-      m.wished = null; m.frozen = null; m.pauseUsed = 0;
-      const me = m.id === 'M1001', lose = me || r() < 0.65;
-      let kg = me ? 84.2 : lose ? 68 + r() * 30 : 52 + r() * 18;
-      const perWeek = me ? -0.5 : lose ? -(0.2 + r() * 0.45) : 0.08 + r() * 0.2;
-      m.goalKg = me ? 74 : Math.round(lose ? kg - 5 - r() * 7 : kg + 3 + r() * 4);
-      m.weights = [];
-      const lastSeen = m.visits.length ? sod(m.visits[m.visits.length - 1]) : today;
-      for (let t = Math.max(sod(m.joined), addDays(today, -120)); t <= Math.min(lastSeen, addDays(today, -1)); ) {
-        m.weights.push({ t: t + int(6, 9) * 36e5, kg: Math.round(kg * 10) / 10 });
-        const step = int(6, 10);
-        t = addDays(t, step);
-        kg += perWeek * step / 7 + (r() - 0.5) * 0.5;
-      }
-    });
-    const live = members.filter((m) => m.id !== 'M1001' && diffDays(today, m.expiry) >= 0);
-    [0, 2, 5].forEach((ahead) => {
-      const m = live.splice(int(0, live.length - 1), 1)[0], d = new Date(addDays(today, ahead));
-      m.dob = new Date(d.getFullYear() - int(21, 38), d.getMonth(), d.getDate()).getTime();
-    });
-    members.filter((m, i) => groups[i] === 'risk').slice(0, 3).forEach((m) => {
-      const until = addDays(today, int(3, 10));
-      const from = Math.max(addDays(sod(m.visits[m.visits.length - 1]), 1), addDays(until, -PAUSE_DAYS));
-      m.frozen = { from, until };
-      m.pauseUsed = diffDays(from, until);
-      m.expiry = addDays(m.expiry, m.pauseUsed);
-    });
-
-    // Enquiries: the newest members came in as leads; the rest are still open or went cold.
-    const leads = [];
-    let lid = 101;
-    const lead = (o) => leads.push(Object.assign({ id: 'L' + lid++, contacted: null, trialAt: null, member: null, by: null }, o));
-    const at = (day, hour) => day + hour * 36e5;
-    members.filter((m) => m.id !== 'M1001' && diffDays(m.joined, today) <= 45).forEach((m) => {
-      const source = pick(SOURCES), created = at(addDays(m.joined, -int(2, 6)), int(9, 20));
-      lead({ name: m.name, phone: m.phone, source, goal: pick(GOALS), created, stage: 'joined', trialAt: at(addDays(sod(created), 1), pick([7, 18, 19])), followUp: m.joined, member: m.id, by: source === 'Referral' ? pick(regulars).id : null });
-    });
-    [0, 0, 1, 2, 4].forEach((ago, k) => {
-      const created = Math.min(now - 20 * MIN, at(addDays(today, -ago), int(8, 21)));
-      lead({ name: newName(), phone: newPhone(), source: k === 1 ? 'Referral' : pick(SOURCES), goal: pick(GOALS), created, stage: 'new', followUp: ago ? addDays(sod(created), 1) : today, by: k === 1 ? 'M1001' : null });
-    });
-    [[-2, 19], [0, 19], [1, 7], [3, 18]].forEach(([day, hour], k) => {
-      const trialAt = at(addDays(today, day), hour), created = at(addDays(today, day - int(1, 4)), int(9, 20));
-      lead({ name: newName(), phone: newPhone(), source: k === 2 ? 'Referral' : pick(SOURCES), goal: pick(GOALS), created: Math.min(created, now - 60 * MIN), stage: 'trial', trialAt, followUp: day < 0 ? addDays(today, -1) : sod(trialAt), contacted: at(sod(created), 21), by: k === 2 ? 'M1001' : null });
-    });
-    [12, 19, 27, 38].forEach((ago) => {
-      lead({ name: newName(), phone: newPhone(), source: pick(SOURCES), goal: pick(GOALS), created: at(addDays(today, -ago), int(9, 20)), stage: 'lost', followUp: addDays(today, -ago + 4), contacted: at(addDays(today, -ago + 2), 11) });
-    });
-    leads.forEach((l) => { if (l.source === 'Referral' && !l.by) l.by = pick(regulars).id; });
-    leads.sort((a, b) => b.created - a.created);
-
-    return { v: 2, day: dayKey(now), me: 'M1001', next: 1001 + members.length, pid, lid, members, payments, leads };
-  }
-
-  function persist(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* storage blocked: keep working in memory */ } }
-  function load() {
-    try {
-      const raw = localStorage.getItem(KEY);
-      if (raw) { const s = JSON.parse(raw); if (s && s.v === 2 && s.day === dayKey(Date.now()) && Array.isArray(s.members) && Array.isArray(s.leads)) return s; }
-    } catch (e) { /* fall through to a fresh sample */ }
-    const s = seed();
-    persist(s);
+    const num = (arr, re) => arr.reduce((mx, x) => { const n = +(re.exec(x.id || '') || [])[1]; return n > mx ? n : mx; }, 0);
+    s.seq = Object.assign({}, b.seq, s.seq || {});
+    s.seq.m = Math.max(s.seq.m, num(s.members, /^M(\d+)$/) + 1);
+    s.seq.r = Math.max(s.seq.r, num(s.payments, /^R(\d+)$/) + 1);
+    s.seq.e = Math.max(s.seq.e, num(s.leads, /^E(\d+)$/) + 1);
+    s.seq.p = Math.max(s.seq.p, num(s.plans, /^p(\d+)$/) + 1);
+    s.seq.a = Math.max(s.seq.a, num(s.addons, /^a(\d+)$/) + 1);
+    if (s.setup && !s.gym.code) s.gym.code = makeCode(s.gym.name);
+    s.v = 1;
     return s;
   }
+  const looksLikeState = (s) => !!(s && typeof s === 'object' && s.gym && Array.isArray(s.members) && Array.isArray(s.plans));
 
-  let S = load();
-  const save = () => persist(S);
+  let storageOk = true;
+  function read() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw) { const s = JSON.parse(raw); if (looksLikeState(s)) return upgrade(s); }
+    } catch (e) { storageOk = false; }
+    return blank();
+  }
+  let S = read();
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(S)); storageOk = true; } catch (e) { storageOk = false; }
+  }
+  // Ask the browser not to clear this site's storage when space runs low.
+  function keep() { try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) { /* ignore */ } }
 
-  const plan = (id) => PLANS.find((p) => p.id === id) || PLANS[0];
-  const addon = (id) => ADDONS.find((a) => a.id === id);
+  // Another tab of the app changed the data: reload it and tell the open screens.
+  const subs = new Set();
+  const subscribe = (fn) => { subs.add(fn); return () => subs.delete(fn); };
+  const emit = () => subs.forEach((fn) => { try { fn(); } catch (e) { console.error(e); } });
+  window.addEventListener('storage', (e) => { if (e.key === KEY) { S = read(); emit(); } });
+
+  /* ---------- lookups ---------- */
+  const byMonths = (a, b) => a.months - b.months || a.price - b.price;
+  const plan = (id) => S.plans.find((p) => p.id === id);
+  const plans = (all) => S.plans.filter((p) => all || p.active).sort(byMonths);
+  const addon = (id) => S.addons.find((a) => a.id === id);
+  const addons = (all) => S.addons.filter((a) => all || a.active);
   const member = (id) => S.members.find((m) => m.id === id);
   const lead = (id) => S.leads.find((l) => l.id === id);
+  const payment = (id) => S.payments.find((p) => p.id === id);
+  const msg = (k) => (S.msgs[k] != null && S.msgs[k] !== '' ? S.msgs[k] : DEFAULT_MSGS[k]);
 
+  // Savings on longer plans, measured against the monthly plan.
+  function perMonthBase(list) {
+    const pl = (list || plans()).filter((p) => p.price > 0);
+    const m1 = pl.find((p) => p.months === 1);
+    return m1 ? m1.price : 0;
+  }
+  const saving = (p, base) => { const b = base == null ? perMonthBase() : base; return b ? Math.max(0, b * p.months - p.price) : 0; };
+  const lowestPrice = () => { const pl = plans().filter((p) => p.price > 0); return pl.length ? Math.min.apply(null, pl.map((p) => p.price)) : 0; };
+
+  function search(q, list) {
+    q = String(q || '').trim().toLowerCase();
+    if (!q) return [];
+    const d = digits(q);
+    const hits = (list || S.members).filter((m) => m.name.toLowerCase().includes(q) || (d.length >= 3 && digits(m.phone).includes(d)) || m.id.toLowerCase() === q || (d && m.id === 'M' + d));
+    const starts = (m) => (m.name.toLowerCase().startsWith(q) ? 0 : 1);
+    return hits.sort((a, b) => starts(a) - starts(b) || a.name.localeCompare(b.name));
+  }
+
+  /* ---------- facts about one member ---------- */
   const fx = {
     last: (m) => (m.visits.length ? m.visits[m.visits.length - 1] : null),
     inToday: (m) => { const l = fx.last(m); return l != null && sod(l) === sod(Date.now()); },
-    // Days since the last visit. Time spent on a pause doesn't count as absence.
+    // Days since the last visit, counted from when they were added here. A pause doesn't count.
     absent(m) {
       const l = fx.last(m);
-      let from = l == null ? m.joined : l;
+      let from = Math.max(l == null ? 0 : l, m.added || 0);
       if (m.frozen) from = Math.max(from, Math.min(m.frozen.until, Date.now()));
       return Math.max(0, diffDays(from, Date.now()));
     },
     left: (m) => diffDays(Date.now(), m.expiry),
     paused: (m) => { const d = sod(Date.now()); return !!(m.frozen && d >= m.frozen.from && d < m.frozen.until); },
-    pauseLeft: (m) => Math.max(0, PAUSE_DAYS - (m.pauseUsed || 0)),
+    pauseUsed: (m) => (m.pauseYear === new Date().getFullYear() ? m.pauseUsed || 0 : 0),
+    pauseLeft: (m) => Math.max(0, S.rules.pauseDays - fx.pauseUsed(m)),
+    calledRecently: (m) => !!(m.contacted && diffDays(m.contacted, Date.now()) < 7),
+    remindedRecently: (m) => !!(m.reminded && diffDays(m.reminded, Date.now()) < 3),
     nextBday(m) {
-      if (!m.dob) return null;
-      const b = new Date(m.dob), t = sod(Date.now()), y = new Date(t).getFullYear();
-      const n = new Date(y, b.getMonth(), b.getDate()).getTime();
-      return n >= t ? n : new Date(y + 1, b.getMonth(), b.getDate()).getTime();
+      const b = fromIso(m.dob);
+      if (b == null) return null;
+      const bd = new Date(b), t = sod(Date.now()), y = new Date(t).getFullYear();
+      const n = new Date(y, bd.getMonth(), bd.getDate()).getTime();
+      return n >= t ? n : new Date(y + 1, bd.getMonth(), bd.getDate()).getTime();
     },
-    turning: (m) => new Date(fx.nextBday(m)).getFullYear() - new Date(m.dob).getFullYear(),
-    refCode: (m) => (m.name.split(' ')[0].replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 6) || 'GYM') + m.id.slice(-2),
+    turning: (m) => new Date(fx.nextBday(m)).getFullYear() - new Date(fromIso(m.dob)).getFullYear(),
     status(m) {
       const l = fx.left(m);
       if (l < 0) return 'expired';
       if (fx.paused(m)) return 'paused';
-      if (l <= 7) return 'expiring';
-      if (fx.absent(m) >= 7) return 'risk';
+      if (l <= S.rules.renewDays) return 'ending';
+      if (fx.absent(m) >= S.rules.awayDays) return 'away';
       return 'active';
     },
     streak(m) {
@@ -271,128 +204,183 @@
       while (days.has(d)) { n++; d = addDays(d, -1); }
       return n;
     },
-    best(m) {
-      const days = Array.from(new Set(m.visits.map(sod))).sort((a, b) => a - b);
-      let best = 0, run = 0, prev = null;
-      days.forEach((d) => { run = prev != null && diffDays(prev, d) === 1 ? run + 1 : 1; best = Math.max(best, run); prev = d; });
-      return best;
-    },
-    monthly: (m) => plan(m.plan).price / plan(m.plan).months,
+    visitsSince: (m, days) => { const from = addDays(sod(Date.now()), -days + 1); return m.visits.filter((t) => t >= from).length; },
+    renewStart: (m) => (fx.left(m) >= 0 ? addDays(m.expiry, 1) : sod(Date.now())),
   };
 
-  function stats() {
-    const now = Date.now();
-    const today = sod(now);
-    const ms = S.members;
-    const active = ms.filter((m) => fx.left(m) >= 0);
-    const paused = active.filter(fx.paused);
-    const red = active.filter((m) => !fx.paused(m) && fx.absent(m) >= 7).sort((a, b) => fx.absent(b) - fx.absent(a));
-    const due = active.filter((m) => !fx.paused(m) && fx.left(m) <= 7).sort((a, b) => fx.left(a) - fx.left(b));
-    const bdays = active.filter((m) => m.dob).map((m) => ({ m, t: fx.nextBday(m) })).filter((x) => diffDays(today, x.t) <= 6).sort((a, b) => a.t - b.t);
-
-    // Enquiries: who needs a reply today, and how the last 30 days converted.
-    const open = (l) => l.stage === 'new' || l.stage === 'trial';
-    const leadsDue = S.leads.filter((l) => open(l) && l.followUp <= today).sort((a, b) => a.followUp - b.followUp || a.created - b.created);
-    const leads30 = S.leads.filter((l) => l.created >= addDays(today, -30));
-    const funnel = { all: leads30.length, trial: leads30.filter((l) => l.trialAt || l.stage === 'joined').length, joined: leads30.filter((l) => l.stage === 'joined').length };
-    const expired = ms.filter((m) => { const l = fx.left(m); return l < 0 && l >= -45; }).sort((a, b) => fx.left(b) - fx.left(a));
-
-    // The last 30 full days (ending yesterday), so a half-finished today doesn't look like a crash.
-    const daily = [];
-    for (let i = 30; i >= 1; i--) daily.push({ t: addDays(today, -i), n: 0 });
-    const at = new Map(daily.map((d, i) => [d.t, i]));
-    const hours = new Array(24).fill(0);
+  /* ---------- the day's numbers and lists ---------- */
+  function stats(st) {
+    st = st || S;
+    const R = st.rules, now = Date.now(), today = sod(now);
+    const ms = st.members;
+    const live = ms.filter((m) => fx.left(m) >= 0);
+    const paused = live.filter(fx.paused);
+    const away = live.filter((m) => !fx.paused(m) && fx.absent(m) >= R.awayDays).sort((a, b) => fx.absent(b) - fx.absent(a));
+    const ending = ms.filter((m) => { const l = fx.left(m); return !fx.paused(m) && l <= R.renewDays && l >= -30; }).sort((a, b) => a.expiry - b.expiry);
     const todayLog = [];
+    let total30 = 0;
+    const from30 = addDays(today, -30);
     ms.forEach((m) => m.visits.forEach((t) => {
-      const d = sod(t);
-      if (d === today) { todayLog.push({ m, t }); return; }
-      const k = at.get(d);
-      if (k == null) return;
-      daily[k].n++;
-      hours[new Date(t).getHours()]++;
+      if (sod(t) === today) todayLog.push({ m, t });
+      else if (t >= from30) total30++;
     }));
     todayLog.sort((a, b) => b.t - a.t);
-    const hourAvg = hours.map((h) => h / 30);
-    const live = todayLog.filter((x) => now - x.t < 90 * MIN).length;
-    const total30 = daily.reduce((s, d) => s + d.n, 0);
-    const avgDaily = Math.round(total30 / 30);
-
-    const d0 = new Date(today);
-    const months = [];
-    for (let i = 5; i >= 0; i--) {
-      const d = new Date(d0.getFullYear(), d0.getMonth() - i, 1);
-      months.push({ k: d.getFullYear() * 12 + d.getMonth(), label: d.toLocaleDateString('en-IN', { month: 'short' }), plan: 0, addon: 0 });
-    }
-    const sixAgo = new Date(d0.getFullYear(), d0.getMonth() - 5, 1).getTime();
-    const agg = {};
-    ADDONS.forEach((a) => { agg[a.id] = { a, revenue: 0, sold: 0 }; });
-    S.payments.forEach((p) => {
-      const d = new Date(p.ts), k = d.getFullYear() * 12 + d.getMonth();
-      const mo = months.find((x) => x.k === k);
-      if (mo) mo[p.kind] += p.amount;
-      if (p.kind === 'addon' && p.ts >= sixAgo && agg[p.ref]) { agg[p.ref].revenue += p.amount; agg[p.ref].sold++; }
-    });
-    const addons = ADDONS.map((a) => Object.assign(agg[a.id], { users: active.filter((m) => m.addons.includes(a.id)).length }));
-    const thisMonth = months[5].plan + months[5].addon;
-    const lastMonth = months[4].plan + months[4].addon;
-    const newThisMonth = ms.filter((m) => { const d = new Date(m.joined); return d.getMonth() === d0.getMonth() && d.getFullYear() === d0.getFullYear(); }).length;
-
-    return { now, today, active, paused, red, due, expired, bdays, leadsDue, leads30, funnel, daily, hourAvg, todayLog, live, total30, avgDaily, months, addons, thisMonth, lastMonth, newThisMonth };
+    const newLeads = st.leads.filter((l) => l.stage === 'new').sort((a, b) => b.t - a.t);
+    const trialsToday = st.leads.filter((l) => l.stage === 'trial' && l.trialAt && sod(l.trialAt) === today).sort((a, b) => a.trialAt - b.trialAt);
+    const bdays = live.filter((m) => m.dob).map((m) => ({ m, t: fx.nextBday(m) })).filter((x) => x.t != null && diffDays(today, x.t) <= 6).sort((a, b) => a.t - b.t);
+    const counts = { all: ms.length, active: 0, ending: 0, expired: 0, away: 0, paused: 0 };
+    ms.forEach((m) => { counts[fx.status(m)]++; });
+    const d = new Date(today);
+    return {
+      now, today, live, paused, away, ending, todayLog, total30, newLeads, trialsToday, bdays, counts,
+      toCall: away.filter((m) => !fx.calledRecently(m)),
+      toRemind: ending.filter((m) => !fx.remindedRecently(m)),
+      toReply: newLeads.filter((l) => !l.contacted || diffDays(l.contacted, now) >= 2),
+      toWish: bdays.filter((x) => x.m.wished !== new Date(x.t).getFullYear()),
+      month: moneyFor(st, d.getFullYear(), d.getMonth()),
+    };
   }
 
-  function addPayment(m, kind, ref, label, amount) {
-    const p = { id: 'R' + (S.pid = (S.pid || 9000) + 1), member: m.id, kind, ref, label, amount, ts: Date.now() };
+  /* ---------- money ---------- */
+  function moneyFor(st, y, mo) {
+    st = st || S;
+    const from = new Date(y, mo, 1).getTime(), to = new Date(y, mo + 1, 1).getTime();
+    const list = st.payments.filter((p) => p.t >= from && p.t < to).sort((a, b) => b.t - a.t);
+    const by = { cash: 0, upi: 0, card: 0, bank: 0 }, kinds = { plan: 0, addon: 0, other: 0 };
+    let total = 0;
+    list.forEach((p) => { total += p.amount; by[p.method] = (by[p.method] || 0) + p.amount; kinds[p.kind] = (kinds[p.kind] || 0) + p.amount; });
+    return { y, m: mo, from, total, count: list.length, by, kinds, list };
+  }
+  function monthsBack(st, y, mo, n) {
+    const out = [];
+    for (let i = n - 1; i >= 0; i--) {
+      const d = new Date(y, mo - i, 1), x = moneyFor(st, d.getFullYear(), d.getMonth());
+      out.push({ y: d.getFullYear(), m: d.getMonth(), label: d.toLocaleDateString('en-IN', { month: 'short' }), total: x.total, plan: x.kinds.plan, addon: x.kinds.addon + x.kinds.other });
+    }
+    return out;
+  }
+  function csv(y, mo) {
+    const d = moneyFor(S, y, mo);
+    const q = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const rows = [['Date', 'Time', 'Member', 'Member ID', 'For', 'Paid by', 'Amount (Rs)', 'Note']];
+    d.list.slice().reverse().forEach((p) => rows.push([iso(p.t), hhmm(p.t), p.name, p.mid, p.label, METHODS[p.method] || p.method, p.amount, p.note]));
+    return rows.map((r) => r.map(q).join(',')).join('\r\n');
+  }
+
+  /* ---------- members ---------- */
+  function addPayment(o) {
+    const m = o.mid ? member(o.mid) : null;
+    const p = {
+      id: 'R' + S.seq.r++, t: o.t || Date.now(), mid: o.mid || '', name: m ? m.name : o.name || '',
+      kind: o.kind || 'other', item: o.item || '', label: String(o.label || 'Payment').trim(),
+      amount: Math.max(0, int(o.amount) || 0), method: METHODS[o.method] ? o.method : 'cash', note: String(o.note || '').trim(),
+    };
     S.payments.push(p);
     return p;
   }
+  // A payment dated today keeps the time; an earlier date is filed at noon that day.
+  const payTime = (day) => (day == null || sod(day) === sod(Date.now()) ? Date.now() : sod(day) + 12 * 36e5);
 
-  function checkIn(id) {
+  function addMember(o) {
+    const p = plan(o.planId) || plans()[0];
+    const start = o.start != null ? sod(o.start) : sod(Date.now());
+    const m = {
+      id: 'M' + S.seq.m++, name: String(o.name).trim(), phone: String(o.phone || '').trim(),
+      plan: p.id, planName: p.name, joined: Math.min(start, sod(Date.now())), added: Date.now(),
+      start, expiry: endFor(start, p.months), visits: [],
+      dob: o.dob || '', goal: o.goal || '', notes: String(o.notes || '').trim(),
+      contacted: null, reminded: null, wished: null, frozen: null, pauseUsed: 0, pauseYear: 0, addons: [],
+    };
+    S.members.push(m);
+    let pay = null;
+    if (o.pay) pay = addPayment({ mid: m.id, kind: 'plan', item: p.id, label: p.name + ' plan', amount: o.amount, method: o.method, note: o.note, t: payTime(o.payDay) });
+    if (o.leadId) { const l = lead(o.leadId); if (l) { l.stage = 'joined'; l.mid = m.id; } }
+    save(); keep();
+    return { m, pay };
+  }
+  function updateMember(id, o) {
+    const m = member(id);
+    if (!m) return null;
+    ['name', 'phone', 'dob', 'goal', 'notes'].forEach((k) => { if (o[k] != null) m[k] = String(o[k]).trim(); });
+    if (o.planId && plan(o.planId)) { m.plan = o.planId; m.planName = plan(o.planId).name; }
+    if (o.start != null) m.start = sod(o.start);
+    if (o.expiry != null) m.expiry = sod(o.expiry);
+    save();
+    return m;
+  }
+  function deleteMember(id) {
+    S.members = S.members.filter((m) => m.id !== id);
+    save();
+  }
+
+  function checkIn(id, force) {
     const m = member(id);
     if (!m) return { ok: false, why: 'missing' };
-    if (fx.left(m) < 0) return { ok: false, why: 'expired', m };
     if (fx.inToday(m)) return { ok: false, why: 'already', m };
+    if (fx.left(m) < 0 && !force) return { ok: false, why: 'expired', m };
     const resumed = fx.paused(m) ? resume(id) : null;
     m.visits.push(Date.now());
     m.contacted = null;
     save();
-    return { ok: true, m, streak: fx.streak(m), resumed };
+    return { ok: true, m, resumed, week: fx.visitsSince(m, 7) };
   }
-
-  function renew(id, planId) {
-    const m = member(id), p = plan(planId);
-    const base = fx.left(m) < 0 ? sod(Date.now()) : m.expiry;
-    m.start = base;
-    m.expiry = addMonths(base, p.months);
-    m.plan = p.id;
-    m.reminded = null;
-    const receipt = addPayment(m, 'plan', p.id, p.name + ' plan', p.price);
-    save();
-    return receipt;
-  }
-
-  function buy(id, ids) {
+  function undoCheckIn(id) {
     const m = member(id);
-    let last = null;
-    ids.forEach((aid) => {
-      const a = addon(aid);
-      if (!a) return;
-      if (!m.addons.includes(aid)) m.addons.push(aid);
-      last = addPayment(m, 'addon', aid, a.name, a.price);
-    });
+    if (!m || !fx.inToday(m)) return false;
+    m.visits.pop();
     save();
-    return last;
+    return true;
   }
+
+  // o: { planId, start, amount, method, note, day }
+  function renew(id, o) {
+    const m = member(id), p = plan(o.planId);
+    if (!m || !p) return null;
+    const start = o.start != null ? sod(o.start) : fx.renewStart(m);
+    m.plan = p.id; m.planName = p.name; m.start = start; m.expiry = endFor(start, p.months);
+    m.reminded = null;
+    const pay = addPayment({ mid: m.id, kind: 'plan', item: p.id, label: p.name + ' plan', amount: o.amount, method: o.method, note: o.note, t: payTime(o.day) });
+    save();
+    return pay;
+  }
+  function sell(id, addonId, o) {
+    const m = member(id), a = addon(addonId);
+    if (!m || !a) return null;
+    if (!m.addons.includes(a.id)) m.addons.push(a.id);
+    const pay = addPayment({ mid: m.id, kind: 'addon', item: a.id, label: a.name, amount: o.amount, method: o.method, note: o.note, t: payTime(o.day) });
+    save();
+    return pay;
+  }
+  function otherPayment(id, o) {
+    const pay = addPayment({ mid: id, kind: 'other', label: o.label, amount: o.amount, method: o.method, note: o.note, t: payTime(o.day) });
+    save();
+    return pay;
+  }
+  function updatePayment(id, o) {
+    const p = payment(id);
+    if (!p) return null;
+    if (o.amount != null) p.amount = Math.max(0, int(o.amount) || 0);
+    if (o.method && METHODS[o.method]) p.method = o.method;
+    if (o.label != null && String(o.label).trim()) p.label = String(o.label).trim();
+    if (o.note != null) p.note = String(o.note).trim();
+    if (o.day != null && sod(o.day) !== sod(p.t)) p.t = payTime(o.day);
+    save();
+    return p;
+  }
+  function deletePayment(id) { S.payments = S.payments.filter((p) => p.id !== id); save(); }
 
   function setContacted(id, on) { const m = member(id); if (m) { m.contacted = on ? Date.now() : null; save(); } }
-  function setReminded(id) { const m = member(id); if (m) { m.reminded = Date.now(); save(); } }
+  function setReminded(id, on) { const m = member(id); if (m) { m.reminded = on === false ? null : Date.now(); save(); } }
+  function setWished(id, year) { const m = member(id); if (m) { m.wished = year; save(); } }
 
-  /* Pausing moves the end date by the same number of days. Resuming early gives unused days back. */
+  /* Pausing moves the end date by the same number of days. Ending early gives unused days back. */
   function pause(id, days) {
     const m = member(id);
     if (!m || fx.left(m) < 0 || fx.paused(m) || days < 1 || days > fx.pauseLeft(m)) return null;
-    const from = sod(Date.now());
+    const from = sod(Date.now()), y = new Date().getFullYear();
+    if (m.pauseYear !== y) { m.pauseYear = y; m.pauseUsed = 0; }
     m.frozen = { from, until: addDays(from, days) };
-    m.pauseUsed = (m.pauseUsed || 0) + days;
+    m.pauseUsed += days;
     m.expiry = addDays(m.expiry, days);
     m.contacted = null;
     save();
@@ -409,45 +397,330 @@
     return unused;
   }
 
-  function logWeight(id, kg, goal) {
-    const m = member(id), today = sod(Date.now());
-    if (goal) m.goalKg = Math.round(goal * 10) / 10;
-    m.weights = (m.weights || []).filter((w) => sod(w.t) !== today);
-    m.weights.push({ t: Date.now(), kg: Math.round(kg * 10) / 10 });
-    save();
-  }
-  function setWished(id) { const m = member(id); if (m) { m.wished = Date.now(); save(); } }
-
-  /* Enquiries */
-  function addLead(name, phone, source, goal) {
-    const l = { id: 'L' + (S.lid = (S.lid || 500) + 1), name, phone, source, goal, created: Date.now(), stage: 'new', followUp: sod(Date.now()), contacted: null, trialAt: null, member: null, by: null };
+  /* ---------- enquiries ---------- */
+  function addLead(o) {
+    const l = { id: 'E' + S.seq.e++, name: String(o.name).trim(), phone: String(o.phone || '').trim(), source: o.source || 'Walk-in', note: String(o.note || '').trim(), t: Date.now(), stage: 'new', contacted: null, trialAt: null, mid: null };
     S.leads.unshift(l);
+    save(); keep();
+    return l;
+  }
+  function updateLead(id, o) {
+    const l = lead(id);
+    if (!l) return null;
+    ['name', 'phone', 'source', 'note'].forEach((k) => { if (o[k] != null) l[k] = String(o[k]).trim(); });
     save();
     return l;
   }
-  function leadContacted(id) { const l = lead(id); if (l) { l.contacted = Date.now(); l.followUp = addDays(sod(Date.now()), 2); save(); } }
-  function bookTrial(id, ts) { const l = lead(id); if (l) { l.stage = 'trial'; l.trialAt = ts; l.followUp = sod(ts); save(); } }
-  function setLeadStage(id, stage) { const l = lead(id); if (l) { l.stage = stage; if (stage === 'new') l.followUp = sod(Date.now()); save(); } }
-  function convertLead(id, memberId) { const l = lead(id); if (l) { l.stage = 'joined'; l.member = memberId; save(); } }
+  function leadContacted(id) { const l = lead(id); if (l) { l.contacted = Date.now(); save(); } }
+  function bookTrial(id, ts) { const l = lead(id); if (l) { l.stage = 'trial'; l.trialAt = ts; save(); } }
+  function setLeadStage(id, stage) { const l = lead(id); if (l) { l.stage = stage; if (stage === 'new') l.trialAt = null; save(); } }
+  function deleteLead(id) { S.leads = S.leads.filter((l) => l.id !== id); save(); }
 
-  function addMember(name, phone, planId) {
-    const p = plan(planId), today = sod(Date.now());
-    const m = { id: 'M' + S.next++, name, phone, plan: p.id, joined: today, start: today, expiry: addMonths(today, p.months), visits: [], addons: [], contacted: null, reminded: null, dob: null, wished: null, frozen: null, pauseUsed: 0, goalKg: null, weights: [] };
-    S.members.push(m);
-    addPayment(m, 'plan', p.id, p.name + ' plan', p.price);
+  /* ---------- setup and settings ---------- */
+  function makeCode(name) {
+    const base = String(name || 'GYM').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) || 'GYM';
+    return base + Math.floor(10 + Math.random() * 90);
+  }
+  // o: { gym: {name, area, phone, open, close, upi}, plans: [...], pin }
+  function setup(o) {
+    const s = blank();
+    Object.assign(s.gym, o.gym || {});
+    s.gym.code = makeCode(s.gym.name);
+    if (Array.isArray(o.plans) && o.plans.length) {
+      s.plans = o.plans.map((p, i) => ({ id: 'p' + (i + 1), name: String(p.name).trim(), months: Math.max(1, int(p.months) || 1), price: Math.max(0, int(p.price) || 0), active: p.active !== false }));
+      s.seq.p = s.plans.length + 1;
+    }
+    s.pin = o.pin || '';
+    s.setup = true;
+    S = s;
+    save(); keep();
+  }
+  function saveGym(o) {
+    ['name', 'area', 'phone', 'upi', 'open', 'close'].forEach((k) => { if (o[k] != null) S.gym[k] = String(o[k]).trim(); });
+    if (!S.gym.code) S.gym.code = makeCode(S.gym.name);
     save();
-    return m;
+  }
+  function savePlan(o) {
+    let p = o.id && plan(o.id);
+    if (!p) { p = { id: 'p' + S.seq.p++, active: true }; S.plans.push(p); }
+    p.name = String(o.name).trim();
+    p.months = Math.min(36, Math.max(1, int(o.months) || 1));
+    p.price = Math.max(0, int(o.price) || 0);
+    if (o.active != null) p.active = !!o.active;
+    // Members on this plan show its new name.
+    S.members.forEach((m) => { if (m.plan === p.id) m.planName = p.name; });
+    save();
+    return p;
+  }
+  function deletePlan(id) { S.plans = S.plans.filter((p) => p.id !== id); save(); }
+  function setPlanActive(id, on) { const p = plan(id); if (p) { p.active = !!on; save(); } }
+  function saveAddon(o) {
+    let a = o.id && addon(o.id);
+    if (!a) { a = { id: 'a' + S.seq.a++, active: true }; S.addons.push(a); }
+    a.name = String(o.name).trim();
+    a.cat = CATS[o.cat] ? o.cat : 'other';
+    a.unit = UNITS[o.unit] != null ? o.unit : 'once';
+    a.price = Math.max(0, int(o.price) || 0);
+    a.blurb = String(o.blurb || '').trim();
+    if (o.active != null) a.active = !!o.active;
+    save();
+    return a;
+  }
+  function deleteAddon(id) { S.addons = S.addons.filter((a) => a.id !== id); save(); }
+  function setAddonActive(id, on) { const a = addon(id); if (a) { a.active = !!on; save(); } }
+  function saveRules(o) {
+    const lim = (v, lo, hi, d) => { const n = int(v); return isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
+    S.rules.awayDays = lim(o.awayDays, 3, 60, S.rules.awayDays);
+    S.rules.renewDays = lim(o.renewDays, 1, 30, S.rules.renewDays);
+    S.rules.pauseDays = lim(o.pauseDays, 0, 120, S.rules.pauseDays);
+    if (o.memberPause != null) S.rules.memberPause = !!o.memberPause;
+    save();
+  }
+  function saveMsg(k, text) {
+    if (!DEFAULT_MSGS[k]) return;
+    if (text == null || String(text).trim() === '' || String(text).trim() === DEFAULT_MSGS[k]) delete S.msgs[k];
+    else S.msgs[k] = String(text).trim();
+    save();
+  }
+  function setPin(pin) { S.pin = pin || ''; save(); }
+
+  /* ---------- backup ---------- */
+  function exportData() {
+    S.backupAt = Date.now();
+    save();
+    return JSON.stringify({ app: 'Gymora', saved: new Date().toISOString(), data: S });
+  }
+  function importData(text) {
+    let o;
+    try { o = JSON.parse(text); } catch (e) { return { ok: false, why: 'This file isn’t a Gymora backup.' }; }
+    const s = o && o.data ? o.data : o;
+    if (!looksLikeState(s)) return { ok: false, why: 'This file isn’t a Gymora backup.' };
+    S = upgrade(s);
+    S.setup = true;
+    save(); keep();
+    return { ok: true, members: S.members.length };
+  }
+  function wipe() {
+    S = blank();
+    try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
   }
 
-  function reset() { S = seed(); save(); }
+  /* ---------- the member's link ----------
+     Without an online database, the member's app gets what it needs from their personal link:
+     gym details, prices and their own plan dates, packed into the part of the address after #.
+     The gym sends a fresh link (for example with the receipt) whenever the plan changes. */
+  const appUrl = () => String(location.href).split('#')[0];
+  function passData(id) {
+    const m = member(id);
+    if (!m) return null;
+    const g = S.gym;
+    const d = {
+      v: 1, x: S.example ? 1 : 0, t: iso(Date.now()),
+      g: { n: g.name, a: g.area, p: waNum(g.phone), u: S.example ? '' : g.upi, o: g.open, c: g.close, k: g.code },
+      m: { i: m.id, n: m.name, p: m.planName, s: iso(m.start), e: iso(m.expiry), z: fx.paused(m) ? iso(m.frozen.until) : '' },
+      p: plans().filter((p) => p.price > 0).map((p) => [p.name, p.months, p.price]),
+      a: addons().map((a) => [a.name, a.price, a.unit, a.cat, a.blurb || '']),
+      z: S.rules.memberPause ? fx.pauseLeft(m) : 0,
+    };
+    // Keep the link a sensible length: drop the extras' descriptions if there are many.
+    if (encode(d).length > 1500) d.a.forEach((a) => { a[4] = ''; });
+    return d;
+  }
+  function encode(o) {
+    const bytes = new TextEncoder().encode(JSON.stringify(o));
+    let bin = '';
+    bytes.forEach((b) => { bin += String.fromCharCode(b); });
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function decode(str) {
+    try {
+      let b = String(str || '').replace(/-/g, '+').replace(/_/g, '/');
+      while (b.length % 4) b += '=';
+      const bin = atob(b), bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const o = JSON.parse(new TextDecoder().decode(bytes));
+      return o && o.v === 1 && o.g && o.m && Array.isArray(o.p) ? o : null;
+    } catch (e) { return null; }
+  }
+  const passLink = (id) => { const d = passData(id); return d ? appUrl() + '#pass=' + encode(d) : ''; };
+  // What the member's QR pass holds: opening it on the gym's device checks them in.
+  const checkinUrl = (code, id) => appUrl() + '#in=' + code + '.' + id;
+  function upiLink(upi, gymName, amount, note) {
+    return 'upi://pay?pa=' + encodeURIComponent(upi) + '&pn=' + encodeURIComponent(gymName || 'Gym') +
+      '&am=' + (Math.round(amount) || 0).toFixed(2) + '&cu=INR&tn=' + encodeURIComponent(String(note || '').slice(0, 60));
+  }
+
+  /* ---------- messages ---------- */
+  function fill(k, vars, text) {
+    return String(text != null ? text : msg(k)).replace(/\{(\w+)\}/g, (all, key) => (vars[key] != null && vars[key] !== '' ? vars[key] : all));
+  }
+
+  /* ---------- an example gym ----------
+     Used for the pictures on the website, and as an optional gym to try things in.
+     The same names every day, with dates that move with today. Never mixed with real data. */
+  const FIRST = ['Rohit', 'Sandeep', 'Prakash', 'Amit', 'Vikram', 'Deepak', 'Neha', 'Priya', 'Karan', 'Arjun', 'Sneha', 'Rahul', 'Pooja', 'Ankit', 'Kavya', 'Manish', 'Ishaan', 'Riya', 'Siddharth', 'Tanvi', 'Harsh', 'Meera', 'Yash', 'Nikhil', 'Aditi', 'Varun', 'Simran', 'Kunal', 'Divya', 'Rakesh', 'Anjali', 'Gaurav', 'Shreya', 'Mohit', 'Ritika', 'Abhishek', 'Nisha', 'Saurabh', 'Payal', 'Vivek', 'Jatin', 'Komal', 'Tarun', 'Sakshi', 'Aman', 'Lavanya', 'Farhan', 'Zoya', 'Imran', 'Sana'];
+  const LAST = ['Sharma', 'Kumar', 'Singh', 'Gupta', 'Verma', 'Patel', 'Reddy', 'Iyer', 'Nair', 'Joshi', 'Khan', 'Bose', 'Das', 'Chauhan', 'Malhotra', 'Kapoor', 'Rao', 'Yadav', 'Mishra', 'Shaikh', 'Pillai', 'Desai'];
+  function rng(a) {
+    return function () {
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function buildExample() {
+    const r = rng(7331);
+    const rnd = (a, b) => a + Math.floor(r() * (b - a + 1));
+    const pick = (arr) => arr[Math.floor(r() * arr.length)];
+    const now = Date.now(), today = sod(now);
+    // Morning (5:30–10:00), midday (11:00–16:30) or evening (17:00–21:30).
+    const slot = (day) => { const x = r(); return day + (x < 0.38 ? rnd(330, 600) : x < 0.5 ? rnd(660, 990) : rnd(1020, 1290)) * MIN; };
+    const how = () => { const x = r(); return x < 0.52 ? 'upi' : x < 0.86 ? 'cash' : x < 0.95 ? 'card' : 'bank'; };
+    const phone = () => '+91 9' + rnd(1000, 9999) + ' ' + rnd(10000, 99999);
+    const st = blank();
+    Object.assign(st, { setup: true, example: true });
+    st.gym = { name: 'Iron Temple Gym', area: 'Andheri West, Mumbai', phone: '', upi: '', open: '05:30', close: '22:30', code: 'IRONTEMPLE' };
+    st.addons.forEach((a) => { a.active = true; });
+    const P = st.plans, A = st.addons;
+    const members = [], payments = [], used = new Set();
+    let rid = 1;
+    const pay = (m, kind, item, label, amount, t) => payments.push({ id: 'R' + rid++, t: Math.min(t, now - MIN), mid: m.id, name: m.name, kind, item, label, amount, method: how(), note: '' });
+    const mk = (id, name, p, joined, start, expiry) => ({ id, name, phone: phone(), plan: p.id, planName: p.name, joined, added: joined, start, expiry, visits: [], dob: '', goal: pick(GOALS), notes: '', contacted: null, reminded: null, wished: null, frozen: null, pauseUsed: 0, pauseYear: 0, addons: [] });
+
+    const groups = [].concat(Array(60).fill('regular'), Array(18).fill('away'), Array(10).fill('ending'), Array(8).fill('expired'));
+    for (let i = groups.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); const x = groups[i]; groups[i] = groups[j]; groups[j] = x; }
+    groups.unshift('me');
+    groups.forEach((g, i) => {
+      let name = 'Aarav Mehta';
+      if (g !== 'me') { do { name = pick(FIRST) + ' ' + pick(LAST); } while (used.has(name)); }
+      used.add(name);
+      const w = r();
+      const p = g === 'me' ? P[1] : P[w < 0.35 ? 0 : w < 0.7 ? 1 : w < 0.88 ? 2 : 3];
+      const span = p.months * 30;
+      let expiry, last;
+      if (g === 'me') { expiry = addDays(today, 5); last = addDays(today, -1); }
+      else if (g === 'regular') { expiry = addDays(today, rnd(9, Math.max(9, span - 2))); last = addDays(today, -pick([0, 0, 0, 1, 1, 2, 3])); }
+      else if (g === 'away') { expiry = addDays(today, rnd(8, Math.max(8, span - 3))); last = addDays(today, -rnd(10, 26)); }
+      else if (g === 'ending') { expiry = addDays(today, rnd(0, 6)); last = addDays(today, -rnd(0, 3)); }
+      else { expiry = addDays(today, -rnd(1, 12)); last = addDays(expiry, -rnd(1, 6)); }
+      let lastT = slot(last);
+      if (last === today && lastT > now) { last = addDays(today, -1); lastT = slot(last); }
+      const start = addMonths(addDays(expiry, 1), -p.months);
+      let joined = g === 'me' ? addDays(today, -210) : addDays(start, -rnd(0, 420));
+      joined = Math.min(joined, addDays(last, -rnd(14, 60)));
+      const m = mk('M' + (1001 + i), name, p, joined, start, expiry);
+      const from = Math.max(sod(joined), addDays(today, -80));
+      if (g === 'me') {
+        for (let d = from; d < addDays(today, -18); d = addDays(d, 1)) if (r() < 0.55) m.visits.push(slot(d));
+        for (let k = 17; k >= 1; k--) m.visits.push(slot(addDays(today, -k)));
+      } else {
+        const pr = g === 'regular' ? 0.4 + r() * 0.4 : 0.3 + r() * 0.35;
+        for (let d = from; d < last; d = addDays(d, 1)) if (r() < pr) m.visits.push(slot(d));
+        m.visits.push(lastT);
+      }
+      m.visits.sort((a, b) => a - b);
+      for (let s = start, k = 0; s >= joined && s > addDays(today, -400) && k < 12; s = addMonths(s, -p.months), k++) pay(m, 'plan', p.id, p.name + ' plan', p.price, s + rnd(7, 20) * 36e5);
+      if (g !== 'me' && r() < 0.38) {
+        const n = r() < 0.7 ? 1 : 2;
+        for (let k = 0; k < n; k++) {
+          const a = pick(A);
+          if (m.addons.includes(a.id)) continue;
+          m.addons.push(a.id);
+          const firstBuy = Math.min(addDays(today, -1), addDays(Math.max(joined, addDays(today, -170)), rnd(0, 40)));
+          const times = a.unit === 'month' ? Math.max(1, Math.min(6, Math.floor((now - firstBuy) / (30 * DAY)) + 1)) : 1;
+          for (let q = 0; q < times; q++) pay(m, 'addon', a.id, a.name, a.price, addDays(firstBuy, q * 30) + rnd(8, 20) * 36e5);
+        }
+      }
+      members.push(m);
+    });
+
+    const nameUsed = new Set(members.map((m) => m.name)), usedF = new Set(), usedL = new Set();
+    const newName = () => {
+      for (let k = 0; k < 400; k++) {
+        const f = pick(FIRST), l = pick(LAST), n = f + ' ' + l;
+        if (nameUsed.has(n) || (k < 300 && (usedF.has(f) || usedL.has(l)))) continue;
+        nameUsed.add(n); usedF.add(f); usedL.add(l);
+        return n;
+      }
+      return 'Guest ' + rnd(100, 999);
+    };
+    // Five members who joined in the last month; one stopped coming after the first week.
+    [2, 6, 11, 19, 27].forEach((ago, k) => {
+      const p = P[k === 2 ? 1 : 0], joined = addDays(today, -ago);
+      const m = mk('M' + (1001 + members.length), newName(), p, joined, joined, endFor(joined, p.months));
+      const stopAt = k === 3 ? addDays(joined, 6) : today;
+      for (let d = joined; d < stopAt; d = addDays(d, 1)) if (d === joined || r() < 0.62) m.visits.push(slot(d));
+      if (k !== 3 && !m.visits.some((t) => t >= addDays(today, -2))) m.visits.push(slot(addDays(today, -1)));
+      m.visits = m.visits.filter((t) => t < now).sort((a, b) => a - b);
+      pay(m, 'plan', p.id, p.name + ' plan', p.price, joined + rnd(8, 12) * 36e5);
+      members.push(m);
+    });
+    // Birthdays (three this week) and three members on a pause.
+    members.forEach((m) => { m.dob = iso(new Date(new Date(today).getFullYear() - rnd(19, 44), rnd(0, 11), rnd(1, 28)).getTime()); });
+    const live = members.filter((m) => m.id !== 'M1001' && diffDays(today, m.expiry) >= 0);
+    [0, 2, 5].forEach((ahead) => {
+      const m = live.splice(rnd(0, live.length - 1), 1)[0], d = new Date(addDays(today, ahead));
+      m.dob = iso(new Date(d.getFullYear() - rnd(21, 38), d.getMonth(), d.getDate()).getTime());
+    });
+    members.filter((m, i) => groups[i] === 'away').slice(0, 3).forEach((m) => {
+      const until = addDays(today, rnd(3, 10));
+      const from = Math.max(addDays(sod(m.visits[m.visits.length - 1]), 1), addDays(until, -30));
+      m.frozen = { from, until };
+      m.pauseUsed = diffDays(from, until); m.pauseYear = new Date(from).getFullYear();
+      m.expiry = addDays(m.expiry, m.pauseUsed);
+    });
+
+    // Enquiries: the newest members came in as enquiries; others are open or went cold.
+    const leads = [];
+    let eid = 1;
+    const at = (day, hour) => day + hour * 36e5;
+    const ld = (o) => leads.push(Object.assign({ id: 'E' + eid++, note: '', contacted: null, trialAt: null, mid: null }, o));
+    members.filter((m) => m.id !== 'M1001' && diffDays(m.joined, today) <= 45).forEach((m) => {
+      const t = at(addDays(m.joined, -rnd(2, 6)), rnd(9, 20));
+      ld({ name: m.name, phone: m.phone, source: pick(SOURCES), t, stage: 'joined', contacted: t + 36e5, trialAt: at(addDays(sod(t), 1), pick([7, 18, 19])), mid: m.id });
+    });
+    [0, 0, 1, 2, 4].forEach((ago, k) => {
+      ld({ name: newName(), phone: phone(), source: pick(SOURCES), t: Math.min(now - 20 * MIN, at(addDays(today, -ago), rnd(8, 21))), stage: 'new', note: k === 1 ? 'Wants evening batch' : '' });
+    });
+    [[0, 19], [0, 7], [1, 18], [3, 7]].forEach(([day, hour]) => {
+      const trialAt = at(addDays(today, day), hour);
+      ld({ name: newName(), phone: phone(), source: pick(SOURCES), t: Math.min(at(addDays(today, day - rnd(1, 4)), rnd(9, 20)), now - 60 * MIN), stage: 'trial', trialAt, contacted: now - 2 * DAY });
+    });
+    [12, 19, 27, 38].forEach((ago) => {
+      ld({ name: newName(), phone: phone(), source: pick(SOURCES), t: at(addDays(today, -ago), rnd(9, 20)), stage: 'lost', contacted: at(addDays(today, -ago + 2), 11) });
+    });
+    leads.sort((a, b) => b.t - a.t);
+
+    st.members = members; st.payments = payments.sort((a, b) => a.t - b.t); st.leads = leads;
+    st.seq = { m: 1001 + members.length, r: rid, e: eid, p: 5, a: 7 };
+    return st;
+  }
+  let exCache = null;
+  function example() {
+    const d = iso(Date.now());
+    if (!exCache || exCache.day !== d) exCache = { day: d, st: buildExample() };
+    return exCache.st;
+  }
+  function loadExample() { S = buildExample(); save(); }
+  // The example member's app, shown from the website. Built from the example gym; saved data isn't touched.
+  function examplePass() {
+    const keep = S;
+    S = example();
+    try { return passData('M1001'); } finally { S = keep; }
+  }
 
   CB.store = {
-    GYM, PLANS, ADDONS, SOURCES, GOALS, PAUSE_DAYS, fx, plan, addon, member, lead, stats,
-    checkIn, renew, buy, setContacted, setReminded, addMember, reset,
-    pause, resume, logWeight, setWished, addLead, leadContacted, bookTrial, setLeadStage, convertLead,
-    me: () => member(S.me) || S.members[0],
-    setMe(id) { if (member(id)) { S.me = id; save(); } },
     get state() { return S; },
-    sod, addDays, addMonths, diffDays,
+    get storageOk() { return storageOk; },
+    DEFAULT_MSGS, CATS, UNITS, METHODS, SOURCES, GOALS,
+    plan, plans, addon, addons, member, lead, payment, msg, saving, perMonthBase, lowestPrice, search,
+    fx, stats, moneyFor: (y, m) => moneyFor(S, y, m), monthsBack: (y, m, n) => monthsBack(S, y, m, n), csv,
+    addMember, updateMember, deleteMember, checkIn, undoCheckIn, renew, sell, otherPayment, updatePayment, deletePayment,
+    setContacted, setReminded, setWished, pause, resume,
+    addLead, updateLead, leadContacted, bookTrial, setLeadStage, deleteLead,
+    setup, saveGym, savePlan, deletePlan, setPlanActive, saveAddon, deleteAddon, setAddonActive, saveRules, saveMsg, setPin,
+    exportData, importData, wipe, example, loadExample, examplePass, subscribe,
+    passData, passLink, encode, decode, checkinUrl, upiLink, fill, appUrl,
+    sod, addDays, addMonths, endFor, diffDays, iso, fromIso, digits, waNum, validPhone, int,
   };
 })();
