@@ -166,7 +166,10 @@
     try { navigator.clipboard.writeText(text).then(() => toast((what || 'Text') + ' copied'), fail); } catch (e) { fail(); }
   }
 
+  // A page shown inside another page (such as a preview pane) usually can't start downloads.
+  const canDownload = () => { try { return window.self === window.top; } catch (e) { return false; } };
   function download(name, text, type) {
+    if (!canDownload()) return false;
     try {
       const url = URL.createObjectURL(new Blob([text], { type: type || 'text/plain' }));
       const a = document.createElement('a');
@@ -323,7 +326,7 @@
 
   CB.ui = {
     $, $$, esc, money, moneyShort, date, dateY, time, hm, rel, ago, initials, first, plural, reduced, pref, setPref,
-    icon, CAT_ICON, toast, modal, modalOpen, closeModal, confirm, copy, download, pickFile, waHref, msgModal, spark,
+    icon, CAT_ICON, toast, modal, modalOpen, closeModal, confirm, copy, canDownload, download, pickFile, waHref, msgModal, spark,
     tween, reveal, resetReveal, tilt, confetti, burstAt, qrSvg,
   };
 })();

@@ -1017,10 +1017,11 @@
         });
       }, { focus: true });
   }
+  const NO_DL = 'Downloads are blocked in this window. Open Gymora in its own browser tab to download.';
   function backup() {
     const name = 'gymora-backup-' + S.iso(Date.now()) + '.json';
-    if (U.download(name, S.exportData(), 'application/json')) U.toast('Backup downloaded: ' + name);
-    else U.toast('This browser blocked the download', 'warn');
+    if (U.download(name, S.exportData(), 'application/json')) { S.markBackup(); U.toast('Backup downloaded: ' + name); }
+    else U.toast(NO_DL, 'warn');
     refresh();
   }
   function restore(fromWizard) {
@@ -1111,7 +1112,7 @@
       case 'csv': {
         const y = Math.floor(vs.mon / 12), mo = vs.mon % 12;
         const ok = U.download('gymora-payments-' + y + '-' + String(mo + 1).padStart(2, '0') + '.csv', '﻿' + S.csv(y, mo), 'text/csv');
-        U.toast(ok ? 'Spreadsheet downloaded' : 'This browser blocked the download', ok ? 'ok' : 'warn');
+        U.toast(ok ? 'Spreadsheet downloaded' : NO_DL, ok ? 'ok' : 'warn');
         break;
       }
       // settings

@@ -485,9 +485,8 @@
   function setPin(pin) { S.pin = pin || ''; save(); }
 
   /* ---------- backup ---------- */
+  function markBackup() { S.backupAt = Date.now(); save(); }
   function exportData() {
-    S.backupAt = Date.now();
-    save();
     return JSON.stringify({ app: 'Gymora', saved: new Date().toISOString(), data: S });
   }
   function importData(text) {
@@ -719,7 +718,7 @@
     setContacted, setReminded, setWished, pause, resume,
     addLead, updateLead, leadContacted, bookTrial, setLeadStage, deleteLead,
     setup, saveGym, savePlan, deletePlan, setPlanActive, saveAddon, deleteAddon, setAddonActive, saveRules, saveMsg, setPin,
-    exportData, importData, wipe, example, loadExample, examplePass, subscribe,
+    exportData, markBackup, importData, wipe, example, loadExample, examplePass, subscribe,
     passData, passLink, encode, decode, checkinUrl, upiLink, fill, appUrl,
     sod, addDays, addMonths, endFor, diffDays, iso, fromIso, digits, waNum, validPhone, int,
   };
