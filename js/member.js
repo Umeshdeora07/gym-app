@@ -869,7 +869,7 @@
       }
       case 'invite': {
         const g = d.g, r = refInfo(d);
-        const text = 'Hey! I train at ' + g.n + (g.a ? ', ' + g.a : '') + '. ' + (r && r[1] > 0 ? 'Join with my name and you get ' + plural(r[1], 'day') + ' free on your first plan.' : 'Come for a free trial workout with me.') +
+        const text = 'Hey! I train at ' + g.n + (g.a ? ', ' + g.a : '') + '. ' + (r && r[1] > 0 ? 'Join with my name and you get ' + plural(r[1], 'day') + ' free on your first plan.' : (d.tr ? 'Come for a free trial workout with me.' : 'Come and train with me.')) +
           ' Tell them ' + d.m.n + ' (member ID ' + d.m.i + ') sent you.' + (g.p ? ' Call or WhatsApp the gym on +' + g.p + '.' : '');
         U.msgModal({ title: 'Invite a friend', text, num: '', preview: preview(), note: 'Opens WhatsApp with this message. Choose your friend’s chat and press send.' });
         break;

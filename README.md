@@ -9,7 +9,7 @@ It is one website with four parts:
 | **Website** | `index.html` (or `#home`) | Anyone. Explains Gymora, with a savings calculator, pricing (₹999 a month) and questions. |
 | **Gym app** | `#owner` | The gym owner or front desk, on a phone or laptop. |
 | **Member app** | the member's personal link (`#pass=…`) | Each member, on their own phone. Nothing to install. |
-| **Gym page** | the gym's page link (`#gym=…`) | Anyone the gym shares it with: plans, prices, timings, classes and a free-trial button. |
+| **Gym page** | the gym's page link (`#gym=…`) | Anyone the gym shares it with: plans, prices, timings, classes and a form to ask about joining (or to book a free trial, if the gym offers them). |
 
 Everything is in simple English, and every part works on a phone.
 
@@ -24,7 +24,7 @@ Everything is in simple English, and every part works on a phone.
    - **Renewals due**: plans ending in the next 7 days, or ended in the last 30.
    - **Money to collect**: part payments still owed.
    - **Personal training today** and **training packs finished**.
-   - **Free trials today**, **Reply to enquiries** and **Birthdays this week**.
+   - **Reply to enquiries**, **Free trials today** (only for gyms that offer trials) and **Birthdays this week**.
    - **When you have time**: invite old members back, ask regulars for a Google review, and thank the most regular members.
 
    Each row has Call, WhatsApp (with the message already written) and Done.
@@ -40,6 +40,7 @@ Everything important is editable from **Settings**, with no code:
 - **Extras you sell**: personal training, diet plans, supplements and more, with a price per month, per session or one time. Members see the ones switched on in the Extras tab of their app.
 - **Classes**: the class timetable (name, days, time, length and trainer). It shows on the gym page and in members' apps.
 - **Your gym's page**: open, copy or share the gym's own page, and print a QR poster for the door.
+- **Free trials**: one switch, off to start with. Turn it on if the gym gives new people a free trial workout: the gym page, QR poster, enquiries and messages then offer one. When it's off, nothing in Gymora mentions a free trial or a free workout, and the gym page asks people to join instead. Setup asks the same question.
 - **Reminders and rules**: after how many days without a visit to call someone, how many days before the end of a plan to remind them, and how many pause days a member gets each year.
 - **Refer a friend**: how many free days the member who referred gets, and how many the friend who joins gets. Both are 7 days to start with. Set 0 to give none.
 - **WhatsApp messages**: change every message (missed visits, renewal, money to collect, welcome, receipt, trial, birthday, invite back, Google review, referral thank-you…) to your own words, with a live preview.
@@ -55,8 +56,8 @@ Everything important is editable from **Settings**, with no code:
 - **Expenses**: add rent, salaries, trainer pay, electricity and water, equipment, repairs and more. Money shows what's left after them, month by month.
 - **Win back old members**: members whose plan ended a while ago, with an invite message ready to send.
 - **Google reviews**: regulars who come often are suggested for a review request, with your review link in the message.
-- **The gym's own page**: plans, prices, timings (morning and evening shown separately), classes and extras on one page, with "Open now" or "Closed now", Call, WhatsApp, Directions and a form to book a free trial on WhatsApp. The trial form only offers times when the gym is open. Share the link anywhere, or print the QR poster, which shows the timings too.
-- **Enquiries and free trials**: add walk-ins and calls, reply on WhatsApp, book a trial, then mark them **Joined** (the add-member form opens already filled in) or **Not interested**.
+- **The gym's own page**: plans, prices, timings (morning and evening shown separately), classes and extras on one page, with "Open now" or "Closed now", Call, WhatsApp, Directions and a form that sends the gym a WhatsApp message: "I'd like to join" with the plan the person likes, or, when the gym offers free trials, a trial request. The trial form only offers times when the gym is open. Share the link anywhere, or print the QR poster, which shows the timings too.
+- **Enquiries**: add walk-ins and calls, reply on WhatsApp, then mark them **Joined** (the add-member form opens already filled in) or **Not interested**. Gyms that offer free trials can also book a trial for each enquiry.
 - **Pause a plan**: for a member who is travelling or unwell. The end date moves forward by the same number of days. Members can ask for a pause from their app.
 - **Member profile**: plan, dates, visits, payments, money to collect, training (goal, workout plan, personal training), notes, birthday and referrals.
 - **Goal calculator**: trainers can make a member's goal plan from their profile or an enquiry (**Goal plan**) and send it on WhatsApp.

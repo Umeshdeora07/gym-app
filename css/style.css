@@ -1354,3 +1354,6 @@ button.tile:hover { border-color: var(--line2); transform: translateY(-2px); }
   .js .rv { opacity: 1; transform: none; }
   .marquee-track { animation: none; }
 }
+
+/* Setup: the free trial question under the plans. */
+.wiz-trial { margin: 18px 0 2px; }

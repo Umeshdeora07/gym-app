@@ -61,7 +61,7 @@
   }
 
   function marquee() {
-    const words = ['Check-ins', 'Renewal reminders', 'UPI payments', 'Money to collect', 'Expenses and profit', 'WhatsApp messages', 'Workout plans', 'Indian diet', 'Streaks and badges', 'Personal training', 'Class timetable', 'Your gym’s own page', 'Google reviews', 'Enquiries', 'Free trials', 'Goal calculator', 'Refer a friend', 'Works offline'];
+    const words = ['Check-ins', 'Renewal reminders', 'UPI payments', 'Money to collect', 'Expenses and profit', 'WhatsApp messages', 'Workout plans', 'Indian diet', 'Streaks and badges', 'Personal training', 'Class timetable', 'Your gym’s own page', 'Google reviews', 'Enquiries', 'Birthday wishes', 'Goal calculator', 'Refer a friend', 'Works offline'];
     const row = (hide) => '<div class="marquee-set"' + (hide ? ' aria-hidden="true"' : '') + '>' + words.map((w) => '<span>' + w + '</span>').join('') + '</div>';
     return '<div class="marquee"><div class="marquee-track">' + row(false) + row(true) + '</div></div>';
   }
@@ -70,7 +70,7 @@
     const items = [
       ['pulse', 'Members stop coming', 'Five days a week becomes two, then none. Nobody cancels, so nobody notices until the fee doesn’t come.'],
       ['calendar', 'Plans end unnoticed', 'Renewal dates sit in a register. The reminder call happens after the member has joined another gym.'],
-      ['inbox', 'Enquiries go cold', 'Someone asks about fees at the desk or on Instagram. Nobody follows up, and they never come for a trial.'],
+      ['inbox', 'Enquiries go cold', 'Someone asks about fees at the desk or on Instagram. Nobody follows up, and they join another gym.'],
     ];
     return '<section class="band" id="problem"><div class="wrap">' +
       '<div class="sec-h rv"><span class="eyebrow">Where gyms lose money</span><h2>Members don’t leave at the door. They fade out.</h2><p>Gymora puts everyone who needs a call, a reminder or a reply into one list, every morning.</p></div>' +
@@ -115,7 +115,7 @@
       months.push(ex.payments.filter((p) => p.t >= a && p.t < b).reduce((s, p) => s + p.amount, 0));
     }
     const top = Math.max(1, ...months);
-    const L = ex.leads, all = L.length, trial = L.filter((l) => l.stage === 'trial' || l.stage === 'joined').length, joined = L.filter((l) => l.stage === 'joined').length;
+    const L = ex.leads, all = L.length, replied = L.filter((l) => l.contacted || l.stage === 'joined').length, joined = L.filter((l) => l.stage === 'joined').length;
     const pz = ex.members.find(fx.paused), bd = st.bdays[0];
     const line = (lead, title, sub, tail) => '<div class="mini-line">' + lead + '<span class="ml-t"><b>' + title + '</b><small>' + sub + '</small></span>' + (tail || '') + '</div>';
     // The example member's goal plan, eight weeks in, and the example gym's referrals.
@@ -135,8 +135,8 @@
           '<div class="chat"><div class="typing"><i></i><i></i><i></i></div><div class="bubble">' + esc(text) + '<time>7:02 pm</time></div></div></article>' +
         '<article class="card glow b-wide rv" style="--d:1"><span class="leak-ic">' + icon('chart') + '</span><h3>Money, month by month</h3><p>Cash, UPI and card, plans and extras, for every month. Download any month as a spreadsheet for your accountant.</p>' +
           '<div class="mini-rev">' + months.map((v, i) => '<span style="--h:' + Math.max(3, v / top * 100).toFixed(1) + '%;--i:' + i + '" class="' + (i === 5 ? 'now' : '') + '" title="' + U.moneyShort(v) + '"></span>').join('') + '</div></article>' +
-        '<article class="card glow rv"><span class="leak-ic">' + icon('userPlus') + '</span><h3>Enquiries and free trials</h3><p>Add walk-ins and calls in seconds, book a trial, then make them a member in one tap.</p>' +
-          '<div class="mini-fn">' + [[all, 'Enquiries'], [trial, 'Came for a trial'], [joined, 'Joined']].map(([n, l]) => '<div><span>' + l + '</span><b>' + n + '</b><i style="--w:' + (n / Math.max(1, all) * 100).toFixed(1) + '%"></i></div>').join('') + '</div></article>' +
+        '<article class="card glow rv"><span class="leak-ic">' + icon('userPlus') + '</span><h3>Enquiries that turn into members</h3><p>Add walk-ins and calls in seconds and reply on WhatsApp. Book a free trial if you offer one, then make them a member in one tap.</p>' +
+          '<div class="mini-fn">' + [[all, 'Enquiries'], [replied, 'Got a reply'], [joined, 'Joined']].map(([n, l]) => '<div><span>' + l + '</span><b>' + n + '</b><i style="--w:' + (n / Math.max(1, all) * 100).toFixed(1) + '%"></i></div>').join('') + '</div></article>' +
         '<article class="card glow rv" style="--d:1"><span class="leak-ic">' + icon('gear') + '</span><h3>Your prices, your rules</h3><p>Change plans, prices, extras and reminder days whenever you like.</p>' +
           '<div class="mini-prices">' + ex.plans.map((p) => '<div><span>' + esc(p.name) + '</span><b>' + money(p.price) + '</b>' + icon('edit') + '</div>').join('') + '</div></article>' +
         '<article class="card glow rv" style="--d:2"><span class="leak-ic">' + icon('pause') + '</span><h3>Pauses and birthdays</h3><p>Travelling members pause instead of quitting. Birthdays this week come with a wish ready to send.</p>' +
@@ -156,7 +156,7 @@
         '<article class="card glow b-wide rv"><span class="leak-ic">' + icon('rupee') + '</span><h3>Money to collect, and what’s left</h3><p>Part payments are remembered until they’re paid. Add rent, salaries and bills to see what’s left each month, and what each trainer earned from personal training.</p>' +
           '<div class="mini-pl">' + [['Money in', pIn, ''], ['Expenses', pOut, ''], ['Left', pIn - pOut, pIn >= pOut ? ' pos' : ' neg']].map(([l, v, c]) => '<div class="' + c.trim() + '"><span>' + l + '</span><b>' + U.moneyShort(Math.abs(v)) + '</b></div>').join('') + '<small>' + esc(monName) + '</small></div>' +
           '<div class="mini-stack">' + st.dues.slice(0, 2).map((m) => line('<span class="tag due">' + money(fx.due(m)) + '</span>', esc(short(m.name)), esc(fx.dueFor(m)), '<span class="ml-btn">' + icon('rupee') + 'Collect</span>')).join('') + '</div></article>' +
-        '<article class="card glow b-wide rv" style="--d:1"><span class="leak-ic">' + icon('globe') + '</span><h3>Your gym’s own page</h3><p>Plans, prices, timings and classes on one page, with a button to book a free trial on WhatsApp. Share the link, or print the QR poster for your door.</p>' +
+        '<article class="card glow b-wide rv" style="--d:1"><span class="leak-ic">' + icon('globe') + '</span><h3>Your gym’s own page</h3><p>Plans, prices, timings and classes on one page. People message you on WhatsApp to join, or to book a free trial if you offer one. Share the link, or print the QR poster for your door.</p>' +
           '<div class="mini-page"><div class="mp-h"><i class="pg-logo">' + esc(U.initials(ex.gym.name)) + '</i><span><b>' + esc(ex.gym.name) + '</b><small>' + esc(ex.gym.area) + '</small></span></div>' +
           '<div class="mp-plans">' + ex.plans.filter((x) => x.price > 0).slice(0, 3).map((x) => '<span><b>' + esc(x.name) + '</b>' + money(x.price) + '</span>').join('') + '</div>' +
           '<button class="more-go" type="button" data-act="pageEx">See an example page ' + icon('arrow') + '</button></div></article>' +
@@ -178,7 +178,7 @@
   }
 
   function pricing() {
-    const pts = ['Unlimited members', 'Check-ins with a QR pass', 'Renewal and missed-visit reminders', 'UPI payments and receipts', 'Money to collect and expenses', 'Personal training packs', 'Enquiries and free trials', 'A member app for everyone', 'Workouts, diet and badges', 'Goal calculator for members', 'Refer a friend rewards', 'Class timetable and your gym’s page', 'Your own plans, prices and extras', 'Money by month and backups'];
+    const pts = ['Unlimited members', 'Check-ins with a QR pass', 'Renewal and missed-visit reminders', 'UPI payments and receipts', 'Money to collect and expenses', 'Personal training packs', 'Enquiries, with free trials if you offer them', 'A member app for everyone', 'Workouts, diet and badges', 'Goal calculator for members', 'Refer a friend rewards', 'Class timetable and your gym’s page', 'Your own plans, prices and extras', 'Money by month and backups'];
     return '<section class="band" id="pricing"><div class="wrap">' +
       '<div class="sec-h rv"><span class="eyebrow">Pricing</span><h2>One plan. Everything included.</h2><p>One simple monthly price for your whole gym, with every feature.</p></div>' +
       '<article class="card price price-one hot rv"><div class="po-l"><h3>Gymora</h3><p class="muted">For one gym, with all its members</p>' +

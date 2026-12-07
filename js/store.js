@@ -30,7 +30,8 @@
     { id: 'a6', cat: 'recovery', name: 'Steam and sauna', blurb: 'Unlimited steam and sauna after workouts', price: 599, unit: 'month', active: false },
   ];
   // referDays: free days for a member whose friend joins; friendDays: free days for that friend.
-  const DEFAULT_RULES = { awayDays: 10, renewDays: 7, pauseDays: 30, memberPause: true, referDays: 7, friendDays: 7 };
+  // trials: whether the gym offers a free trial workout. Off until the owner switches it on.
+  const DEFAULT_RULES = { awayDays: 10, renewDays: 7, pauseDays: 30, memberPause: true, referDays: 7, friendDays: 7, trials: false };
   // {name} is the member's first name. The owner can rewrite any of these in Settings.
   const DEFAULT_MSGS = {
     missed: 'Hi {name}, this is {gym}. We haven’t seen you for {days} days. All okay? Your plan is active till {date}. See you at the gym soon!',
@@ -46,6 +47,12 @@
     winback: 'Hi {name}, we miss you at {gym}! It’s been a while since your plan ended. Come for a free workout this week, on us, and restart from {price}. Shall we keep a spot for you?',
     review: 'Hi {name}, thank you for training with us at {gym}! If you like the gym, could you leave us a quick Google review? It really helps: {review}',
     ptnew: 'Hi {name}, you’ve finished your {sessions} training sessions with {coach}. Great work! Shall we book your next pack so you keep going?',
+  };
+  // The same messages for a gym that doesn't offer free trials: nothing promises a free workout.
+  const NO_TRIAL_MSGS = {
+    bday: 'Happy birthday, {name}! Everyone at {gym} wishes you a healthy and happy year ahead.',
+    enquiry: 'Hi {name}, thanks for asking about {gym}. Plans start at {price}. Come and see the gym any time during our opening hours, or reply here with any questions.',
+    winback: 'Hi {name}, we miss you at {gym}! It’s been a while since your plan ended. Restart from {price} and get back on track. Shall we keep a spot for you?',
   };
   const CATS = { training: 'Training', nutrition: 'Nutrition', recovery: 'Recovery', other: 'Other' };
   // What the gym spends money on.
@@ -234,7 +241,9 @@
   const member = (id) => S.members.find((m) => m.id === id);
   const lead = (id) => S.leads.find((l) => l.id === id);
   const payment = (id) => S.payments.find((p) => p.id === id);
-  const msg = (k) => (S.msgs[k] != null && S.msgs[k] !== '' ? S.msgs[k] : DEFAULT_MSGS[k]);
+  // A message's own default, which depends on whether the gym offers free trials.
+  const defMsg = (k) => (!S.rules.trials && NO_TRIAL_MSGS[k]) || DEFAULT_MSGS[k];
+  const msg = (k) => (S.msgs[k] != null && S.msgs[k] !== '' ? S.msgs[k] : defMsg(k));
 
   // Savings on longer plans, measured against the monthly plan.
   function perMonthBase(list) {
@@ -727,6 +736,7 @@
       s.seq.p = s.plans.length + 1;
     }
     s.pin = o.pin || '';
+    s.rules.trials = !!o.trials;
     s.setup = true;
     S = s;
     save(); keep();
@@ -775,11 +785,12 @@
     };
     lim('awayDays', 3, 60); lim('renewDays', 1, 30); lim('pauseDays', 0, 120); lim('referDays', 0, 60); lim('friendDays', 0, 60);
     if (o.memberPause != null) S.rules.memberPause = !!o.memberPause;
+    if (o.trials != null) S.rules.trials = !!o.trials;
     save();
   }
   function saveMsg(k, text) {
     if (!DEFAULT_MSGS[k]) return;
-    if (text == null || String(text).trim() === '' || String(text).trim() === DEFAULT_MSGS[k]) delete S.msgs[k];
+    if (text == null || String(text).trim() === '' || String(text).trim() === defMsg(k)) delete S.msgs[k];
     else S.msgs[k] = String(text).trim();
     save();
   }
@@ -876,13 +887,15 @@
     if (m.wo) d.wo = m.wo;
     if (S.classes.length) d.cl = packClasses();
     if (g.review) d.rv = g.review;
+    if (S.rules.trials) d.tr = 1;
     // Keep the link a sensible length: drop the extras' descriptions, then the class coaches, then the classes.
     if (encode(d).length > 1800) d.a.forEach((a) => { a[4] = ''; });
     if (d.cl && encode(d).length > 1800) d.cl.forEach((c) => { c[4] = ''; });
     if (d.cl && encode(d).length > 2000) delete d.cl;
     return d;
   }
-  // The gym's own page (#gym=…): prices, timings, classes and a free-trial button, for anyone.
+  // The gym's own page (#gym=…): prices, timings and classes for anyone, with a way to ask about joining.
+  // tr: 1 when the gym offers free trials, so the page asks people to book one.
   function pageData() {
     const g = S.gym;
     const d = {
@@ -893,6 +906,7 @@
       cl: packClasses(),
       f: S.rules.friendDays,
     };
+    if (S.rules.trials) d.tr = 1;
     if (encode(d).length > 1400) d.a.forEach((a) => { a[4] = ''; });
     return d;
   }
@@ -928,6 +942,7 @@
     };
     if (o.cl != null) d.cl = larr(o.cl, 40).map((c) => [lstr(c[0], 40), lnum(c[1], 0, 127), lhm(c[2]) || '00:00', lnum(c[3], 5, 300), lstr(c[4], 40)]).filter((c) => c[0] && c[1]);
     if (o.f != null) d.f = lnum(o.f, 0, 365);
+    if (o.tr) d.tr = 1;
     if (o.m && typeof o.m === 'object') {
       const m = o.m;
       d.m = { i: lstr(m.i, 16), n: lstr(m.n, 60), p: lstr(m.p, 40), s: lstr(m.s, 10), e: lstr(m.e, 10), z: lstr(m.z, 10) };
@@ -1114,6 +1129,9 @@
     [12, 19, 27, 38].forEach((ago) => {
       ld({ name: newName(), phone: phone(), source: pick(SOURCES), t: at(addDays(today, -ago), rnd(9, 20)), stage: 'lost', contacted: at(addDays(today, -ago + 2), 11) });
     });
+    // Free trials are off until the owner switches them on, so the trial bookings become enquiries
+    // that were replied to yesterday.
+    if (!st.rules.trials) leads.forEach((l) => { if (l.stage === 'trial') { l.stage = 'new'; l.contacted = now - DAY; } l.trialAt = null; });
     leads.sort((a, b) => b.t - a.t);
 
     /* Added later: a class timetable, a review link, members who left months ago, money still to collect,
@@ -1210,7 +1228,7 @@
     get state() { return S; },
     get storageOk() { return storageOk; },
     DEFAULT_MSGS, CATS, UNITS, METHODS, SOURCES, GOALS, EXP_CATS, WEEK, DAY_NAMES,
-    plan, plans, addon, addons, member, lead, payment, msg, saving, perMonthBase, lowestPrice, search,
+    plan, plans, addon, addons, member, lead, payment, msg, defMsg, saving, perMonthBase, lowestPrice, search,
     fx, stats, moneyFor: (y, m) => moneyFor(S, y, m), monthsBack: (y, m, n) => monthsBack(S, y, m, n), csv,
     addMember, updateMember, deleteMember, checkIn, undoCheckIn, renew, sell, otherPayment, updatePayment, deletePayment,
     collectDue, clearDue, setDueAsked,

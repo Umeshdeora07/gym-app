@@ -42,6 +42,8 @@
 
   /* ---------- small builders ---------- */
   const ex = () => !!S.state.example;
+  // Whether the gym offers a free trial workout (Settings → Free trials).
+  const trialsOn = () => !!S.state.rules.trials;
   const av = (name) => '<i class="av">' + esc(initials(name)) + '</i>';
   const tag = (st) => '<span class="tag ' + st + '">' + STATUS[st] + '</span>';
   const btn = (act, label, ic, cls, data) => '<button class="btn sm ' + (cls || 'ghost') + '" type="button" data-act="' + act + '"' + (data || '') + '>' + (ic ? icon(ic) : '') + '<span>' + label + '</span></button>';
@@ -308,7 +310,7 @@
 
   /* ---------- first-time setup ---------- */
   function wizardView() {
-    if (!wiz) wiz = { step: 0, gym: { name: '', area: '', phone: '', hrs: 'one', open: '06:00', close: '22:00', open2: '', close2: '', sun: 'same', upi: '' }, plans: S.state.plans.map((p) => ({ name: p.name, months: p.months, price: p.price })), pin: '' };
+    if (!wiz) wiz = { step: 0, gym: { name: '', area: '', phone: '', hrs: 'one', open: '06:00', close: '22:00', open2: '', close2: '', sun: 'same', upi: '' }, plans: S.state.plans.map((p) => ({ name: p.name, months: p.months, price: p.price })), pin: '', trials: false };
     const w = wiz, g = w.gym;
     const dots = '<ol class="wiz-steps" aria-label="Step ' + w.step + ' of 3">' + [1, 2, 3].map((i) => '<li class="' + (i < w.step ? 'done' : i === w.step ? 'on' : '') + '"></li>').join('') + '</ol>';
     const nav = (next) => '<p class="err" id="wizErr" role="alert"></p><div class="wiz-acts"><button class="btn ghost" type="button" data-act="wizBack">' + icon('back') + ' Back</button><button class="btn primary" type="submit">' + next + '</button></div>';
@@ -327,14 +329,16 @@
         '<label class="fld"><span>Gym name</span><input name="name" maxlength="60" value="' + esc(g.name) + '" placeholder="e.g. Iron Temple Gym" autocomplete="organization" autocapitalize="words"></label>' +
         '<label class="fld"><span>Area or address</span><input name="area" maxlength="80" value="' + esc(g.area) + '" placeholder="e.g. Andheri West, Mumbai" autocapitalize="words"></label>' +
         '<label class="fld"><span>Gym’s WhatsApp number</span><input name="phone" type="tel" inputmode="tel" maxlength="16" value="' + esc(g.phone) + '" placeholder="e.g. 98765 43210" autocomplete="tel"></label>' +
-        '<p class="fine fld-note">A 10-digit mobile number. Members message you on it and your gym’s page uses it for trial bookings.</p>' +
+        '<p class="fine fld-note">A 10-digit mobile number. Members, and people who see your gym’s page, message you on it.</p>' +
         hoursFields(g);
       return '<div class="wiz"><form class="wiz-card form" id="wizForm" novalidate>' + dots + body + nav('Next ' + icon('arrow')) + '</form></div>';
     }
     if (w.step === 2) {
       body = '<h2>Plans and prices</h2><p class="lead-s">Change these to match your gym. Add or remove plans as you need.</p>' +
         '<div class="plan-ed" id="planEd">' + w.plans.map((p, i) => planEdRow(p, i)).join('') + '</div>' +
-        '<button class="btn ghost sm" type="button" data-act="wizAddPlan">' + icon('plus') + ' Add a plan</button>';
+        '<button class="btn ghost sm" type="button" data-act="wizAddPlan">' + icon('plus') + ' Add a plan</button>' +
+        '<label class="check wiz-trial"><input type="checkbox" name="wizTrials"' + (w.trials ? ' checked' : '') + '><span>We give new people a free trial workout</span></label>' +
+        '<p class="fine">Leave it unticked if you don’t. You can change this later in Settings.</p>';
       return '<div class="wiz"><form class="wiz-card form" id="wizForm" novalidate>' + dots + body + nav('Next ' + icon('arrow')) + '</form></div>';
     }
     body = '<h2>Payments and privacy</h2><p class="lead-s">Both are optional. You can add them later in Settings.</p>' +
@@ -388,6 +392,7 @@
     } else if (wiz.step === 2) {
       const pl = readPlans(form);
       wiz.plans = pl;
+      if (form.elements.wizTrials) wiz.trials = form.elements.wizTrials.checked;
       const pp = plansProblem(pl, form);
       if (pp) return bad(pp[0], pp[1]);
     } else if (wiz.step === 3) {
@@ -395,7 +400,7 @@
       if (upi && !UPI_RE.test(upi)) return bad('That doesn’t look like a UPI ID. It should look like name@bank.', 'upi');
       if (pin && !/^\d{4}$/.test(pin)) return bad('The PIN must be exactly 4 digits.', 'pin');
       wiz.gym.upi = upi; wiz.pin = pin;
-      S.setup({ gym: wiz.gym, plans: wiz.plans, pin });
+      S.setup({ gym: wiz.gym, plans: wiz.plans, pin, trials: wiz.trials });
       wiz = null;
       setUnlocked(true);
       sec = 'today'; U.setPref('osec', 'today');
@@ -469,8 +474,8 @@
         st.trialsToday.map((l, i) => leadRow(l, i, callBtn(l.phone) + btn('ljoin', 'Joined', 'userPlus', 'primary'))).join(''), ''));
     }
     if (st.toReply.length) {
-      blocks.push(todo('blue', 'Reply to enquiries', st.toReply.length, 'Reply the same day and offer a free trial.',
-        st.toReply.slice(0, 5).map((l, i) => leadRow(l, i, callBtn(l.phone) + btn('lwa', 'WhatsApp', 'chat', 'wa', ' data-msg="enquiry"') + btn('ltrial', 'Book trial', 'calendar'))).join(''),
+      blocks.push(todo('blue', 'Reply to enquiries', st.toReply.length, trialsOn() ? 'Reply the same day and offer a free trial.' : 'Reply the same day, while they’re still keen.',
+        st.toReply.slice(0, 5).map((l, i) => leadRow(l, i, callBtn(l.phone) + btn('lwa', 'WhatsApp', 'chat', 'wa', ' data-msg="enquiry"') + nextStep())).join(''),
         st.toReply.length > 5 ? 'leads:new' : ''));
     }
     if (st.toWish.length) {
@@ -482,7 +487,7 @@
     // Not urgent: ways to grow the gym.
     const grow = [];
     if (st.winback.length) {
-      grow.push(todo('teal', 'Invite old members back', st.winback.length, 'Their plans ended 1 to 6 months ago. A free workout invite brings some of them back.',
+      grow.push(todo('teal', 'Invite old members back', st.winback.length, 'Their plans ended 1 to 6 months ago. ' + (trialsOn() ? 'A free workout invite' : 'A friendly message') + ' brings some of them back.',
         st.winback.slice(0, 4).map((m, i) => row(m, esc('Plan ended ' + U.rel(m.expiry) + ' · ' + m.planName), btn('wa', 'Invite', 'chat', 'wa', ' data-msg="winback"') + btn('wbDone', 'Done', 'check'), i)).join(''),
         st.winback.length > 4 ? 'members:expired' : ''));
     }
@@ -905,7 +910,7 @@
           $('#gmFormH', card).hidden = false;
           G.animate(out);
           $('#gmSend', out).addEventListener('click', () => {
-            const text = 'Hi ' + first(p.name) + ', here’s your goal plan from ' + S.state.gym.name + '.\n' + G.text(v, r) + '\n' + (isM ? 'Your app has your plan and a weight log: ' + S.passLink(id) : 'Come for a free trial workout this week and we’ll help you start.');
+            const text = 'Hi ' + first(p.name) + ', here’s your goal plan from ' + S.state.gym.name + '.\n' + G.text(v, r) + '\n' + (isM ? 'Your app has your plan and a weight log: ' + S.passLink(id) : (trialsOn() ? 'Come for a free trial workout this week and we’ll help you start.' : 'Visit us this week and we’ll help you start.'));
             U.msgModal({ title: 'Send the goal plan', who: p.name, phone: p.phone, num: waNumFor(p.phone), text });
           });
           if (scroll) { const sc = card; sc.scrollTo({ top: Math.max(0, out.offsetTop - 70), behavior: U.reduced() ? 'auto' : 'smooth' }); }
@@ -1412,9 +1417,9 @@
   function posterModal() {
     const g = S.state.gym, link = S.pageLink();
     U.modal('QR poster for your gym',
-      '<p class="muted">Print it and put it up at the desk or the door. People scan it to see your plans and book a free trial. If you change prices, print a new one.</p>' +
-      '<div class="poster" id="poster"><div class="poster-in">' + (g.area ? '<small>' + esc(g.area) + '</small>' : '') + '<h2>' + esc(g.name) + '</h2><p>Scan to see our plans and prices<br>and book a free trial</p>' + U.qrSvg(link, 'QR code for ' + g.name + '’s page', 'L') +
-        '<b>' + icon('check') + ' Free trial workout</b>' + (U.hoursRows(S.gymHours()).length ? '<span class="poster-t">' + U.hoursRows(S.gymHours()).map((r) => esc(r[0] + ': ' + r[1])).join('<br>') + '</span>' : '') + '<span class="poster-by">Made with Gymora</span></div></div>' +
+      '<p class="muted">Print it and put it up at the desk or the door. People scan it to see your plans' + (trialsOn() ? ' and book a free trial' : ', prices and timings') + '. If you change prices, print a new one.</p>' +
+      '<div class="poster" id="poster"><div class="poster-in">' + (g.area ? '<small>' + esc(g.area) + '</small>' : '') + '<h2>' + esc(g.name) + '</h2><p>' + (trialsOn() ? 'Scan to see our plans and prices<br>and book a free trial' : 'Scan to see our plans,<br>prices and timings') + '</p>' + U.qrSvg(link, 'QR code for ' + g.name + '’s page', 'L') +
+        (trialsOn() ? '<b>' + icon('check') + ' Free trial workout</b>' : g.phone ? '<b>' + icon('chat') + ' WhatsApp ' + esc(g.phone) + '</b>' : '') + (U.hoursRows(S.gymHours()).length ? '<span class="poster-t">' + U.hoursRows(S.gymHours()).map((r) => esc(r[0] + ': ' + r[1])).join('<br>') + '</span>' : '') + '<span class="poster-by">Made with Gymora</span></div></div>' +
       '<p class="fine">If printing doesn’t open here, take a screenshot of the poster and print that.</p>' +
       '<div class="modal-actions"><button class="btn ghost" type="button" data-close>Close</button><button class="btn primary" type="button" id="psPrint">' + icon('print') + ' Print</button></div>',
       (card) => {
@@ -1432,10 +1437,13 @@
   function leadsView() {
     const ls = S.state.leads, c = {};
     STAGES.forEach(([k]) => { c[k] = ls.filter((l) => l.stage === k).length; });
+    // With free trials off, the "Trial booked" list only shows while someone is still booked in.
+    const stages = STAGES.filter(([k]) => k !== 'trial' || trialsOn() || c.trial);
+    if (!stages.some(([k]) => k === vs.leadF)) vs.leadF = 'new';
     const list = ls.filter((l) => l.stage === vs.leadF).sort((a, b) => (vs.leadF === 'trial' ? (a.trialAt || 0) - (b.trialAt || 0) : b.t - a.t));
-    const hint = { new: 'Reply the same day and offer a free trial.', trial: 'After the trial, ask how it went and offer a plan.', joined: 'Enquiries that became members.', lost: 'People who said no. Try again in a month or two.' };
+    const hint = { new: trialsOn() ? 'Reply the same day and offer a free trial.' : 'Reply the same day, while they’re still keen. When they join, press Joined.', trial: 'After the trial, ask how it went and offer a plan.', joined: 'Enquiries that became members.', lost: 'People who said no. Try again in a month or two.' };
     return head('Enquiries', 'People who asked about joining', btn('addLead', 'Add enquiry', 'plus', 'primary')) +
-      '<div class="chips">' + STAGES.map(([k, l]) => '<button class="chip' + (vs.leadF === k ? ' on' : '') + '" type="button" data-act="leadF" data-f="' + k + '" aria-pressed="' + (vs.leadF === k) + '">' + l + ' <span>' + c[k] + '</span></button>').join('') + '</div>' +
+      '<div class="chips">' + stages.map(([k, l]) => '<button class="chip' + (vs.leadF === k ? ' on' : '') + '" type="button" data-act="leadF" data-f="' + k + '" aria-pressed="' + (vs.leadF === k) + '">' + l + ' <span>' + c[k] + '</span></button>').join('') + '</div>' +
       '<p class="hint">' + hint[vs.leadF] + '</p>' +
       (list.length ? '<div class="rows">' + list.map((l, i) => leadRow(l, Math.min(i, 12), leadActs(l))).join('') + '</div>' :
         empty('inbox', vs.leadF === 'new' ? 'When someone calls, walks in or messages about joining, add them here so nobody is forgotten.' : 'Nobody here yet.', vs.leadF === 'new' ? btn('addLead', 'Add enquiry', 'plus', 'primary') : ''));
@@ -1448,8 +1456,10 @@
     if (l.note) sub += ' · ' + esc(l.note);
     return '<div class="lrow" style="--i:' + (i || 0) + '" data-lid="' + l.id + '"><button class="lrow-main" type="button" data-act="lead">' + av(l.name) + '<span class="who"><b>' + esc(l.name) + '</b><small>' + sub + '</small></span></button>' + (acts ? '<div class="acts">' + acts + '</div>' : '') + '</div>';
   }
+  // After the first reply: book a free trial, or, for a gym without trials, mark them as joined.
+  const nextStep = () => (trialsOn() ? btn('ltrial', 'Book trial', 'calendar') : btn('ljoin', 'Joined', 'userPlus', 'primary'));
   function leadActs(l) {
-    if (l.stage === 'new') return callBtn(l.phone) + btn('lwa', 'WhatsApp', 'chat', 'wa', ' data-msg="enquiry"') + btn('ltrial', 'Book trial', 'calendar');
+    if (l.stage === 'new') return callBtn(l.phone) + btn('lwa', 'WhatsApp', 'chat', 'wa', ' data-msg="enquiry"') + nextStep();
     if (l.stage === 'trial') return callBtn(l.phone) + btn('ljoin', 'Joined', 'userPlus', 'primary');
     if (l.stage === 'joined') return l.mid && S.member(l.mid) ? btn('lmember', 'Open member', 'user') : '';
     return btn('lback', 'Move to new', 'undo');
@@ -1460,11 +1470,11 @@
     const stage = STAGES.find((s) => s[0] === l.stage)[1], by = l.ref && S.member(l.ref);
     U.modal(l.name,
       '<p class="muted">' + esc(l.phone || 'No phone') + ' · ' + (by ? 'Friend of ' + esc(by.name) : esc(l.source)) + ' · added ' + U.ago(l.t) + '</p>' +
-      '<dl class="facts"><div><dt>Stage</dt><dd>' + stage + '</dd></div><div><dt>Trial</dt><dd>' + (l.trialAt ? date(l.trialAt, { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + time(l.trialAt) : '—') + '</dd></div>' +
+      '<dl class="facts"><div><dt>Stage</dt><dd>' + stage + '</dd></div>' + (trialsOn() || l.trialAt ? '<div><dt>Trial</dt><dd>' + (l.trialAt ? date(l.trialAt, { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + time(l.trialAt) : '—') + '</dd></div>' : '') +
       '<div><dt>Last reply</dt><dd>' + (l.contacted ? U.ago(l.contacted) : 'Not yet') + '</dd></div><div><dt>Note</dt><dd>' + esc(l.note || '—') + '</dd></div></dl>' +
       '<div class="pf-acts">' + (ex() || !S.waNum(l.phone) ? '<button class="btn" type="button" data-la="nocall">' + icon('phone') + ' Call</button>' : '<a class="btn" href="tel:+' + S.waNum(l.phone) + '" data-la="call">' + icon('phone') + ' Call</a>') +
         '<button class="btn wa" type="button" data-la="wa">' + icon('chat') + ' WhatsApp</button>' +
-        (l.stage === 'joined' ? '' : '<button class="btn" type="button" data-la="trial">' + icon('calendar') + ' ' + (l.trialAt ? 'Change trial' : 'Book trial') + '</button><button class="btn primary" type="button" data-la="join">' + icon('userPlus') + ' Joined</button>') + '</div>' +
+        (l.stage === 'joined' ? '' : (trialsOn() || l.trialAt ? '<button class="btn" type="button" data-la="trial">' + icon('calendar') + ' ' + (l.trialAt ? 'Change trial' : 'Book trial') + '</button>' : '') + '<button class="btn primary" type="button" data-la="join">' + icon('userPlus') + ' Joined</button>') + '</div>' +
       '<div class="pf-more">' + (l.stage === 'lost' || l.stage === 'joined' ? '' : '<button class="btn sm ghost" type="button" data-la="lost">' + icon('x') + ' Not interested</button>') +
         (l.stage === 'new' ? '' : '<button class="btn sm ghost" type="button" data-la="back">' + icon('undo') + ' Move to new</button>') +
         '<button class="btn sm ghost" type="button" data-la="goal">' + icon('target') + ' Goal plan</button>' +
@@ -1599,7 +1609,7 @@
   /* ---------- Settings ---------- */
   function settingsView() {
     const st = S.state, g = st.gym, R = st.rules;
-    const jump = [['set-gym', 'Gym'], ['set-plans', 'Plans'], ['set-addons', 'Extras'], ['set-classes', 'Classes'], ['set-page', 'Gym page'], ['set-rules', 'Reminders'], ['set-refer', 'Referrals'], ['set-msgs', 'Messages'], ['set-pin', 'PIN'], ['set-backup', 'Backup']];
+    const jump = [['set-gym', 'Gym'], ['set-plans', 'Plans'], ['set-addons', 'Extras'], ['set-classes', 'Classes'], ['set-page', 'Gym page'], ['set-trials', 'Free trials'], ['set-rules', 'Reminders'], ['set-refer', 'Referrals'], ['set-msgs', 'Messages'], ['set-pin', 'PIN'], ['set-backup', 'Backup']];
     const planRows = S.plans(true).map((p) => setRow(p.name, plural(p.months, 'month') + ' · ' + money(p.price) + (S.saving(p) ? ' · saves ' + money(S.saving(p)) : ''), 'plan', p.id, p.active)).join('');
     const addonRows = st.addons.map((a) => setRow(a.name, S.CATS[a.cat] + ' · ' + money(a.price) + S.UNITS[a.unit], 'addon', a.id, a.active)).join('');
     const classRows = st.classes.slice().sort((a, b) => a.time.localeCompare(b.time) || a.name.localeCompare(b.name)).map((c) => '<button class="set-row btn-row" type="button" data-act="classEdit" data-id="' + c.id + '"><span class="set-main"><b>' + esc(c.name) + '</b><small>' + esc(classLine(c)) + '</small></span>' + icon('chev') + '</button>').join('');
@@ -1619,9 +1629,13 @@
         '<div class="set-list">' + (addonRows || '<p class="muted">No extras yet.</p>') + '</div><button class="btn ghost sm" type="button" data-act="addonEdit">' + icon('plus') + ' Add an extra</button>') +
       setCard('set-classes', 'Class timetable', 'Group classes like Zumba, yoga or HIIT. Members see them in their app, and they show on your gym’s page.',
         '<div class="set-list">' + (classRows || '<p class="muted">No classes yet.</p>') + '</div><button class="btn ghost sm" type="button" data-act="classEdit">' + icon('plus') + ' Add a class</button>') +
-      setCard('set-page', 'Your gym’s page', 'A web page for your gym with plans, prices, timings and classes, and a button to book a free trial on WhatsApp. Put the link in your Instagram bio, your Google listing and your WhatsApp status.',
+      setCard('set-page', 'Your gym’s page', 'A web page for your gym with plans, prices, timings and classes, and a button to ' + (R.trials ? 'book a free trial' : 'ask about joining') + ' on WhatsApp. Put the link in your Instagram bio, your Google listing and your WhatsApp status.',
         '<div class="row-btns">' + btn('pageOpen', 'Open your page', 'eye', 'primary') + btn('pageCopy', 'Copy link', 'link') + btn('pageWa', 'Share on WhatsApp', 'chat', 'wa') + btn('pagePoster', 'QR poster', 'qr') + '</div>' +
         '<p class="fine">The link carries your prices and timings. After you change them, share the new link.</p>') +
+      setCard('set-trials', 'Free trials', R.trials ? 'On. People can book a free trial workout from your gym’s page and QR poster, and you can book one for anyone who asks.' : 'Off. Your gym’s page asks people to join instead, and no message offers a free workout.',
+        '<div class="set-list"><div class="set-row' + (R.trials ? '' : ' off') + '"><span class="set-main"><b>Offer a free trial workout</b><small>' + (R.trials ? 'On' : 'Off') + '</small></span>' +
+        '<label class="toggle"><input type="checkbox" data-act="trialsOn"' + (R.trials ? ' checked' : '') + ' aria-label="Offer a free trial workout"><span></span></label></div></div>' +
+        '<p class="fine">After you change this, share your gym’s page link again and print a new QR poster.</p>') +
       setCard('set-rules', 'Reminders and rules', 'When Gymora asks you to follow up.',
         '<form class="form" id="fRules" novalidate>' +
         '<label class="rule"><span>Ask me to call a member after</span>' + num('awayDays', R.awayDays, 3, 60) + '<span>days without a visit</span></label>' +
@@ -1635,7 +1649,7 @@
         '<label class="rule"><span>The friend who joins gets</span>' + num('friendDays', R.friendDays, 0, 60) + '<span>free days on their first plan</span></label>' +
         '<p class="err" id="rfErr" role="alert"></p><div class="form-foot"><button class="btn primary" type="submit">Save referral rewards</button></div></form>') +
       setCard('set-msgs', 'WhatsApp messages', 'The messages Gymora writes for you. Change them to your own words.',
-        '<div class="set-list">' + MSG_INFO.map((x) => '<button class="set-row btn-row" type="button" data-act="msgEdit" data-k="' + x[0] + '"><span class="set-main"><b>' + x[1] + (st.msgs[x[0]] ? ' <em class="tag active">Edited</em>' : '') + '</b><small>' + esc(S.msg(x[0])) + '</small></span>' + icon('chev') + '</button>').join('') + '</div>') +
+        '<div class="set-list">' + MSG_INFO.filter((x) => x[0] !== 'trial' || R.trials).map((x) => '<button class="set-row btn-row" type="button" data-act="msgEdit" data-k="' + x[0] + '"><span class="set-main"><b>' + x[1] + (st.msgs[x[0]] ? ' <em class="tag active">Edited</em>' : '') + '</b><small>' + esc(S.msg(x[0])) + '</small></span>' + icon('chev') + '</button>').join('') + '</div>') +
       setCard('set-pin', 'PIN lock', st.pin ? 'On. The app asks for the PIN when it’s opened in a new tab or window.' : 'Off. Set a PIN if staff or members can see this device.',
         '<div class="row-btns">' + (st.pin ? btn('pinSet', 'Change PIN', 'lock') + btn('pinOff', 'Turn off', 'x') + btn('lock', 'Lock now', 'lock') : btn('pinSet', 'Set a PIN', 'lock', 'primary')) + '</div>') +
       setCard('set-backup', 'Backup', 'Everything is saved in this browser on this device. Download a backup every week and keep it somewhere safe, like your email or Google Drive. Restore it to move to a new phone or laptop.',
@@ -1733,7 +1747,7 @@
           ta.focus(); ta.selectionStart = ta.selectionEnd = s + ins.length;
           upd();
         });
-        $('#meReset', card).addEventListener('click', () => { ta.value = S.DEFAULT_MSGS[k]; upd(); });
+        $('#meReset', card).addEventListener('click', () => { ta.value = S.defMsg(k); upd(); });
         $('#meSave', card).addEventListener('click', () => { S.saveMsg(k, ta.value); U.toast('Message saved'); refresh(); close(); });
       }, { focus: false });
   }
@@ -1861,7 +1875,7 @@
       case 'classEdit': classModal(b.dataset.id); break;
       case 'pageOpen': location.hash = '#gym=' + S.encode(S.pageData()); break;
       case 'pageCopy': U.copy(S.pageLink(), 'Page link'); break;
-      case 'pageWa': U.msgModal({ title: 'Share your gym’s page', text: S.state.gym.name + (S.state.gym.area ? ', ' + S.state.gym.area : '') + ': plans, prices, timings and a free trial. Have a look: ' + S.pageLink(), note: 'Opens WhatsApp. Choose a chat, a group or your status.' }); break;
+      case 'pageWa': U.msgModal({ title: 'Share your gym’s page', text: S.state.gym.name + (S.state.gym.area ? ', ' + S.state.gym.area : '') + ': plans, prices' + (trialsOn() ? ', timings and a free trial' : ' and timings') + '. Have a look: ' + S.pageLink(), note: 'Opens WhatsApp. Choose a chat, a group or your status.' }); break;
       case 'pagePoster': posterModal(); break;
       case 'install': U.install.run().then((ok) => { if (!ok) U.toast('Not installed. You can do it later from Settings.', 'warn'); paint(false); }); break;
       case 'pinSet': pinModal(); break;
@@ -1881,6 +1895,8 @@
       const am = $('input[name=sun][value=am]', box);
       if (t.value !== 'two' && am && am.checked) $('input[name=sun][value=same]', box).checked = true;
     }
+    if (t.name === 'wizTrials' && wiz) wiz.trials = t.checked;
+    if (t.dataset.act === 'trialsOn') { S.saveRules({ trials: t.checked }); U.toast(t.checked ? 'Free trials switched on. Share your new page link.' : 'Free trials switched off. Share your new page link.'); paint(false); }
     if (t.dataset.act === 'planOn') { S.setPlanActive(t.dataset.id, t.checked); U.toast(t.checked ? 'Plan switched on' : 'Plan switched off. Members won’t see it.'); paint(false); }
     if (t.dataset.act === 'addonOn') { S.setAddonActive(t.dataset.id, t.checked); U.toast(t.checked ? 'Extra switched on' : 'Extra switched off. Members won’t see it.'); paint(false); }
   }
@@ -1920,7 +1936,7 @@
       const el = f.elements, err = (t, n) => formErr(f, '#gymErr', t, n);
       const nm = S.nameProblem(el.name.value, { empty: 'The gym needs a name.' });
       if (nm) return err(nm, 'name');
-      // The example gym has no number; a real gym needs one for members and trial bookings.
+      // The example gym has no number; a real gym needs one for members and for people who see its page.
       if (!ex() || el.phone.value.trim()) { const ph = S.phoneProblem(el.phone.value); if (ph) return err(ph, 'phone'); }
       if (el.upi.value.trim() && !UPI_RE.test(el.upi.value.trim())) return err('That doesn’t look like a UPI ID. It should look like name@bank.', 'upi');
       const h = readHours(f);
