@@ -15,6 +15,32 @@
   const time = (t) => new Date(t).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
   // "06:30" → "6:30 am"
   const hm = (s) => { const x = /^(\d{1,2}):(\d{2})$/.exec(s || ''); if (!x) return ''; const h = +x[1]; return (h % 12 || 12) + ':' + x[2] + (h < 12 ? ' am' : ' pm'); };
+  const FULL_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  // Minutes after midnight → "4:00 pm"; 12 at night reads "midnight".
+  const clock = (m) => (m % 1440 === 0 ? 'midnight' : hm(S.fromMin(m)));
+  /* Opening hours (from S.hoursLink or a member's link) as rows of [label, text]:
+     [['Morning', '5:30 am to 11:00 am'], ['Evening', '4:00 pm to 10:30 pm'], ['Sunday', 'Morning only']] */
+  function hoursRows(h) {
+    if (!h || !S.hasHours(h)) return [];
+    const off = h.su === 'off';
+    if (h.h === '24') return off ? [['Mon to Sat', 'Open 24 hours'], ['Sunday', 'Closed']] : [['Every day', 'Open 24 hours']];
+    const span = (a, b) => hm(a) + ' to ' + clock(S.toMin(b));
+    const two = !!(h.o2 && h.c2);
+    const rows = two ? [['Morning', span(h.o, h.c)], ['Evening', span(h.o2, h.c2)]] : [[off ? 'Mon to Sat' : 'Every day', span(h.o, h.c)]];
+    if (off) rows.push(['Sunday', 'Closed']);
+    else if (two && h.su === 'am') rows.push(['Sunday', 'Morning only']);
+    return rows;
+  }
+  // The same on one line, for posters and messages.
+  const hoursLine = (h) => hoursRows(h).map((r) => r[0] + ': ' + r[1]).join(' · ');
+  // { on, text: "Open now · closes 11:00 am" | "Closed now · opens at 4:00 pm" | "… opens tomorrow at 5:30 am" }
+  function openText(h, t) {
+    const x = S.openInfo(h, t);
+    if (!x) return null;
+    if (x.on) return { on: true, text: x.all ? 'Open now · 24 hours' : 'Open now · closes ' + clock(x.until) };
+    const day = x.days === 0 ? '' : x.days === 1 ? 'tomorrow' : FULL_DAYS[(new Date(t || Date.now()).getDay() + x.days) % 7];
+    return { on: false, text: 'Closed now · opens ' + (x.at === 0 ? day : (day ? day + ' at ' : 'at ') + clock(x.at)) };
+  }
   const initials = (n) => String(n || '?').trim().split(/\s+/).map((s) => s[0]).slice(0, 2).join('').toUpperCase();
   const first = (n) => String(n || '').trim().split(/\s+/)[0];
   const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
@@ -85,6 +111,8 @@
     upload: '<path d="M12 16V5M7 10l5-5 5 5M5 20h14"/>',
     link: '<path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/>',
     clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>',
+    moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
     pin: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.5"/>',
     inbox: '<path d="M4 13l2.5-7.5h11L20 13v5.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5z"/><path d="M4 13h4.5l1.5 2.5h4l1.5-2.5H20"/>',
     eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
@@ -362,7 +390,37 @@
     return '<svg class="qr" viewBox="-2 -2 ' + (n + 4) + ' ' + (n + 4) + '" shape-rendering="crispEdges" role="img" aria-label="' + esc(label || 'QR code') + '"><rect x="-2" y="-2" width="' + (n + 4) + '" height="' + (n + 4) + '" fill="#fff"/><path d="' + d + '" fill="#0c0c0e"/></svg>';
   }
 
+  /* Typing guards for every form: a phone field takes only numbers (and + - ( ) . and spaces),
+     a PIN only digits, and an amount only digits, commas and a dot. Anything else doesn't appear, and the
+     field gives a small shake so it's clear the key was ignored. */
+  const KEEP = {
+    tel: (v) => v.replace(/[^\d\s()+.-]/g, '').replace(/(?!^)\+/g, ''),
+    pin: (v) => v.replace(/\D/g, ''),
+    num: (v) => v.replace(/[^\d,.]/g, ''),
+  };
+  function guardKind(el) {
+    if (!el || el.tagName !== 'INPUT') return '';
+    if (el.type === 'tel') return 'tel';
+    if (el.getAttribute('inputmode') !== 'numeric' || el.type === 'number') return '';
+    return el.type === 'password' || el.maxLength === 4 ? 'pin' : 'num';
+  }
+  function nudge(el) {
+    el.classList.remove('typed-wrong'); void el.offsetWidth; el.classList.add('typed-wrong');
+    clearTimeout(el._tw); el._tw = setTimeout(() => el.classList.remove('typed-wrong'), 700);
+  }
+  document.addEventListener('input', (e) => {
+    const el = e.target, kind = guardKind(el);
+    if (!kind || e.isComposing) return;
+    const v = el.value, out = KEEP[kind](v);
+    if (out === v) return;
+    const c = el.selectionStart == null ? v.length : el.selectionStart, at = KEEP[kind](v.slice(0, c)).length;
+    el.value = out;
+    try { el.setSelectionRange(at, at); } catch (err) { /* some inputs have no caret */ }
+    nudge(el);
+  }, true);
+
   CB.ui = {
+    FULL_DAYS, clock, hoursRows, hoursLine, openText, nudge,
     $, $$, esc, money, moneyShort, date, dateY, time, hm, rel, ago, initials, first, plural, reduced, pref, setPref,
     icon, CAT_ICON, toast, modal, modalOpen, closeModal, confirm, copy, canDownload, download, downloadBlob, pickFile, waHref, msgModal, spark, install,
     tween, reveal, resetReveal, tilt, confetti, burstAt, qrSvg,

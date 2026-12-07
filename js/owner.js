@@ -194,9 +194,121 @@
     else window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
+  /* ---------- opening hours (setup and Settings) ----------
+     One timing for the whole day, a morning and an evening timing, or open 24 hours.
+     On Sunday the gym keeps the same timings, opens only in the morning, or stays closed. */
+  const HRS_MODES = [['one', 'One timing'], ['two', 'Morning and evening'], ['24', 'Open 24 hours']];
+  const SUN_MODES = [['same', 'Same timings'], ['am', 'Morning only'], ['off', 'Closed']];
+  function hoursFields(g) {
+    const hrs = ['one', 'two', '24'].includes(g.hrs) ? g.hrs : 'one', two = hrs === 'two', M = S.toMin;
+    const ok = (t) => M(t) != null;
+    // Every set of boxes starts with sensible times, so switching between them is easy.
+    const allDay = hrs !== '24' || g.open !== g.close;
+    const o1 = ok(g.open) && allDay ? g.open : '06:00';
+    const c1 = two && ok(g.close2) ? g.close2 : ok(g.close) && allDay ? g.close : '22:00';
+    let mo = two ? g.open : o1, mc = two ? g.close : '11:00', eo = two ? g.open2 : '16:00', ec = two ? g.close2 : c1;
+    if (!two && M(mo) >= M(mc)) mo = '06:00';
+    if (!two && M(ec) !== 0 && M(ec) <= M(eo)) ec = '22:00';
+    const t = (n, label, v) => '<label class="fld"><span>' + label + '</span><input name="' + n + '" type="time" value="' + esc(v || '') + '"></label>';
+    return '<fieldset class="hrs-ed" data-hrs="' + hrs + '"><legend>Opening hours</legend>' + seg('hrs', HRS_MODES, hrs) +
+      '<div class="two hrs-one">' + t('open', 'Opens at', o1) + t('close', 'Closes at', c1) + '</div>' +
+      '<div class="hrs-two"><p class="hrs-h">' + icon('sun') + ' Morning</p><div class="two">' + t('mOpen', 'Opens at', mo) + t('mClose', 'Closes at', mc) + '</div>' +
+        '<p class="hrs-h">' + icon('moon') + ' Evening</p><div class="two">' + t('eOpen', 'Opens at', eo) + t('eClose', 'Closes at', ec) + '</div></div>' +
+      '<div class="fld hrs-sun"><span>On Sunday</span>' + seg('sun', SUN_MODES, g.sun === 'am' && !two ? 'same' : g.sun || 'same') + '</div></fieldset>';
+  }
+  // Reads the hours editor: the gym's hours, or { err, field } when a time is missing or wrong.
+  function readHours(form) {
+    const el = form.elements, v = (n) => (el[n] ? el[n].value : ''), M = S.toMin;
+    const pick = (n, d) => (form.querySelector('input[name=' + n + ']:checked') || {}).value || d;
+    const hrs = pick('hrs', 'one');
+    let sun = pick('sun', 'same');
+    if (sun === 'am' && hrs !== 'two') sun = 'same';
+    const bad = (err, field) => ({ err, field });
+    if (hrs === '24') return { hrs, open: M(v('open')) != null ? v('open') : '06:00', close: M(v('close')) != null ? v('close') : '22:00', open2: '', close2: '', sun };
+    if (hrs === 'one') {
+      const o = v('open'), c = v('close');
+      if (M(o) == null) return bad('Please choose the time the gym opens.', 'open');
+      if (M(c) == null) return bad('Please choose the time the gym closes.', 'close');
+      if (M(o) === M(c)) return bad('The opening and closing times are the same. If the gym never closes, choose “Open 24 hours”.', 'close');
+      return { hrs, open: o, close: c, open2: '', close2: '', sun };
+    }
+    const mo = v('mOpen'), mc = v('mClose'), eo = v('eOpen'), ec = v('eClose');
+    const miss = [['mOpen', mo, 'the morning opens'], ['mClose', mc, 'the morning closes'], ['eOpen', eo, 'the evening opens'], ['eClose', ec, 'the evening closes']].find((x) => M(x[1]) == null);
+    if (miss) return bad('Please choose the time ' + miss[2] + '.', miss[0]);
+    const a = M(mo), b = M(mc) || 1440, c = M(eo);
+    let d = M(ec);
+    if (b <= a) return bad('In the morning, the closing time must be after the opening time.', 'mClose');
+    if (c < b) return bad('The evening must open after the morning closes (' + U.hm(mc) + ').', 'eOpen');
+    if (d === c) return bad('In the evening, the closing time must be after the opening time.', 'eClose');
+    if (d < c && d > a) return bad('The evening must close before the next morning opens.', 'eClose');
+    return { hrs, open: mo, close: mc, open2: eo, close2: ec, sun };
+  }
+  // Shows a form error and puts the cursor in the field it is about.
+  function formErr(form, box, text, field) {
+    const e = typeof box === 'string' ? $(box, form) : box;
+    if (e) e.textContent = text;
+    const x = field && form.elements[field];
+    if (x && typeof x.focus === 'function') x.focus();
+    return false;
+  }
+  // Prices: a plan from ₹100, an extra from ₹10, nothing over ₹10,00,000.
+  function priceProblem(n, lo) {
+    if (!(n > 0)) return 'Please type the price.';
+    if (n < (lo || 10)) return 'A price of ' + money(n) + ' looks too low. Please check it.';
+    if (n > 1000000) return 'A price of ' + money(n) + ' looks too high. Please check it.';
+    return '';
+  }
+  // Amounts: whole rupees, and not more than ₹10,00,000 (₹1 crore for a bill).
+  const amountProblem = (n, what, top) => (!(n >= 0) ? 'Please type the ' + (what || 'amount') + ', in rupees.' : n > (top || 1000000) ? 'An amount of ' + money(n) + ' looks too high. Please check it.' : '');
+  // Dates. d is a day from S.fromIso. keep: the date the record had before, which is always allowed.
+  const today0 = () => S.sod(Date.now());
+  function paidProblem(d, keep) {
+    if (d == null) return 'Please choose the date it was paid.';
+    if (d === keep) return '';
+    if (d > today0()) return 'The date it was paid can’t be in the future.';
+    if (d < S.addMonths(today0(), -24)) return 'That date is more than 2 years ago. Please check the year.';
+    return '';
+  }
+  function startProblem(d, keep) {
+    if (d == null) return 'Please choose the date the plan starts.';
+    if (d === keep) return '';
+    if (d < S.addMonths(today0(), -36)) return 'That start date is more than 3 years ago. Please check the year.';
+    if (d > S.addMonths(today0(), 12)) return 'That start date is more than a year away. Please check the year.';
+    return '';
+  }
+  function dobProblem(v) {
+    if (!v) return '';
+    const d = S.fromIso(v);
+    if (d == null) return 'Please choose a real birthday.';
+    if (d > today0()) return 'The birthday can’t be in the future.';
+    const b = new Date(d), n = new Date();
+    const age = n.getFullYear() - b.getFullYear() - (n.getMonth() * 32 + n.getDate() < b.getMonth() * 32 + b.getDate() ? 1 : 0);
+    if (age < 5) return 'That birthday makes them younger than 5. Please check the year.';
+    if (age > 100) return 'That birthday makes them older than 100. Please check the year.';
+    return '';
+  }
+  // min and max for a date box, in days from today.
+  const dlim = (lo, hi) => (lo != null ? ' min="' + S.iso(S.addDays(today0(), lo)) + '"' : '') + (hi != null ? ' max="' + S.iso(S.addDays(today0(), hi)) + '"' : '');
+  // Someone else with the same mobile number: a member, or an enquiry that hasn't joined.
+  function samePhone(phone, skip) {
+    const n = S.waNum(phone);
+    if (!n) return null;
+    const m = S.state.members.find((x) => x.id !== skip && S.waNum(x.phone) === n);
+    if (m) return { name: m.name, text: m.name + ' (member ' + m.id + ')' };
+    const l = S.state.leads.find((x) => x.id !== skip && !x.mid && S.waNum(x.phone) === n);
+    return l ? { name: l.name, text: l.name + ' (an enquiry)' } : null;
+  }
+  // When a form shows a "same number" warning, the button becomes "… anyway" until the number changes.
+  function dupGuard(btn, label, phoneInput) {
+    let ok = false;
+    const reset = () => { ok = false; btn.innerHTML = label; };
+    phoneInput.addEventListener('input', reset);
+    return { ok: () => ok, warn: (anyway) => { ok = true; btn.innerHTML = anyway; } };
+  }
+
   /* ---------- first-time setup ---------- */
   function wizardView() {
-    if (!wiz) wiz = { step: 0, gym: { name: '', area: '', phone: '', open: '06:00', close: '22:00', upi: '' }, plans: S.state.plans.map((p) => ({ name: p.name, months: p.months, price: p.price })), pin: '' };
+    if (!wiz) wiz = { step: 0, gym: { name: '', area: '', phone: '', hrs: 'one', open: '06:00', close: '22:00', open2: '', close2: '', sun: 'same', upi: '' }, plans: S.state.plans.map((p) => ({ name: p.name, months: p.months, price: p.price })), pin: '' };
     const w = wiz, g = w.gym;
     const dots = '<ol class="wiz-steps" aria-label="Step ' + w.step + ' of 3">' + [1, 2, 3].map((i) => '<li class="' + (i < w.step ? 'done' : i === w.step ? 'on' : '') + '"></li>').join('') + '</ol>';
     const nav = (next) => '<p class="err" id="wizErr" role="alert"></p><div class="wiz-acts"><button class="btn ghost" type="button" data-act="wizBack">' + icon('back') + ' Back</button><button class="btn primary" type="submit">' + next + '</button></div>';
@@ -212,10 +324,11 @@
     }
     if (w.step === 1) {
       body = '<h2>Your gym</h2><p class="lead-s">Members see this in their app and in your messages.</p>' +
-        '<label class="fld"><span>Gym name</span><input name="name" maxlength="60" value="' + esc(g.name) + '" placeholder="e.g. Iron Temple Gym" autocomplete="organization"></label>' +
-        '<label class="fld"><span>Area or address</span><input name="area" maxlength="80" value="' + esc(g.area) + '" placeholder="e.g. Andheri West, Mumbai"></label>' +
-        '<label class="fld"><span>Gym phone or WhatsApp number</span><input name="phone" type="tel" inputmode="tel" maxlength="16" value="' + esc(g.phone) + '" placeholder="10-digit mobile number"></label>' +
-        '<div class="two"><label class="fld"><span>Opens at</span><input name="open" type="time" value="' + esc(g.open) + '"></label><label class="fld"><span>Closes at</span><input name="close" type="time" value="' + esc(g.close) + '"></label></div>';
+        '<label class="fld"><span>Gym name</span><input name="name" maxlength="60" value="' + esc(g.name) + '" placeholder="e.g. Iron Temple Gym" autocomplete="organization" autocapitalize="words"></label>' +
+        '<label class="fld"><span>Area or address</span><input name="area" maxlength="80" value="' + esc(g.area) + '" placeholder="e.g. Andheri West, Mumbai" autocapitalize="words"></label>' +
+        '<label class="fld"><span>Gym’s WhatsApp number</span><input name="phone" type="tel" inputmode="tel" maxlength="16" value="' + esc(g.phone) + '" placeholder="e.g. 98765 43210" autocomplete="tel"></label>' +
+        '<p class="fine fld-note">A 10-digit mobile number. Members message you on it and your gym’s page uses it for trial bookings.</p>' +
+        hoursFields(g);
       return '<div class="wiz"><form class="wiz-card form" id="wizForm" novalidate>' + dots + body + nav('Next ' + icon('arrow')) + '</form></div>';
     }
     if (w.step === 2) {
@@ -234,7 +347,7 @@
   function planEdRow(p, i) {
     return '<div class="pe-row" data-i="' + i + '"><label class="fld"><span>Plan name</span><input name="pn" maxlength="40" value="' + esc(p.name) + '"></label>' +
       '<label class="fld"><span>Months</span><select name="pm">' + monthOpts(p.months) + '</select></label>' +
-      '<label class="fld"><span>Price (₹)</span><input name="pp" inputmode="numeric" maxlength="7" value="' + esc(p.price) + '"></label>' +
+      '<label class="fld"><span>Price (₹)</span><input name="pp" inputmode="numeric" maxlength="9" value="' + esc(p.price) + '"></label>' +
       '<button class="icon-btn" type="button" data-act="wizDelPlan" aria-label="Remove ' + esc(p.name || 'plan') + '">' + icon('trash') + '</button></div>';
   }
   const MONTHS = [1, 2, 3, 4, 6, 9, 12, 18, 24];
@@ -242,24 +355,45 @@
   function readPlans(form) {
     return $$('.pe-row', form).map((r) => ({ name: $('[name=pn]', r).value.trim(), months: +$('[name=pm]', r).value, price: S.int($('[name=pp]', r).value) }));
   }
+  // Setup's plan rows: each needs a name with letters, its own name, and a sensible price.
+  // Returns [message, field] for the first problem, with the cursor put in that row.
+  function plansProblem(pl, form) {
+    const rows = $$('.pe-row', form), at = (i, n) => { const x = rows[i] && $('[name=' + n + ']', rows[i]); if (x) x.focus(); return undefined; };
+    if (!pl.length) return ['Add at least one plan.'];
+    const seen = {};
+    for (let i = 0; i < pl.length; i++) {
+      const p = pl[i], label = p.name ? '“' + p.name + '”: ' : '';
+      const nm = S.nameProblem(p.name, { empty: 'Every plan needs a name.' });
+      if (nm) return [label + nm, at(i, 'pn')];
+      const k = p.name.toLowerCase().replace(/\s+/g, ' ');
+      if (seen[k]) return ['Two plans are called “' + p.name + '”. Give each plan its own name.', at(i, 'pn')];
+      seen[k] = 1;
+      const pr = priceProblem(p.price, 100);
+      if (pr) return [label + pr, at(i, 'pp')];
+    }
+    return null;
+  }
   const UPI_RE = /^[\w.\-]{2,}@[A-Za-z][\w]{1,}$/;
   function wizSubmit(form) {
-    const err = (t) => { $('#wizErr', form).textContent = t; };
     const val = (n) => (form.elements[n] ? form.elements[n].value.trim() : '');
+    const bad = (t, n) => formErr(form, '#wizErr', t, n);
     if (wiz.step === 1) {
-      if (!val('name')) { err('Please type your gym’s name.'); form.elements.name.focus(); return; }
-      if (val('phone') && !S.validPhone(val('phone'))) { err('That phone number looks too short. Use a 10-digit number.'); return; }
-      Object.assign(wiz.gym, { name: val('name'), area: val('area'), phone: val('phone'), open: val('open') || '06:00', close: val('close') || '22:00' });
+      const nm = S.nameProblem(val('name'), { empty: 'Please type your gym’s name.' });
+      if (nm) return bad(nm, 'name');
+      const ph = S.phoneProblem(val('phone'));
+      if (ph) return bad(ph, 'phone');
+      const h = readHours(form);
+      if (h.err) return bad(h.err, h.field);
+      Object.assign(wiz.gym, { name: val('name'), area: val('area'), phone: S.cleanPhone(val('phone')) }, h);
     } else if (wiz.step === 2) {
       const pl = readPlans(form);
       wiz.plans = pl;
-      if (!pl.length) { err('Add at least one plan.'); return; }
-      if (pl.some((p) => !p.name)) { err('Every plan needs a name.'); return; }
-      if (pl.some((p) => !(p.price > 0))) { err('Every plan needs a price.'); return; }
+      const pp = plansProblem(pl, form);
+      if (pp) return bad(pp[0], pp[1]);
     } else if (wiz.step === 3) {
       const upi = val('upi'), pin = val('pin');
-      if (upi && !UPI_RE.test(upi)) { err('That doesn’t look like a UPI ID. It should look like name@bank.'); return; }
-      if (pin && !/^\d{4}$/.test(pin)) { err('The PIN must be exactly 4 digits.'); return; }
+      if (upi && !UPI_RE.test(upi)) return bad('That doesn’t look like a UPI ID. It should look like name@bank.', 'upi');
+      if (pin && !/^\d{4}$/.test(pin)) return bad('The PIN must be exactly 4 digits.', 'pin');
       wiz.gym.upi = upi; wiz.pin = pin;
       S.setup({ gym: wiz.gym, plans: wiz.plans, pin });
       wiz = null;
@@ -601,18 +735,18 @@
     const method = U.pref('paym', 'cash'), pick = defaultPlan(pl);
     U.modal(pre.leadId ? 'Add ' + first(pre.name) + ' as a member' : 'Add a member',
       '<form class="form" id="fAdd" novalidate>' +
-        '<div class="two"><label class="fld"><span>Full name</span><input name="name" maxlength="60" autocomplete="off" value="' + esc(pre.name || '') + '"></label>' +
-        '<label class="fld"><span>Mobile number</span><input name="phone" type="tel" inputmode="tel" maxlength="16" autocomplete="off" value="' + esc(pre.phone || '') + '"></label></div>' +
+        '<div class="two"><label class="fld"><span>Full name</span><input name="name" maxlength="60" autocomplete="off" autocapitalize="words" value="' + esc(pre.name || '') + '"></label>' +
+        '<label class="fld"><span>Mobile number</span><input name="phone" type="tel" inputmode="tel" maxlength="16" autocomplete="off" placeholder="e.g. 98765 43210" value="' + esc(pre.phone || '') + '"></label></div>' +
         '<label class="fld"><span>Plan</span><select name="plan">' + pl.map((p) => '<option value="' + p.id + '"' + (p.id === pick ? ' selected' : '') + '>' + esc(p.name) + ' · ' + plural(p.months, 'month') + ' · ' + money(p.price) + '</option>').join('') + '</select></label>' +
-        '<div class="two"><label class="fld"><span>Plan starts</span><input type="date" name="start" value="' + S.iso(Date.now()) + '"></label><div class="fld"><span>Valid till</span><b class="py-end" id="adEnd"></b></div></div>' +
+        '<div class="two"><label class="fld"><span>Plan starts</span><input type="date" name="start" value="' + S.iso(Date.now()) + '"' + dlim(-1095, 365) + '></label><div class="fld"><span>Valid till</span><b class="py-end" id="adEnd"></b></div></div>' +
         '<div class="ref-f">' + (pre.ref ? '' : '<button class="link add-ref" type="button" id="adRefOpen">' + icon('gift') + ' Referred by a member?</button>') +
           '<div class="fld" id="adRefBox"' + (pre.ref ? '' : ' hidden') + '><span>Referred by</span><div id="adRef"></div><small class="ref-note" id="adRefNote"></small></div></div>' +
         '<label class="check"><input type="checkbox" name="pay" checked><span>Record the payment now</span></label>' +
-        '<div id="adPay"><div class="two"><label class="fld"><span>Amount (₹)</span><input name="amount" inputmode="numeric" maxlength="7"></label><label class="fld"><span>Paid on</span><input type="date" name="day" value="' + S.iso(Date.now()) + '"></label></div>' + dueChk('adDue') +
+        '<div id="adPay"><div class="two"><label class="fld"><span>Amount (₹)</span><input name="amount" inputmode="numeric" maxlength="9"></label><label class="fld"><span>Paid on</span><input type="date" name="day" value="' + S.iso(Date.now()) + '"' + dlim(-730, 0) + '></label></div>' + dueChk('adDue') +
         '<div class="fld"><span>Paid by</span>' + seg('method', METHOD_OPTS, method) + '</div></div>' +
         '<p class="fine">Adding someone who joined before? Set the date their current plan started, and untick the payment if you recorded it elsewhere.</p>' +
         '<details class="more-f"><summary>More details (optional)</summary>' +
-          '<div class="two"><label class="fld"><span>Birthday</span><input type="date" name="dob"></label><label class="fld"><span>Goal</span><select name="goal"><option value="">Not set</option>' + S.GOALS.map((g) => '<option>' + esc(g) + '</option>').join('') + '</select></label></div>' +
+          '<div class="two"><label class="fld"><span>Birthday</span><input type="date" name="dob"' + dlim(-36525, 0) + '></label><label class="fld"><span>Goal</span><select name="goal"><option value="">Not set</option>' + S.GOALS.map((g) => '<option>' + esc(g) + '</option>').join('') + '</select></label></div>' +
           '<label class="fld"><span>Notes</span><textarea name="notes" rows="2" maxlength="300" placeholder="Injuries, preferred timing, referred by…"></textarea></label>' +
         '</details>' +
         '<p class="err" id="adErr" role="alert"></p>' +
@@ -620,7 +754,8 @@
       '</form>',
       (card, close) => {
         const f = $('#fAdd', card), el = f.elements, R = S.state.rules;
-        let dupOk = false, getRef = () => '';
+        let getRef = () => '';
+        const dup = dupGuard($('#adGo', card), icon('check') + ' Add member', el.phone);
         const upd = (amt) => {
           const p = S.plan(el.plan.value), s = S.fromIso(el.start.value), bonus = getRef() && R.friendDays > 0 ? R.friendDays : 0;
           $('#adEnd', card).innerHTML = p && s != null ? dateY(S.addDays(S.endFor(s, p.months), bonus)) + (bonus ? '<small>+' + bonus + ' free days</small>' : '') : '—';
@@ -643,20 +778,27 @@
         el.start.addEventListener('change', () => upd(false));
         el.pay.addEventListener('change', () => upd(false));
         el.amount.addEventListener('input', () => upd(false));
-        el.phone.addEventListener('input', () => { dupOk = false; $('#adGo', card).innerHTML = icon('check') + ' Add member'; });
         upd(true);
         f.addEventListener('submit', (e) => {
           e.preventDefault();
-          const err = (t, field) => { $('#adErr', card).textContent = t; if (field) field.focus(); };
+          const err = (t, field) => formErr(f, '#adErr', t, field);
           const name = el.name.value.trim(), phone = el.phone.value.trim(), start = S.fromIso(el.start.value);
-          if (!name) return err('Please type the member’s name.', el.name);
-          if (!S.validPhone(phone)) return err('Please type a 10-digit mobile number.', el.phone);
-          if (start == null) return err('Please choose the date the plan starts.', el.start);
-          const amount = S.int(el.amount.value);
-          if (el.pay.checked && !(amount >= 0)) return err('Please type the amount paid, in rupees.', el.amount);
-          const same = S.state.members.find((x) => S.digits(x.phone).slice(-10) === S.digits(phone).slice(-10));
-          if (same && !dupOk) { dupOk = true; $('#adGo', card).innerHTML = icon('check') + ' Add anyway'; return err(same.name + ' (' + same.id + ') already has this number. Check it isn’t the same person, then press Add anyway.'); }
-          const day = S.fromIso(el.day.value);
+          const nm = S.nameProblem(name, { person: true, empty: 'Please type the member’s name.' });
+          if (nm) return err(nm, 'name');
+          const ph = S.phoneProblem(phone);
+          if (ph) return err(ph, 'phone');
+          const sp = startProblem(start);
+          if (sp) return err(sp, 'start');
+          const amount = S.int(el.amount.value), day = S.fromIso(el.day.value);
+          if (el.pay.checked) {
+            const ap = amountProblem(amount, 'amount paid') || paidProblem(day);
+            if (ap) return err(ap, amountProblem(amount, 'amount paid') ? 'amount' : 'day');
+          }
+          const dp = dobProblem(el.dob.value);
+          if (dp) { $('.more-f', f).open = true; return err(dp, 'dob'); }
+          // The enquiry being turned into a member has the same number: that's the same person.
+          const same = samePhone(phone, pre.leadId);
+          if (same && !dup.ok()) { dup.warn(icon('check') + ' Add anyway'); return err(same.text + ' already has this number. Check it isn’t the same person, then press Add anyway.'); }
           const how = ($('input[name=method]:checked', card) || {}).value || 'cash';
           const pl0 = S.plan(el.plan.value), owe = el.pay.checked && el.due.checked ? dueShow($('#adDue', card), pl0 ? pl0.price : 0, el.amount.value, true) : 0;
           const r = S.addMember({ name, phone, planId: el.plan.value, start, pay: el.pay.checked, amount, due: owe, method: how, payDay: day, dob: el.dob.value, goal: el.goal.value, notes: el.notes.value, leadId: pre.leadId, ref: getRef() });
@@ -787,27 +929,38 @@
     const pl = S.plans(true);
     U.modal('Edit ' + first(m.name),
       '<form class="form" id="fEdit" novalidate>' +
-        '<div class="two"><label class="fld"><span>Full name</span><input name="name" maxlength="60" value="' + esc(m.name) + '"></label>' +
+        '<div class="two"><label class="fld"><span>Full name</span><input name="name" maxlength="60" autocapitalize="words" value="' + esc(m.name) + '"></label>' +
         '<label class="fld"><span>Mobile number</span><input name="phone" type="tel" inputmode="tel" maxlength="16" value="' + esc(m.phone) + '"></label></div>' +
         '<label class="fld"><span>Plan</span><select name="plan">' + (S.plan(m.plan) ? '' : '<option value="">' + esc(m.planName) + ' (removed plan)</option>') + pl.map((p) => '<option value="' + p.id + '"' + (p.id === m.plan ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('') + '</select></label>' +
         '<div class="two"><label class="fld"><span>Plan started</span><input type="date" name="start" value="' + S.iso(m.start) + '"></label><label class="fld"><span>Valid till</span><input type="date" name="expiry" value="' + S.iso(m.expiry) + '"></label></div>' +
         '<p class="fine">Changing dates here doesn’t record a payment. Use Renew for that.</p>' +
-        '<div class="two"><label class="fld"><span>Birthday</span><input type="date" name="dob" value="' + esc(m.dob) + '"></label><label class="fld"><span>Goal</span><select name="goal"><option value="">Not set</option>' + S.GOALS.map((g) => '<option' + (g === m.goal ? ' selected' : '') + '>' + esc(g) + '</option>').join('') + '</select></label></div>' +
+        '<div class="two"><label class="fld"><span>Birthday</span><input type="date" name="dob" value="' + esc(m.dob) + '"' + dlim(-36525, 0) + '></label><label class="fld"><span>Goal</span><select name="goal"><option value="">Not set</option>' + S.GOALS.map((g) => '<option' + (g === m.goal ? ' selected' : '') + '>' + esc(g) + '</option>').join('') + '</select></label></div>' +
         '<label class="fld"><span>Notes</span><textarea name="notes" rows="3" maxlength="300">' + esc(m.notes) + '</textarea></label>' +
         '<p class="err" id="edErr" role="alert"></p>' +
-        '<div class="modal-actions"><button class="btn ghost" type="button" id="edBack">Cancel</button><button class="btn primary" type="submit">Save changes</button></div>' +
+        '<div class="modal-actions"><button class="btn ghost" type="button" id="edBack">Cancel</button><button class="btn primary" type="submit" id="edGo">Save changes</button></div>' +
       '</form>',
       (card) => {
         const f = $('#fEdit', card), el = f.elements;
         $('#edBack', card).addEventListener('click', () => profile(id));
+        const dup = dupGuard($('#edGo', card), 'Save changes', el.phone);
         f.addEventListener('submit', (e) => {
           e.preventDefault();
-          const err = (t) => { $('#edErr', card).textContent = t; };
-          if (!el.name.value.trim()) return err('Please type the member’s name.');
-          if (!S.validPhone(el.phone.value)) return err('Please type a 10-digit mobile number.');
+          const err = (t, field) => formErr(f, '#edErr', t, field);
+          const nm = S.nameProblem(el.name.value, { person: true, empty: 'Please type the member’s name.' });
+          if (nm) return err(nm, 'name');
+          const ph = S.phoneProblem(el.phone.value);
+          if (ph) return err(ph, 'phone');
           const s = S.fromIso(el.start.value), x = S.fromIso(el.expiry.value);
-          if (s == null || x == null) return err('Please choose both plan dates.');
-          if (x < s) return err('“Valid till” can’t be before the plan started.');
+          if (s == null) return err('Please choose the date the plan started.', 'start');
+          if (x == null) return err('Please choose the date the plan is valid till.', 'expiry');
+          const sp = startProblem(s, m.start);
+          if (sp) return err(sp, 'start');
+          if (x < s) return err('“Valid till” can’t be before the plan started.', 'expiry');
+          if (x !== m.expiry && x > S.addMonths(s, 36)) return err('“Valid till” is more than 3 years after the start. Please check the year.', 'expiry');
+          const dp = dobProblem(el.dob.value);
+          if (dp) return err(dp, 'dob');
+          const same = S.waNum(el.phone.value) !== S.waNum(m.phone) && samePhone(el.phone.value, id);
+          if (same && !dup.ok()) { dup.warn('Save anyway'); return err(same.text + ' already has this number. Check it isn’t the same person, then press Save anyway.', 'phone'); }
           S.updateMember(id, { name: el.name.value, phone: el.phone.value, planId: el.plan.value || null, start: s, expiry: x, dob: el.dob.value, goal: el.goal.value, notes: el.notes.value });
           U.toast('Saved');
           refresh();
@@ -832,7 +985,7 @@
           '<div class="two"><label class="fld"><span>Starts</span><input type="date" name="start"></label><div class="fld"><span>Valid till</span><b class="py-end" id="pyEnd"></b></div></div></div>' +
         '<div class="py-part" data-k="addon">' + (ad.length ? '<label class="fld"><span>Extra</span><select name="addon">' + ad.map((a) => '<option value="' + a.id + '">' + esc(a.name) + ' · ' + money(a.price) + S.UNITS[a.unit] + '</option>').join('') + '</select></label>' : '<p class="muted">No extras are switched on. Add them in Settings → Extras.</p>') + '</div>' +
         '<div class="py-part" data-k="other"><label class="fld"><span>What is it for?</span><input name="label" maxlength="60" placeholder="e.g. Locker, admission fee"></label></div>' +
-        '<div class="two"><label class="fld"><span>Amount (₹)</span><input name="amount" inputmode="numeric" maxlength="7" autocomplete="off"></label><label class="fld"><span>Paid on</span><input type="date" name="day" value="' + S.iso(Date.now()) + '"></label></div>' + dueChk('pyDue') +
+        '<div class="two"><label class="fld"><span>Amount (₹)</span><input name="amount" inputmode="numeric" maxlength="9" autocomplete="off"></label><label class="fld"><span>Paid on</span><input type="date" name="day" value="' + S.iso(Date.now()) + '"' + dlim(-730, 0) + '></label></div>' + dueChk('pyDue') +
         '<div class="fld"><span>Paid by</span>' + seg('method', METHOD_OPTS, U.pref('paym', 'cash')) + '</div>' +
         '<div id="pyUpi"></div>' +
         '<label class="fld"><span>Note (optional)</span><input name="note" maxlength="120" placeholder="e.g. UPI ref 4312, discount given"></label>' +
@@ -896,17 +1049,19 @@
         $('#pyCancel', card).addEventListener('click', () => { if (o.back) o.back(); else close(); });
         f.addEventListener('submit', (e) => {
           e.preventDefault();
-          const err = (t) => { $('#pyErr', card).textContent = t; };
+          const err = (t, field) => formErr(f, '#pyErr', t, field);
           if (!mid) return err('Choose who paid.');
           const k = kind(), amount = S.int(el.amount.value), day = S.fromIso(el.day.value);
-          if (!(amount >= 0)) return err('Please type the amount, in rupees.');
-          if (day == null) return err('Please choose the date it was paid.');
+          const ap = amountProblem(amount);
+          if (ap) return err(ap, 'amount');
+          const dp = paidProblem(day);
+          if (dp) return err(dp, 'day');
           const base = { amount, method: method(), note: el.note.value, day };
           base.due = el.due.checked ? dueShow($('#pyDue', card), priceOf(k), el.amount.value, true) : 0;
           let pay = null;
           if (k === 'plan') {
-            const s = S.fromIso(el.start.value);
-            if (s == null) return err('Please choose when the plan starts.');
+            const s = S.fromIso(el.start.value), sp = startProblem(s);
+            if (sp) return err(sp, 'start');
             pay = S.renew(mid, Object.assign({ planId: el.plan.value, start: s }, base));
           } else if (k === 'addon') {
             if (!el.addon) return err('There are no extras to sell yet.');
@@ -945,7 +1100,7 @@
     U.modal('Edit payment',
       '<form class="form" id="fPe" novalidate><p class="muted">' + esc(p.name || 'Member') + (p.mid ? ' · ' + p.mid : '') + '</p>' +
         '<label class="fld"><span>For</span><input name="label" maxlength="60" value="' + esc(p.label) + '"></label>' +
-        '<div class="two"><label class="fld"><span>Amount (₹)</span><input name="amount" inputmode="numeric" maxlength="7" value="' + p.amount + '"></label><label class="fld"><span>Paid on</span><input type="date" name="day" value="' + S.iso(p.t) + '"></label></div>' +
+        '<div class="two"><label class="fld"><span>Amount (₹)</span><input name="amount" inputmode="numeric" maxlength="9" value="' + p.amount + '"></label><label class="fld"><span>Paid on</span><input type="date" name="day" value="' + S.iso(p.t) + '"' + dlim(null, 0) + '></label></div>' +
         '<div class="fld"><span>Paid by</span>' + seg('method', METHOD_OPTS, p.method) + '</div>' +
         '<label class="fld"><span>Note</span><input name="note" maxlength="120" value="' + esc(p.note) + '"></label>' +
         (p.kind === 'plan' ? '<p class="fine">Editing or deleting this doesn’t change the member’s plan dates. Use Edit details on the member for that.</p>' : '') +
@@ -959,8 +1114,8 @@
         f.addEventListener('submit', (e) => {
           e.preventDefault();
           const amount = S.int(el.amount.value), day = S.fromIso(el.day.value);
-          if (!(amount >= 0)) { $('#peErr', card).textContent = 'Please type the amount, in rupees.'; return; }
-          if (day == null) { $('#peErr', card).textContent = 'Please choose the date.'; return; }
+          const pe = amountProblem(amount) || paidProblem(day, S.sod(p.t));
+          if (pe) { formErr(f, '#peErr', pe, amountProblem(amount) ? 'amount' : 'day'); return; }
           S.updatePayment(pid, { label: el.label.value, amount, day, method: ($('input[name=method]:checked', card) || {}).value, note: el.note.value });
           U.toast('Payment updated');
           done();
@@ -976,7 +1131,7 @@
     const g = S.state.gym, what = fx.dueFor(m);
     U.modal('Collect from ' + first(m.name),
       '<form class="form" id="fCol" novalidate><div class="py-who">' + av(m.name) + '<span class="who"><b>' + esc(m.name) + '</b><small>' + money(due) + ' still to pay for ' + esc(what) + '</small></span></div>' +
-        '<div class="two"><label class="fld"><span>Amount paid now (₹)</span><input name="amount" inputmode="numeric" maxlength="7" autocomplete="off" value="' + due + '"></label><label class="fld"><span>Paid on</span><input type="date" name="day" value="' + S.iso(Date.now()) + '"></label></div>' +
+        '<div class="two"><label class="fld"><span>Amount paid now (₹)</span><input name="amount" inputmode="numeric" maxlength="9" autocomplete="off" value="' + due + '"></label><label class="fld"><span>Paid on</span><input type="date" name="day" value="' + S.iso(Date.now()) + '"' + dlim(-730, 0) + '></label></div>' +
         '<div class="fld"><span>Paid by</span>' + seg('method', METHOD_OPTS, U.pref('paym', 'cash')) + '</div><div id="colUpi"></div>' +
         '<label class="fld"><span>Note (optional)</span><input name="note" maxlength="120" placeholder="e.g. UPI ref 4312"></label>' +
         '<p class="fine" id="colLeft"></p><p class="err" id="colErr" role="alert"></p>' +
@@ -1006,7 +1161,8 @@
           const a = S.int(el.amount.value), day = S.fromIso(el.day.value);
           if (!(a > 0)) return err('Please type the amount paid, in rupees.');
           if (a > due) return err('That’s more than the ' + money(due) + ' still to pay. Record anything extra with Other payment.');
-          if (day == null) return err('Please choose the date it was paid.');
+          const dp = paidProblem(day);
+          if (dp) return err(dp);
           const r = S.collectDue(id, { amount: a, method: method(), note: el.note.value, day });
           U.setPref('paym', method());
           refresh();
@@ -1043,10 +1199,10 @@
     U.modal((m.pt ? 'New training pack for ' : 'Personal training for ') + first(m.name),
       '<form class="form" id="fPt" novalidate><p class="muted">One-on-one sessions with a trainer. Mark each session when it’s done. Gymora counts what’s left and works out the trainer’s share.</p>' +
         '<div class="fld"><span>Sessions in the pack</span><div class="picks" role="radiogroup" aria-label="Sessions">' + sizes.map((n) => '<label class="pick"><input type="radio" name="n" value="' + n + '"' + (n === n0 ? ' checked' : '') + '><span>' + n + '</span></label>').join('') + '</div></div>' +
-        '<label class="fld"><span>Trainer</span><input name="coach" maxlength="30" list="ptCoaches" value="' + esc(coach0) + '" placeholder="Trainer’s name" autocomplete="off"><datalist id="ptCoaches">' + names.map((c) => '<option value="' + esc(c) + '">').join('') + '</datalist></label>' +
-        '<div class="two"><label class="fld"><span>Price of the pack (₹)</span><input name="price" inputmode="numeric" maxlength="7" autocomplete="off"></label><label class="fld"><span>Trainer’s share (%)</span><input name="share" type="number" inputmode="numeric" min="0" max="100" value="' + (last ? last.share : 50) + '"></label></div>' +
+        '<label class="fld"><span>Trainer</span><input name="coach" maxlength="30" list="ptCoaches" value="' + esc(coach0) + '" placeholder="Trainer’s name" autocomplete="off" autocapitalize="words"><datalist id="ptCoaches">' + names.map((c) => '<option value="' + esc(c) + '">').join('') + '</datalist></label>' +
+        '<div class="two"><label class="fld"><span>Price of the pack (₹)</span><input name="price" inputmode="numeric" maxlength="9" autocomplete="off"></label><label class="fld"><span>Trainer’s share (%)</span><input name="share" type="number" inputmode="numeric" min="0" max="100" value="' + (last ? last.share : 50) + '"></label></div>' +
         '<label class="check"><input type="checkbox" name="pay" checked><span>Record the payment now</span></label>' +
-        '<div id="ptPay"><div class="two"><label class="fld"><span>Amount paid (₹)</span><input name="amount" inputmode="numeric" maxlength="7" autocomplete="off"></label><label class="fld"><span>Paid on</span><input type="date" name="day" value="' + S.iso(Date.now()) + '"></label></div>' + dueChk('ptDue') +
+        '<div id="ptPay"><div class="two"><label class="fld"><span>Amount paid (₹)</span><input name="amount" inputmode="numeric" maxlength="9" autocomplete="off"></label><label class="fld"><span>Paid on</span><input type="date" name="day" value="' + S.iso(Date.now()) + '"' + dlim(-730, 0) + '></label></div>' + dueChk('ptDue') +
           '<div class="fld"><span>Paid by</span>' + seg('method', METHOD_OPTS, U.pref('paym', 'cash')) + '</div></div>' +
         '<p class="err" id="ptErr" role="alert"></p>' +
         '<div class="modal-actions"><button class="btn ghost" type="button" id="ptBack">Cancel</button><button class="btn primary" type="submit">' + icon('check') + ' Start the pack</button></div></form>',
@@ -1067,12 +1223,19 @@
         $('#ptBack', card).addEventListener('click', () => { if (back) back(); else close(); });
         f.addEventListener('submit', (e) => {
           e.preventDefault();
-          const err = (t) => { $('#ptErr', card).textContent = t; };
+          const err = (t, field) => formErr(f, '#ptErr', t, field);
           const price = S.int(el.price.value), share = S.int(el.share.value), amount = S.int(el.amount.value), day = S.fromIso(el.day.value);
-          if (!(price >= 0)) return err('Please type the price of the pack, in rupees.');
-          if (!(share >= 0 && share <= 100)) return err('The trainer’s share should be between 0 and 100.');
-          if (el.pay.checked && !(amount >= 0)) return err('Please type the amount paid, in rupees.');
-          if (el.pay.checked && day == null) return err('Please choose the date it was paid.');
+          const cn = S.nameProblem(el.coach.value, { person: true, empty: 'Please type the trainer’s name.' });
+          if (cn) return err(cn, 'coach');
+          const pp = amountProblem(price, 'price of the pack');
+          if (pp) return err(pp, 'price');
+          if (!(share >= 0 && share <= 100)) return err('The trainer’s share should be between 0 and 100.', 'share');
+          if (el.pay.checked) {
+            const ap = amountProblem(amount, 'amount paid');
+            if (ap) return err(ap, 'amount');
+            const dp = paidProblem(day);
+            if (dp) return err(dp, 'day');
+          }
           const due = el.pay.checked && el.due.checked ? dueShow($('#ptDue', card), price, el.amount.value, true) : 0;
           const how = ($('input[name=method]:checked', card) || {}).value || 'cash';
           const r = S.startPT(id, { n: n(), coach: el.coach.value, price, share, pay: el.pay.checked, amount, method: how, day, due });
@@ -1159,7 +1322,7 @@
     U.modal(id ? 'Edit expense' : 'Add an expense',
       '<form class="form" id="fExp" novalidate>' +
         '<div class="fld"><span>What was it for?</span><div class="picks" role="radiogroup" aria-label="Type of expense">' + EXP_OPTS.map(([k, l]) => '<label class="pick"><input type="radio" name="cat" value="' + k + '"' + (k === x.cat ? ' checked' : '') + '><span>' + esc(l) + '</span></label>').join('') + '</div></div>' +
-        '<div class="two"><label class="fld"><span>Amount (₹)</span><input name="amount" inputmode="numeric" maxlength="8" value="' + esc(x.amount) + '" autocomplete="off"></label><label class="fld"><span>Paid on</span><input type="date" name="day" value="' + S.iso(x.t) + '"></label></div>' +
+        '<div class="two"><label class="fld"><span>Amount (₹)</span><input name="amount" inputmode="numeric" maxlength="11" value="' + esc(x.amount) + '" autocomplete="off"></label><label class="fld"><span>Paid on</span><input type="date" name="day" value="' + S.iso(x.t) + '"' + dlim(null, 0) + '></label></div>' +
         '<div class="fld"><span>Paid by</span>' + seg('method', METHOD_OPTS, x.method) + '</div>' +
         '<label class="fld"><span>Note (optional)</span><input name="note" maxlength="120" value="' + esc(x.note) + '" placeholder="e.g. December rent, Ravi’s salary"></label>' +
         '<p class="err" id="exErr" role="alert"></p>' +
@@ -1169,10 +1332,12 @@
         if (id) $('#exDel', card).addEventListener('click', () => U.confirm({ title: 'Delete this expense?', text: esc(money(x.amount) + ' · ' + (S.EXP_CATS[x.cat] || x.cat) + ' · ' + dateY(x.t)), ok: 'Delete', danger: true, onOk: () => { S.deleteExpense(id); U.toast('Expense deleted'); refresh(); } }));
         f.addEventListener('submit', (e) => {
           e.preventDefault();
-          const err = (t) => { $('#exErr', card).textContent = t; };
+          const err = (t, field) => formErr(f, '#exErr', t, field);
           const amount = S.int(el.amount.value), day = S.fromIso(el.day.value);
-          if (!(amount > 0)) { el.amount.focus(); return err('Please type the amount, in rupees.'); }
-          if (day == null) return err('Please choose the date.');
+          const ap = amount === 0 ? 'Please type the amount, in rupees.' : amountProblem(amount, 'amount', 10000000);
+          if (ap) return err(ap, 'amount');
+          const dp = paidProblem(day, id ? S.sod(x.t) : undefined);
+          if (dp) return err(dp, 'day');
           const method = ($('input[name=method]:checked', card) || {}).value || 'cash';
           S.saveExpense({ id, cat: ($('input[name=cat]:checked', card) || {}).value, amount, method, note: el.note.value, day });
           U.setPref('expm', method);
@@ -1193,6 +1358,21 @@
     if (on.length === 5 && !days.includes(0) && !days.includes(6)) return 'Mon to Fri';
     return on.map((d) => S.DAY_NAMES[d]).join(', ');
   }
+  /* Is the gym open for the whole of something that starts at `start` (minutes after midnight) and lasts
+     `mins`, on each of these days? Returns a message for the first day it isn't, or ''. */
+  function closedFor(days, start, mins) {
+    const h = S.gymHours();
+    if (!S.hasHours(h)) return '';
+    const open = (d, m) => (m < 1440 ? S.openAt(h, d, m) : S.openAt(h, d, m) || S.openAt(h, (d + 1) % 7, m - 1440));
+    for (const d of S.WEEK.filter((x) => days.includes(x))) {
+      const pts = [];
+      for (let m = start; m < start + mins; m += 15) pts.push(m);
+      pts.push(start + Math.max(0, mins - 1));
+      if (!open(d, start)) return 'The gym is closed at ' + U.hm(S.fromMin(start)) + ' on ' + U.FULL_DAYS[d] + '. Opening hours: ' + U.hoursLine(h) + '.';
+      if (!pts.every((m) => open(d, m))) return 'This class would still be on after the gym closes on ' + U.FULL_DAYS[d] + '. Opening hours: ' + U.hoursLine(h) + '.';
+    }
+    return '';
+  }
   const classLine = (c) => daysText(c.days) + ' · ' + U.hm(c.time) + ' · ' + c.mins + ' min' + (c.coach ? ' · ' + c.coach : '');
   function classModal(id) {
     const c = id ? S.klass(id) : { name: '', days: [1, 3, 5], time: '07:00', mins: 45, coach: '' };
@@ -1200,21 +1380,26 @@
     const lens = [30, 45, 60, 90].concat([30, 45, 60, 90].includes(c.mins) ? [] : [c.mins]).sort((a, b) => a - b);
     U.modal(id ? 'Edit class' : 'Add a class',
       '<form class="form" id="fClass" novalidate>' +
-        '<label class="fld"><span>Class name</span><input name="name" maxlength="30" value="' + esc(c.name) + '" placeholder="e.g. Zumba, Yoga, HIIT"></label>' +
+        '<label class="fld"><span>Class name</span><input name="name" maxlength="30" value="' + esc(c.name) + '" placeholder="e.g. Zumba, Yoga, HIIT" autocapitalize="words"></label>' +
         '<div class="fld"><span>Days</span><div class="picks days">' + S.WEEK.map((d) => '<label class="pick"><input type="checkbox" name="d" value="' + d + '"' + (c.days.includes(d) ? ' checked' : '') + '><span>' + S.DAY_NAMES[d] + '</span></label>').join('') + '</div></div>' +
         '<div class="two"><label class="fld"><span>Starts at</span><input type="time" name="time" value="' + esc(c.time) + '"></label><label class="fld"><span>Length</span><select name="mins">' + lens.map((n) => '<option value="' + n + '"' + (n === c.mins ? ' selected' : '') + '>' + n + ' min</option>').join('') + '</select></label></div>' +
-        '<label class="fld"><span>Trainer (optional)</span><input name="coach" maxlength="30" list="clCoaches" value="' + esc(c.coach) + '" autocomplete="off"><datalist id="clCoaches">' + S.coaches().map((x) => '<option value="' + esc(x) + '">').join('') + '</datalist></label>' +
+        '<label class="fld"><span>Trainer (optional)</span><input name="coach" maxlength="30" list="clCoaches" value="' + esc(c.coach) + '" autocomplete="off" autocapitalize="words"><datalist id="clCoaches">' + S.coaches().map((x) => '<option value="' + esc(x) + '">').join('') + '</datalist></label>' +
         '<p class="err" id="clErr" role="alert"></p><div class="modal-actions">' + (id ? '<button class="btn ghost red-t" type="button" id="clDel">' + icon('trash') + ' Delete</button>' : '') + '<button class="btn ghost" type="button" data-close>Cancel</button><button class="btn primary" type="submit">Save class</button></div></form>',
       (card, close) => {
         const f = $('#fClass', card), el = f.elements;
         if (id) $('#clDel', card).addEventListener('click', () => U.confirm({ title: 'Delete ' + c.name + '?', text: 'It’s removed from your timetable.', ok: 'Delete class', danger: true, onOk: () => { S.deleteClass(id); U.toast('Class deleted'); refresh(); } }));
         f.addEventListener('submit', (e) => {
           e.preventDefault();
-          const err = (t) => { $('#clErr', card).textContent = t; };
+          const err = (t, field) => formErr(f, '#clErr', t, field);
           const days = $$('input[name=d]:checked', card).map((i) => +i.value);
-          if (!el.name.value.trim()) return err('Please give the class a name.');
+          const nm = S.nameProblem(el.name.value, { empty: 'Please give the class a name.' });
+          if (nm) return err(nm, 'name');
           if (!days.length) return err('Choose at least one day.');
-          if (!/^\d{2}:\d{2}$/.test(el.time.value)) return err('Please choose the time it starts.');
+          if (!/^\d{2}:\d{2}$/.test(el.time.value)) return err('Please choose the time it starts.', 'time');
+          const cn = S.nameProblem(el.coach.value, { person: true, optional: true });
+          if (cn) return err('Trainer: ' + cn, 'coach');
+          const shut = closedFor(days, S.toMin(el.time.value), +el.mins.value);
+          if (shut) return err(shut, 'time');
           S.saveClass({ id, name: el.name.value, days, time: el.time.value, mins: +el.mins.value, coach: el.coach.value });
           U.toast('Class saved');
           close();
@@ -1229,7 +1414,7 @@
     U.modal('QR poster for your gym',
       '<p class="muted">Print it and put it up at the desk or the door. People scan it to see your plans and book a free trial. If you change prices, print a new one.</p>' +
       '<div class="poster" id="poster"><div class="poster-in">' + (g.area ? '<small>' + esc(g.area) + '</small>' : '') + '<h2>' + esc(g.name) + '</h2><p>Scan to see our plans and prices<br>and book a free trial</p>' + U.qrSvg(link, 'QR code for ' + g.name + '’s page', 'L') +
-        '<b>' + icon('check') + ' Free trial workout</b>' + (g.open && g.close ? '<span class="poster-t">Open ' + U.hm(g.open) + ' to ' + U.hm(g.close) + '</span>' : '') + '<span class="poster-by">Made with Gymora</span></div></div>' +
+        '<b>' + icon('check') + ' Free trial workout</b>' + (U.hoursRows(S.gymHours()).length ? '<span class="poster-t">' + U.hoursRows(S.gymHours()).map((r) => esc(r[0] + ': ' + r[1])).join('<br>') + '</span>' : '') + '<span class="poster-by">Made with Gymora</span></div></div>' +
       '<p class="fine">If printing doesn’t open here, take a screenshot of the poster and print that.</p>' +
       '<div class="modal-actions"><button class="btn ghost" type="button" data-close>Close</button><button class="btn primary" type="button" id="psPrint">' + icon('print') + ' Print</button></div>',
       (card) => {
@@ -1304,21 +1489,27 @@
   function leadForm(id) {
     const l = id ? S.lead(id) : { name: '', phone: '', source: 'Walk-in', note: '', ref: '' };
     U.modal(id ? 'Edit enquiry' : 'Add an enquiry',
-      '<form class="form" id="fLead" novalidate><div class="two"><label class="fld"><span>Name</span><input name="name" maxlength="60" value="' + esc(l.name) + '"></label>' +
-        '<label class="fld"><span>Mobile number</span><input name="phone" type="tel" inputmode="tel" maxlength="16" value="' + esc(l.phone) + '"></label></div>' +
+      '<form class="form" id="fLead" novalidate><div class="two"><label class="fld"><span>Name</span><input name="name" maxlength="60" autocapitalize="words" value="' + esc(l.name) + '"></label>' +
+        '<label class="fld"><span>Mobile number</span><input name="phone" type="tel" inputmode="tel" maxlength="16" placeholder="e.g. 98765 43210" value="' + esc(l.phone) + '"></label></div>' +
         '<div class="fld"><span>How did they find you?</span>' + seg('source', S.SOURCES.map((s) => [s, s]), l.source) + '</div>' +
         '<div class="fld" id="lfRefF"' + (l.source === 'Friend' ? '' : ' hidden') + '><span>Which member sent them? (optional)</span><div id="lfRef"></div></div>' +
         '<label class="fld"><span>Note (optional)</span><input name="note" maxlength="120" value="' + esc(l.note) + '" placeholder="e.g. wants morning batch, asked about PT"></label>' +
-        '<p class="err" id="lfErr" role="alert"></p><div class="modal-actions"><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn primary" type="submit">' + (id ? 'Save' : 'Add enquiry') + '</button></div></form>',
+        '<p class="err" id="lfErr" role="alert"></p><div class="modal-actions"><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn primary" type="submit" id="lfGo">' + (id ? 'Save' : 'Add enquiry') + '</button></div></form>',
       (card, close) => {
         const f = $('#fLead', card), el = f.elements;
         const getRef = refPicker($('#lfRef', card), l.ref);
         const src = () => ($('input[name=source]:checked', card) || {}).value || 'Other';
         f.addEventListener('change', (e) => { if (e.target.name === 'source') $('#lfRefF', card).hidden = src() !== 'Friend'; });
+        const dup = dupGuard($('#lfGo', card), id ? 'Save' : 'Add enquiry', el.phone);
         f.addEventListener('submit', (e) => {
           e.preventDefault();
-          if (!el.name.value.trim()) { $('#lfErr', card).textContent = 'Please type their name.'; return; }
-          if (el.phone.value.trim() && !S.validPhone(el.phone.value)) { $('#lfErr', card).textContent = 'That number looks too short. Use 10 digits.'; return; }
+          const err = (t, field) => formErr(f, '#lfErr', t, field);
+          const nm = S.nameProblem(el.name.value, { person: true, empty: 'Please type their name.' });
+          if (nm) return err(nm, 'name');
+          // The number is optional here (some people only walk in), but if it's typed it must be right.
+          if (el.phone.value.trim()) { const ph = S.phoneProblem(el.phone.value); if (ph) return err(ph, 'phone'); }
+          const same = el.phone.value.trim() && (!id || S.waNum(el.phone.value) !== S.waNum(l.phone)) && samePhone(el.phone.value, id);
+          if (same && !dup.ok()) { dup.warn(id ? 'Save anyway' : 'Add anyway'); return err(same.text + ' already has this number. Check it isn’t the same person, then press ' + (id ? 'Save' : 'Add') + ' anyway.', 'phone'); }
           const o = { name: el.name.value, phone: el.phone.value, source: src(), note: el.note.value, ref: src() === 'Friend' ? getRef() : '' };
           if (id) { S.updateLead(id, o); refresh(); leadModal(id); return; }
           const nl = S.addLead(o);
@@ -1330,10 +1521,20 @@
       }, { focus: true });
   }
   function trialModal(id) {
-    const l = S.lead(id);
-    const t0 = l.trialAt || S.addDays(S.sod(Date.now()), 1) + 18 * 36e5;
+    const l = S.lead(id), h = S.gymHours();
+    // A new trial starts at 6 pm tomorrow, or, if the gym is closed then, an hour after it next opens.
+    let t0 = l.trialAt || S.addDays(S.sod(Date.now()), 1) + 18 * 36e5;
+    if (!l.trialAt && S.hasHours(h)) {
+      for (let k = 1; k <= 7; k++) {
+        const dd = S.addDays(S.sod(Date.now()), k), wd = new Date(dd).getDay(), sl = S.slots(h, wd);
+        if (!sl.length) continue;
+        t0 = dd + (S.openAt(h, wd, 1080) ? 1080 : Math.max(sl[0][0], Math.min(sl[0][0] + 60, sl[0][1] - 30))) * 6e4;
+        break;
+      }
+    }
     const d0 = new Date(t0), two = (n) => (n < 10 ? '0' : '') + n;
-    U.modal('Book a free trial', '<p class="muted">For ' + esc(l.name) + '.</p><form class="form" id="fTrial" novalidate><div class="two"><label class="fld"><span>Day</span><input type="date" name="day" value="' + S.iso(t0) + '"></label>' +
+    const hl = U.hoursLine(h);
+    U.modal('Book a free trial', '<p class="muted">For ' + esc(l.name) + '.' + (hl ? ' Opening hours: ' + esc(hl) + '.' : '') + '</p><form class="form" id="fTrial" novalidate><div class="two"><label class="fld"><span>Day</span><input type="date" name="day" value="' + S.iso(t0) + '"' + dlim(0, 60) + '></label>' +
       '<label class="fld"><span>Time</span><input type="time" name="time" value="' + two(d0.getHours()) + ':' + two(d0.getMinutes()) + '"></label></div><p class="err" id="trErr" role="alert"></p>' +
       '<div class="modal-actions"><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn primary" type="submit">Book trial</button></div></form>',
       (card) => {
@@ -1341,8 +1542,15 @@
         f.addEventListener('submit', (e) => {
           e.preventDefault();
           const d = S.fromIso(el.day.value), tm = /^(\d{1,2}):(\d{2})$/.exec(el.time.value);
-          if (d == null || !tm) { $('#trErr', card).textContent = 'Please choose a day and time.'; return; }
-          S.bookTrial(id, d + (+tm[1]) * 36e5 + (+tm[2]) * 6e4);
+          const err = (t, field) => formErr(f, '#trErr', t, field);
+          if (d == null) return err('Please choose the day of the trial.', 'day');
+          if (!tm) return err('Please choose the time of the trial.', 'time');
+          const at = d + (+tm[1]) * 36e5 + (+tm[2]) * 6e4;
+          if (at < Date.now() - 30 * 6e4 && at !== l.trialAt) return err(d < today0() ? 'That day has already gone. Please choose today or a later day.' : 'That time has already gone today. Please choose a later time.', d < today0() ? 'day' : 'time');
+          if (d > S.addDays(today0(), 60)) return err('That’s more than 2 months away. Please check the date.', 'day');
+          const shut = closedFor([new Date(d).getDay()], (+tm[1]) * 60 + (+tm[2]), 1);
+          if (shut) return err(shut, 'time');
+          S.bookTrial(id, at);
           refresh();
           U.toast('Trial booked');
           sendLeadMsg(S.lead(id), 'trial', () => { S.leadContacted(id); refresh(); });
@@ -1399,9 +1607,9 @@
     return head('Settings', 'Your gym, prices and reminders. Members see new prices the next time you send them their link.') +
       '<nav class="chips jump" aria-label="Settings sections">' + jump.map((j) => '<button class="chip" type="button" data-act="jump" data-to="' + j[0] + '">' + j[1] + '</button>').join('') + '</nav>' +
       setCard('set-gym', 'Gym details', 'Shown to members in their app and in your messages.',
-        '<form class="form" id="fGym" novalidate><div class="two"><label class="fld"><span>Gym name</span><input name="name" maxlength="60" value="' + esc(g.name) + '"></label><label class="fld"><span>Area or address</span><input name="area" maxlength="80" value="' + esc(g.area) + '"></label></div>' +
-        '<div class="two"><label class="fld"><span>Phone / WhatsApp</span><input name="phone" type="tel" inputmode="tel" maxlength="16" value="' + esc(g.phone) + '"></label><label class="fld"><span>UPI ID for payments</span><input name="upi" maxlength="60" value="' + esc(g.upi) + '" placeholder="e.g. irontemple@okaxis" autocapitalize="off" spellcheck="false"></label></div>' +
-        '<div class="two"><label class="fld"><span>Opens at</span><input name="open" type="time" value="' + esc(g.open) + '"></label><label class="fld"><span>Closes at</span><input name="close" type="time" value="' + esc(g.close) + '"></label></div>' +
+        '<form class="form" id="fGym" novalidate><div class="two"><label class="fld"><span>Gym name</span><input name="name" maxlength="60" value="' + esc(g.name) + '" autocapitalize="words"></label><label class="fld"><span>Area or address</span><input name="area" maxlength="80" value="' + esc(g.area) + '" autocapitalize="words"></label></div>' +
+        '<div class="two"><label class="fld"><span>WhatsApp number</span><input name="phone" type="tel" inputmode="tel" maxlength="16" value="' + esc(g.phone) + '" placeholder="e.g. 98765 43210" autocomplete="tel"></label><label class="fld"><span>UPI ID for payments</span><input name="upi" maxlength="60" value="' + esc(g.upi) + '" placeholder="e.g. irontemple@okaxis" autocapitalize="off" spellcheck="false"></label></div>' +
+        hoursFields(g) +
         '<label class="fld"><span>Google review link (optional)</span><input name="review" type="url" maxlength="300" value="' + esc(g.review || '') + '" placeholder="https://g.page/r/…/review" autocapitalize="off" spellcheck="false"></label>' +
         '<p class="fine fld-note">In Google Maps, open your gym’s listing and tap “Ask for reviews” to copy this link. Gymora then tells you which happy members to ask.</p>' +
         '<p class="err" id="gymErr" role="alert"></p><div class="form-foot"><button class="btn primary" type="submit">Save gym details</button></div></form>') +
@@ -1420,12 +1628,12 @@
         '<label class="rule"><span>Remind members</span>' + num('renewDays', R.renewDays, 1, 30) + '<span>days before their plan ends</span></label>' +
         '<label class="rule"><span>Each member can pause up to</span>' + num('pauseDays', R.pauseDays, 0, 120) + '<span>days a year</span></label>' +
         '<label class="check"><input type="checkbox" name="memberPause"' + (R.memberPause ? ' checked' : '') + '><span>Members can ask for a pause from their app</span></label>' +
-        '<div class="form-foot"><button class="btn primary" type="submit">Save reminders</button></div></form>') +
+        '<p class="err" id="ruErr" role="alert"></p><div class="form-foot"><button class="btn primary" type="submit">Save reminders</button></div></form>') +
       setCard('set-refer', 'Refer a friend', 'Members invite friends from their app. When a friend joins, choose who sent them in the add-member form, and both get free days. Set 0 for no free days.',
         '<form class="form" id="fRefer" novalidate>' +
         '<label class="rule"><span>The member who referred gets</span>' + num('referDays', R.referDays, 0, 60) + '<span>free days on their plan</span></label>' +
         '<label class="rule"><span>The friend who joins gets</span>' + num('friendDays', R.friendDays, 0, 60) + '<span>free days on their first plan</span></label>' +
-        '<div class="form-foot"><button class="btn primary" type="submit">Save referral rewards</button></div></form>') +
+        '<p class="err" id="rfErr" role="alert"></p><div class="form-foot"><button class="btn primary" type="submit">Save referral rewards</button></div></form>') +
       setCard('set-msgs', 'WhatsApp messages', 'The messages Gymora writes for you. Change them to your own words.',
         '<div class="set-list">' + MSG_INFO.map((x) => '<button class="set-row btn-row" type="button" data-act="msgEdit" data-k="' + x[0] + '"><span class="set-main"><b>' + x[1] + (st.msgs[x[0]] ? ' <em class="tag active">Edited</em>' : '') + '</b><small>' + esc(S.msg(x[0])) + '</small></span>' + icon('chev') + '</button>').join('') + '</div>') +
       setCard('set-pin', 'PIN lock', st.pin ? 'On. The app asks for the PIN when it’s opened in a new tab or window.' : 'Off. Set a PIN if staff or members can see this device.',
@@ -1457,7 +1665,7 @@
     const used = id ? S.state.members.filter((m) => m.plan === id).length : 0;
     U.modal(id ? 'Edit plan' : 'Add a plan',
       '<form class="form" id="fPlan" novalidate><label class="fld"><span>Plan name</span><input name="name" maxlength="40" value="' + esc(p.name) + '" placeholder="e.g. Quarterly, Couple plan, Student plan"></label>' +
-        '<div class="two"><label class="fld"><span>Length in months</span><select name="months">' + monthOpts(p.months) + '</select></label><label class="fld"><span>Price (₹)</span><input name="price" inputmode="numeric" maxlength="7" value="' + esc(p.price) + '"></label></div>' +
+        '<div class="two"><label class="fld"><span>Length in months</span><select name="months">' + monthOpts(p.months) + '</select></label><label class="fld"><span>Price (₹)</span><input name="price" inputmode="numeric" maxlength="9" value="' + esc(p.price) + '"></label></div>' +
         (used ? '<p class="fine">' + plural(used, 'member') + ' on this plan. A new price applies from their next renewal.</p>' : '') +
         '<p class="err" id="plErr" role="alert"></p><div class="modal-actions">' + (id ? '<button class="btn ghost red-t" type="button" id="plDel">' + icon('trash') + ' Delete</button>' : '') + '<button class="btn ghost" type="button" data-close>Cancel</button><button class="btn primary" type="submit">Save plan</button></div></form>',
       (card, close) => {
@@ -1465,9 +1673,13 @@
         if (id) $('#plDel', card).addEventListener('click', () => U.confirm({ title: 'Delete the ' + p.name + ' plan?', text: used ? plural(used, 'member') + ' on it keep their dates and the plan name. You could switch it off instead.' : 'It’s removed from your plans.', ok: 'Delete plan', danger: true, onOk: () => { S.deletePlan(id); U.toast('Plan deleted'); refresh(); } }));
         f.addEventListener('submit', (e) => {
           e.preventDefault();
-          const price = S.int(el.price.value);
-          if (!el.name.value.trim()) { $('#plErr', card).textContent = 'Please give the plan a name.'; return; }
-          if (!(price > 0)) { $('#plErr', card).textContent = 'Please type the price in rupees.'; return; }
+          const price = S.int(el.price.value), err = (t, field) => formErr(f, '#plErr', t, field);
+          const nm = S.nameProblem(el.name.value, { empty: 'Please give the plan a name.' });
+          if (nm) return err(nm, 'name');
+          const key = (n) => String(n).trim().toLowerCase().replace(/\s+/g, ' ');
+          if (S.state.plans.some((x) => x.id !== id && key(x.name) === key(el.name.value))) return err('You already have a plan called “' + el.name.value.trim() + '”. Give this one its own name.', 'name');
+          const pp = priceProblem(price, 100);
+          if (pp) return err(pp, 'price');
           S.savePlan({ id, name: el.name.value, months: el.months.value, price });
           U.toast('Plan saved'); refresh(); close();
         });
@@ -1478,7 +1690,7 @@
     U.modal(id ? 'Edit extra' : 'Add an extra',
       '<form class="form" id="fAddon" novalidate><label class="fld"><span>Name</span><input name="name" maxlength="40" value="' + esc(a.name) + '" placeholder="e.g. Personal training"></label>' +
         '<div class="fld"><span>Type</span>' + seg('cat', Object.keys(S.CATS).map((k) => [k, S.CATS[k]]), a.cat) + '</div>' +
-        '<div class="two"><label class="fld"><span>Price (₹)</span><input name="price" inputmode="numeric" maxlength="7" value="' + esc(a.price) + '"></label><label class="fld"><span>Charged</span><select name="unit"><option value="month"' + (a.unit === 'month' ? ' selected' : '') + '>Per month</option><option value="session"' + (a.unit === 'session' ? ' selected' : '') + '>Per session</option><option value="once"' + (a.unit === 'once' ? ' selected' : '') + '>One time</option></select></label></div>' +
+        '<div class="two"><label class="fld"><span>Price (₹)</span><input name="price" inputmode="numeric" maxlength="9" value="' + esc(a.price) + '"></label><label class="fld"><span>Charged</span><select name="unit"><option value="month"' + (a.unit === 'month' ? ' selected' : '') + '>Per month</option><option value="session"' + (a.unit === 'session' ? ' selected' : '') + '>Per session</option><option value="once"' + (a.unit === 'once' ? ' selected' : '') + '>One time</option></select></label></div>' +
         '<label class="fld"><span>Short description for members</span><input name="blurb" maxlength="70" value="' + esc(a.blurb) + '" placeholder="e.g. 12 one-on-one sessions a month"></label>' +
         '<p class="err" id="aoErr" role="alert"></p><div class="modal-actions">' + (id ? '<button class="btn ghost red-t" type="button" id="aoDel">' + icon('trash') + ' Delete</button>' : '') + '<button class="btn ghost" type="button" data-close>Cancel</button><button class="btn primary" type="submit">Save extra</button></div></form>',
       (card, close) => {
@@ -1486,9 +1698,13 @@
         if (id) $('#aoDel', card).addEventListener('click', () => U.confirm({ title: 'Delete ' + a.name + '?', text: 'It’s removed from your extras. Past payments stay in Money.', ok: 'Delete extra', danger: true, onOk: () => { S.deleteAddon(id); U.toast('Extra deleted'); refresh(); } }));
         f.addEventListener('submit', (e) => {
           e.preventDefault();
-          const price = S.int(el.price.value);
-          if (!el.name.value.trim()) { $('#aoErr', card).textContent = 'Please give it a name.'; return; }
-          if (!(price > 0)) { $('#aoErr', card).textContent = 'Please type the price in rupees.'; return; }
+          const price = S.int(el.price.value), err = (t, field) => formErr(f, '#aoErr', t, field);
+          const nm = S.nameProblem(el.name.value, { empty: 'Please give it a name.' });
+          if (nm) return err(nm, 'name');
+          const key = (n) => String(n).trim().toLowerCase().replace(/\s+/g, ' ');
+          if (S.state.addons.some((x) => x.id !== id && key(x.name) === key(el.name.value))) return err('You already have an extra called “' + el.name.value.trim() + '”. Give this one its own name.', 'name');
+          const pp = priceProblem(price, 10);
+          if (pp) return err(pp, 'price');
           S.saveAddon({ id, name: el.name.value, cat: ($('input[name=cat]:checked', card) || {}).value, price, unit: el.unit.value, blurb: el.blurb.value, active: id ? undefined : true });
           U.toast('Extra saved'); refresh(); close();
         });
@@ -1658,6 +1874,13 @@
   }
   function onChange(e) {
     const t = e.target;
+    if (t.name === 'hrs' && t.closest('.hrs-ed')) {
+      const box = t.closest('.hrs-ed');
+      box.dataset.hrs = t.value;
+      // "Morning only" on Sunday needs a morning and an evening timing.
+      const am = $('input[name=sun][value=am]', box);
+      if (t.value !== 'two' && am && am.checked) $('input[name=sun][value=same]', box).checked = true;
+    }
     if (t.dataset.act === 'planOn') { S.setPlanActive(t.dataset.id, t.checked); U.toast(t.checked ? 'Plan switched on' : 'Plan switched off. Members won’t see it.'); paint(false); }
     if (t.dataset.act === 'addonOn') { S.setAddonActive(t.dataset.id, t.checked); U.toast(t.checked ? 'Extra switched on' : 'Extra switched off. Members won’t see it.'); paint(false); }
   }
@@ -1681,22 +1904,35 @@
     if (list.length === 1) { const inp = e.target; doCheckIn(list[0].id, false, () => { inp.value = ''; ciRender(); }); }
     else if (list.length > 1) U.toast(list.length + ' people match. Tap the right one.', 'warn');
   }
+  // Each number box in Reminders and Referrals must be a whole number inside its own limits.
+  function rulesOk(f) {
+    const bad = $$('input.num', f).find((i) => { const v = i.value.trim(), n = Number(v); return !/^\d+$/.test(v) || n < +i.min || n > +i.max; });
+    if (!bad) return true;
+    const label = bad.closest('.rule') ? $('span', bad.closest('.rule')).textContent : 'This';
+    formErr(f, f.id === 'fRules' ? '#ruErr' : '#rfErr', '“' + label + '”: choose a whole number from ' + bad.min + ' to ' + bad.max + '.', bad.name);
+    return false;
+  }
   function onSubmit(e) {
     const f = e.target;
     e.preventDefault();
     if (f.id === 'wizForm') { wizSubmit(f); return; }
     if (f.id === 'fGym') {
-      const el = f.elements, err = (t) => { $('#gymErr', host).textContent = t; };
-      if (!el.name.value.trim()) return err('The gym needs a name.');
-      if (el.phone.value.trim() && !S.validPhone(el.phone.value)) return err('That phone number looks too short.');
-      if (el.upi.value.trim() && !UPI_RE.test(el.upi.value.trim())) return err('That doesn’t look like a UPI ID. It should look like name@bank.');
+      const el = f.elements, err = (t, n) => formErr(f, '#gymErr', t, n);
+      const nm = S.nameProblem(el.name.value, { empty: 'The gym needs a name.' });
+      if (nm) return err(nm, 'name');
+      // The example gym has no number; a real gym needs one for members and trial bookings.
+      if (!ex() || el.phone.value.trim()) { const ph = S.phoneProblem(el.phone.value); if (ph) return err(ph, 'phone'); }
+      if (el.upi.value.trim() && !UPI_RE.test(el.upi.value.trim())) return err('That doesn’t look like a UPI ID. It should look like name@bank.', 'upi');
+      const h = readHours(f);
+      if (h.err) return err(h.err, h.field);
       const rv = el.review.value.trim();
-      if (rv && !/^https?:\/\/[^\s/]+\.[^\s]+$/i.test(rv)) return err('The review link should start with https://');
-      S.saveGym({ name: el.name.value, area: el.area.value, phone: el.phone.value, upi: el.upi.value, open: el.open.value, close: el.close.value, review: rv });
+      if (rv && !/^https?:\/\/[^\s/]+\.[^\s]+$/i.test(rv)) return err('The review link should start with https://', 'review');
+      S.saveGym(Object.assign({ name: el.name.value, area: el.area.value, phone: el.phone.value, upi: el.upi.value, review: rv }, h));
       U.toast('Gym details saved');
       draw();
       requestAnimationFrame(() => { const c = document.getElementById('set-gym'); if (c) c.scrollIntoView({ block: 'start' }); });
     }
+    if ((f.id === 'fRefer' || f.id === 'fRules') && !rulesOk(f)) return;
     if (f.id === 'fRefer') {
       const el = f.elements;
       S.saveRules({ referDays: el.referDays.value, friendDays: el.friendDays.value });

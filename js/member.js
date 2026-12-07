@@ -52,11 +52,6 @@
   const perMonth = (d) => { const m1 = d.p.find((p) => p[1] === 1); return m1 ? m1[2] : 0; };
   const saving = (d, p) => { const b = perMonth(d); return b ? Math.max(0, b * p[1] - p[2]) : 0; };
   const mins = (s) => { const x = /^(\d{1,2}):(\d{2})$/.exec(s || ''); return x ? +x[1] * 60 + +x[2] : null; };
-  function openNow(o, c) {
-    const a = mins(o), b = mins(c), d = new Date(), n = d.getHours() * 60 + d.getMinutes();
-    if (a == null || b == null) return null;
-    return a <= b ? n >= a && n < b : n >= a || n < b;
-  }
   const hello = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
   const gymAv = (d) => '<i class="m-gym">' + esc(U.initials(d.g.n)) + '</i>';
   const gkey = (d) => d.g.k + '.' + d.m.i;
@@ -150,9 +145,11 @@
 
     out += trainHome(d) + classesToday(d) + goalHome(d);
 
-    const g = d.g, hours = g.o && g.c ? U.hm(g.o) + ' to ' + U.hm(g.c) : '', on = openNow(g.o, g.c);
+    // Opening hours: one timing, morning and evening, or 24 hours, and whether it's open right now.
+    const g = d.g, rows = U.hoursRows(g), ot = U.openText(g);
     out += '<section class="m-card gym"><div class="m-row">' + gymAv(d) + '<div><b>' + esc(g.n) + '</b>' + (g.a ? '<small>' + esc(g.a) + '</small>' : '') + '</div></div>' +
-      (hours ? '<p class="gym-hours">' + icon('clock') + '<span>Open ' + hours + '</span>' + (on == null ? '' : '<em class="' + (on ? 'open' : '') + '">' + (on ? 'Open now' : 'Closed now') + '</em>') + '</p>' : '') +
+      (rows.length ? '<div class="gym-hours">' + icon('clock') + '<dl>' + rows.map((r) => '<div><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>').join('') + '</dl>' +
+        (ot ? '<em class="' + (ot.on ? 'open' : '') + '">' + esc(ot.text) + '</em>' : '') + '</div>' : '') +
       '<div class="m-actions">' + (g.p && !preview() ? '<a class="btn" href="tel:+' + esc(g.p) + '">' + icon('phone') + ' Call</a>' : '<button class="btn" type="button" data-act="call">' + icon('phone') + ' Call</button>') +
       '<button class="btn wa" type="button" data-act="waGym">' + icon('chat') + ' WhatsApp</button></div></section>';
 

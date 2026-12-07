@@ -15,7 +15,7 @@ Everything is in simple English, and every part works on a phone.
 
 ## How it works, step by step
 
-1. **The owner sets up the gym** (about two minutes): gym name, area, phone, opening hours, plans and prices, and optionally a UPI ID and a 4-digit PIN.
+1. **The owner sets up the gym** (about two minutes): gym name, area, the gym's WhatsApp number, opening hours, plans and prices, and optionally a UPI ID and a 4-digit PIN. Opening hours can be one timing for the whole day, separate **morning and evening** timings (for example 5:30 to 11 am and 4 to 10:30 pm), or **open 24 hours**. On Sunday the gym can keep the same timings, open only in the morning, or stay closed.
 2. **The owner adds members**: name, mobile number, plan and start date, and the payment if they paid. If they paid only part, Gymora remembers the rest as **money to collect**.
 3. **Each member gets a personal link** on WhatsApp ("Send app link"). The link opens their member app. They can add it to their home screen like an app.
 4. **Check-in at the desk**: the member shows the QR pass in their app. The owner scans it with the gym phone's camera, and Gymora checks them in. Or the owner types the name, phone or member ID on the Today screen. If the member owes money or has personal training sessions, the desk sees it at check-in.
@@ -35,7 +35,7 @@ Everything is in simple English, and every part works on a phone.
 
 Everything important is editable from **Settings**, with no code:
 
-- **Gym details**: name, area, phone, UPI ID, opening hours and the gym's Google review link.
+- **Gym details**: name, area, WhatsApp number, UPI ID, opening hours (one timing, morning and evening, or 24 hours, and what happens on Sunday) and the gym's Google review link.
 - **Plans and prices**: add, edit, delete, or switch a plan off. Members already on a plan keep their dates. A new price applies from their next renewal.
 - **Extras you sell**: personal training, diet plans, supplements and more, with a price per month, per session or one time. Members see the ones switched on in the Extras tab of their app.
 - **Classes**: the class timetable (name, days, time, length and trainer). It shows on the gym page and in members' apps.
@@ -55,17 +55,25 @@ Everything important is editable from **Settings**, with no code:
 - **Expenses**: add rent, salaries, trainer pay, electricity and water, equipment, repairs and more. Money shows what's left after them, month by month.
 - **Win back old members**: members whose plan ended a while ago, with an invite message ready to send.
 - **Google reviews**: regulars who come often are suggested for a review request, with your review link in the message.
-- **The gym's own page**: plans, prices, opening hours, classes and extras on one page, with Call, WhatsApp, Directions and a form to book a free trial on WhatsApp. Share the link anywhere, or print the QR poster.
+- **The gym's own page**: plans, prices, timings (morning and evening shown separately), classes and extras on one page, with "Open now" or "Closed now", Call, WhatsApp, Directions and a form to book a free trial on WhatsApp. The trial form only offers times when the gym is open. Share the link anywhere, or print the QR poster, which shows the timings too.
 - **Enquiries and free trials**: add walk-ins and calls, reply on WhatsApp, book a trial, then mark them **Joined** (the add-member form opens already filled in) or **Not interested**.
 - **Pause a plan**: for a member who is travelling or unwell. The end date moves forward by the same number of days. Members can ask for a pause from their app.
 - **Member profile**: plan, dates, visits, payments, money to collect, training (goal, workout plan, personal training), notes, birthday and referrals.
 - **Goal calculator**: trainers can make a member's goal plan from their profile or an enquiry (**Goal plan**) and send it on WhatsApp.
 - **Refer a friend**: when a friend joins, choose **Referred by a member?** in the add-member form. Both get their free days added to their plan straight away.
 - **Undo**: check-ins, sessions and "Done" can be undone from the message at the bottom of the screen.
+- **Checks that stop mistakes** in every form:
+  - Phone boxes take only numbers. A number must be a real 10-digit mobile number that starts with 6, 7, 8 or 9 (+91 or 0 in front is fine, and a number from another country needs + and its country code). Numbers are saved in one tidy format, like 98765 43210.
+  - Names can't have numbers in them, and are saved with capital letters (rohan verma → Rohan Verma).
+  - If a number already belongs to another member or enquiry, Gymora says who, and asks before saving.
+  - Dates must make sense: no payment or bill dated in the future, no birthday that makes someone younger than 5 or older than 100, and plan dates in a sensible range.
+  - Prices and amounts must be sensible, and two plans or extras can't have the same name.
+  - Classes and free trials must be inside the gym's opening hours.
+  - Each message says exactly what to fix, and the cursor goes to that box.
 
 **For members (the member app)**
 
-- **Home**: QR check-in pass, plan dates, money left to pay (with a Pay button), today's workout, classes today, their goal, the gym's hours with "Open now", and Call or WhatsApp the gym.
+- **Home**: QR check-in pass, plan dates, money left to pay (with a Pay button), today's workout, classes today, their goal, the gym's timings (morning and evening shown separately) with "Open now · closes 11:00 am" or "Closed now · opens at 4:00 pm", and Call or WhatsApp the gym.
 - **Train**: today's workout from their plan, with each exercise to tick off and a **Workout done** button. A week view, a streak of weeks with 2 or more workouts, 8 badges to earn, personal training sessions left (with a button to book the next one), the class timetable and every day of their plan. Members can pick their own plan, or follow the one their trainer chose.
 - **My goal**: the goal calculator, weight log and progress, and **What to eat**: a sample day of Indian food (veg, egg or non-veg) sized to their calories and protein. Also **body measurements** (waist, chest, arms, hips and thighs, in cm or inches) and **progress photos** side by side.
 - **Share my progress**: makes a picture with their progress, workouts, streak and badges to post on WhatsApp status or Instagram. Only their first name is on it.

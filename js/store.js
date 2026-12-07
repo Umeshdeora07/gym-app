@@ -76,14 +76,51 @@
   const fromIso = (s) => { const x = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(s || '').trim()); return x ? new Date(+x[1], +x[2] - 1, +x[3]).getTime() : null; };
   const hhmm = (t) => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
   const digits = (s) => String(s == null ? '' : s).replace(/\D/g, '');
-  // WhatsApp and phone links want the country code; a plain 10-digit Indian number gets 91.
-  function waNum(phone) {
-    let d = digits(phone);
-    if (d.length === 11 && d[0] === '0') d = d.slice(1);
-    if (d.length === 10) d = '91' + d;
-    return d.length >= 11 && d.length <= 15 ? d : '';
+  /* Phone numbers. An Indian mobile number has 10 digits and starts with 6, 7, 8 or 9; +91, 91 or 0 in front is fine.
+     A number from another country starts with + and its country code. Letters and other signs are never allowed. */
+  function phoneInfo(p) {
+    const raw = String(p == null ? '' : p).trim();
+    if (!raw) return { ok: false, why: 'empty' };
+    if (/[^\d\s()+.-]/.test(raw) || raw.lastIndexOf('+') > 0) return { ok: false, why: 'chars' };
+    let d = digits(raw), plus = raw[0] === '+';
+    if (!plus && d.length > 11 && d.slice(0, 2) === '00') { plus = true; d = d.slice(2); }
+    if (plus && d.slice(0, 2) !== '91') return d.length >= 8 && d.length <= 15 ? { ok: true, num: d, show: raw[0] === '+' ? raw.replace(/\s+/g, ' ') : '+' + d } : { ok: false, why: 'abroad' };
+    if (plus || (d.length === 12 && d.slice(0, 2) === '91')) d = d.slice(2);
+    else if (d.length === 11 && d[0] === '0') d = d.slice(1);
+    if (d.length !== 10) return { ok: false, why: 'length' };
+    if (!/^[6-9]/.test(d)) return { ok: false, why: 'start' };
+    if (/^(\d)\1+$/.test(d)) return { ok: false, why: 'fake' };
+    return { ok: true, num: '91' + d, show: d.slice(0, 5) + ' ' + d.slice(5) };
   }
-  const validPhone = (p) => { const n = digits(p).length; return n >= 10 && n <= 15; };
+  const PHONE_WHY = {
+    empty: 'Please type the mobile number.',
+    chars: 'Use numbers only in the mobile number.',
+    length: 'A mobile number has 10 digits. Please check it.',
+    start: 'A mobile number starts with 6, 7, 8 or 9. Please check it.',
+    fake: 'That doesn’t look like a real mobile number. Please check it.',
+    abroad: 'That number isn’t complete. A number from outside India needs + and the country code.',
+  };
+  const validPhone = (p) => phoneInfo(p).ok;
+  // What's wrong with a phone number, in words, or '' if it's fine.
+  const phoneProblem = (p) => { const x = phoneInfo(p); return x.ok ? '' : PHONE_WHY[x.why]; };
+  // A good number in one tidy form ("98765 43210"). Anything else is kept as it was typed.
+  const cleanPhone = (p) => { const x = phoneInfo(p); return x.ok ? x.show : String(p == null ? '' : p).trim(); };
+  // WhatsApp and phone links want the country code: 91 for India.
+  function waNum(phone) { const x = phoneInfo(phone); return x.ok ? x.num : ''; }
+
+  /* Names. A person's name is made of letters, with spaces, dots, hyphens or apostrophes; never numbers.
+     Other names (the gym, a plan, a class) just need some letters. o: { person, optional, empty: message when empty } */
+  function nameProblem(s, o) {
+    o = o || {};
+    const v = String(s == null ? '' : s).trim();
+    if (!v) return o.optional ? '' : o.empty || 'Please type the name.';
+    if (o.person && /\d/.test(v)) return 'A name can’t have numbers in it. Please type it in letters.';
+    if (o.person && /[^\p{L}\p{M}\s.'’-]/u.test(v)) return 'Please type the name in letters only.';
+    if ((v.match(/\p{L}/gu) || []).length < (o.person ? 2 : 1)) return o.person ? 'Please type the full name.' : 'Please type the name in letters.';
+    return '';
+  }
+  // "rahul  sharma" becomes "Rahul Sharma". Capitals someone typed stay as they are.
+  const tidyName = (s) => String(s == null ? '' : s).trim().replace(/\s+/g, ' ').replace(/(^|[\s.'’-])(\p{Ll})/gu, (m, a, b) => a + b.toUpperCase());
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const int = (v) => { const n = Math.round(Number(String(v == null ? '' : v).replace(/[,\s₹]/g, ''))); return isFinite(n) ? n : NaN; };
 
@@ -117,7 +154,7 @@
   function blank() {
     return {
       v: 1, setup: false, example: false, created: Date.now(), pin: '', backupAt: null,
-      gym: { name: '', area: '', phone: '', upi: '', open: '06:00', close: '22:00', code: '', review: '' },
+      gym: { name: '', area: '', phone: '', upi: '', hrs: 'one', open: '06:00', close: '22:00', open2: '', close2: '', sun: 'same', code: '', review: '' },
       plans: clone(DEFAULT_PLANS), addons: clone(DEFAULT_ADDONS), rules: clone(DEFAULT_RULES), msgs: {},
       members: [], payments: [], leads: [], expenses: [], classes: [],
       seq: { m: 1001, r: 1, e: 1, p: 5, a: 7, x: 1, c: 1 },
@@ -128,6 +165,8 @@
   function upgrade(s) {
     const b = blank();
     s.gym = Object.assign(b.gym, s.gym || {});
+    if (!['one', 'two', '24'].includes(s.gym.hrs)) s.gym.hrs = 'one';
+    if (!['same', 'am', 'off'].includes(s.gym.sun)) s.gym.sun = 'same';
     s.rules = Object.assign(b.rules, s.rules || {});
     s.msgs = s.msgs && typeof s.msgs === 'object' ? s.msgs : {};
     ['plans', 'addons', 'members', 'payments', 'leads', 'expenses', 'classes'].forEach((k) => { if (!Array.isArray(s[k])) s[k] = k === 'plans' || k === 'addons' ? b[k] : []; });
@@ -136,6 +175,7 @@
       if (m.added == null) m.added = m.joined || m.start || Date.now();
       if (!m.planName) { const p = s.plans.find((x) => x.id === m.plan); m.planName = p ? p.name : 'Plan'; }
       ['dob', 'goal', 'notes', 'phone', 'ref', 'wo'].forEach((k) => { if (m[k] == null) m[k] = ''; });
+      m.phone = cleanPhone(m.phone);
       if (!Array.isArray(m.refs)) m.refs = [];
       m.bonus = +m.bonus || 0;
       m.body = cleanBody(m.body);
@@ -145,7 +185,8 @@
       m.ptLog = (Array.isArray(m.ptLog) ? m.ptLog : []).map(cleanPT).filter(Boolean);
       ['wb', 'asked', 'dueAsked'].forEach((k) => { if (m[k] == null) m[k] = null; });
     });
-    s.leads.forEach((l) => { if (l.ref == null) l.ref = ''; l.body = cleanBody(l.body); });
+    s.leads.forEach((l) => { if (l.ref == null) l.ref = ''; l.phone = cleanPhone(l.phone || ''); l.body = cleanBody(l.body); });
+    s.gym.phone = cleanPhone(s.gym.phone);
     s.expenses = s.expenses.filter((x) => x && x.id && isFinite(x.t)).map((x) => ({ id: x.id, t: +x.t, cat: EXP_CATS[x.cat] ? x.cat : 'other', amount: Math.max(0, int(x.amount) || 0), method: METHODS[x.method] ? x.method : 'cash', note: String(x.note || '') }));
     s.classes = s.classes.map(cleanClass).filter((c) => c && c.id);
     const num = (arr, re) => arr.reduce((mx, x) => { const n = +(re.exec(x.id || '') || [])[1]; return n > mx ? n : mx; }, 0);
@@ -390,7 +431,7 @@
     const by = o.ref ? member(o.ref) : null, R = S.rules;
     const l = o.leadId ? lead(o.leadId) : null;
     const m = {
-      id: 'M' + S.seq.m++, name: String(o.name).trim(), phone: String(o.phone || '').trim(),
+      id: 'M' + S.seq.m++, name: tidyName(o.name), phone: cleanPhone(o.phone),
       plan: p.id, planName: p.name, joined: Math.min(start, sod(Date.now())), added: Date.now(),
       start, expiry: endFor(start, p.months), visits: [],
       dob: o.dob || '', goal: o.goal || '', notes: String(o.notes || '').trim(),
@@ -420,6 +461,8 @@
     const m = member(id);
     if (!m) return null;
     ['name', 'phone', 'dob', 'goal', 'notes'].forEach((k) => { if (o[k] != null) m[k] = String(o[k]).trim(); });
+    if (o.name != null) m.name = tidyName(m.name);
+    if (o.phone != null) m.phone = cleanPhone(m.phone);
     if (o.planId && plan(o.planId)) { m.plan = o.planId; m.planName = plan(o.planId).name; }
     if (o.start != null) m.start = sod(o.start);
     if (o.expiry != null) m.expiry = sod(o.expiry);
@@ -517,7 +560,7 @@
     const m = member(id);
     if (!m) return null;
     if (m.pt) { m.ptLog.unshift(m.pt); m.ptLog = m.ptLog.slice(0, 12); }
-    m.pt = cleanPT({ n: o.n, coach: o.coach, price: o.price, share: o.share, used: [], t: Date.now() });
+    m.pt = cleanPT({ n: o.n, coach: tidyName(o.coach), price: o.price, share: o.share, used: [], t: Date.now() });
     let pay = null;
     if (o.pay) {
       const a = S.addons.find((x) => x.cat === 'training' && /personal|pt\b/i.test(x.name));
@@ -591,7 +634,7 @@
   const byTime = (a, b) => a.time.localeCompare(b.time) || a.name.localeCompare(b.name);
   const classesOn = (day, list) => (list || S.classes).filter((c) => c.days.includes(day)).sort(byTime);
   function saveClass(o) {
-    const c = cleanClass(Object.assign({}, o, { id: o.id || 'c' + S.seq.c }));
+    const c = cleanClass(Object.assign({}, o, { id: o.id || 'c' + S.seq.c, name: String(o.name || '').trim().replace(/\s+/g, ' '), coach: tidyName(o.coach) }));
     if (!c) return null;
     const i = S.classes.findIndex((x) => x.id === c.id);
     if (i >= 0) S.classes[i] = c; else { S.classes.push(c); S.seq.c++; }
@@ -647,7 +690,7 @@
 
   /* ---------- enquiries ---------- */
   function addLead(o) {
-    const l = { id: 'E' + S.seq.e++, name: String(o.name).trim(), phone: String(o.phone || '').trim(), source: o.source || 'Walk-in', note: String(o.note || '').trim(), t: Date.now(), stage: 'new', contacted: null, trialAt: null, mid: null, ref: o.ref && member(o.ref) ? o.ref : '', body: null };
+    const l = { id: 'E' + S.seq.e++, name: tidyName(o.name), phone: cleanPhone(o.phone), source: o.source || 'Walk-in', note: String(o.note || '').trim(), t: Date.now(), stage: 'new', contacted: null, trialAt: null, mid: null, ref: o.ref && member(o.ref) ? o.ref : '', body: null };
     S.leads.unshift(l);
     save(); keep();
     return l;
@@ -656,6 +699,8 @@
     const l = lead(id);
     if (!l) return null;
     ['name', 'phone', 'source', 'note'].forEach((k) => { if (o[k] != null) l[k] = String(o[k]).trim(); });
+    if (o.name != null) l.name = tidyName(l.name);
+    if (o.phone != null) l.phone = cleanPhone(l.phone);
     if (o.ref != null) l.ref = o.ref && member(o.ref) ? o.ref : '';
     save();
     return l;
@@ -670,10 +715,12 @@
     const base = String(name || 'GYM').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) || 'GYM';
     return base + Math.floor(10 + Math.random() * 90);
   }
-  // o: { gym: {name, area, phone, open, close, upi}, plans: [...], pin }
+  // o: { gym: {name, area, phone, upi, hrs, open, close, open2, close2, sun}, plans: [...], pin }
   function setup(o) {
     const s = blank();
     Object.assign(s.gym, o.gym || {});
+    s.gym.name = String(s.gym.name || '').trim().replace(/\s+/g, ' ');
+    s.gym.phone = cleanPhone(s.gym.phone);
     s.gym.code = makeCode(s.gym.name);
     if (Array.isArray(o.plans) && o.plans.length) {
       s.plans = o.plans.map((p, i) => ({ id: 'p' + (i + 1), name: String(p.name).trim(), months: Math.max(1, int(p.months) || 1), price: Math.max(0, int(p.price) || 0), active: p.active !== false }));
@@ -685,7 +732,9 @@
     save(); keep();
   }
   function saveGym(o) {
-    ['name', 'area', 'phone', 'upi', 'open', 'close', 'review'].forEach((k) => { if (o[k] != null) S.gym[k] = String(o[k]).trim(); });
+    ['name', 'area', 'phone', 'upi', 'hrs', 'open', 'close', 'open2', 'close2', 'sun', 'review'].forEach((k) => { if (o[k] != null) S.gym[k] = String(o[k]).trim(); });
+    S.gym.name = S.gym.name.replace(/\s+/g, ' ');
+    S.gym.phone = cleanPhone(S.gym.phone);
     if (!S.gym.code) S.gym.code = makeCode(S.gym.name);
     save();
   }
@@ -756,6 +805,45 @@
     try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
   }
 
+  /* ---------- opening hours ----------
+     A gym opens once a day (open to close), or in the morning and again in the evening (open–close and open2–close2),
+     or 24 hours (hrs '24'). On Sunday it keeps the same timings, opens only in the morning (sun 'am') or is closed (sun 'off').
+     Links carry the timings in short: o, c, o2, c2, h ('24') and su ('am' or 'off'). */
+  function hoursLink(g) {
+    if (g.hrs === '24') return g.sun === 'off' ? { h: '24', su: 'off' } : { h: '24' };
+    const o = { o: g.open, c: g.close };
+    if (g.hrs === 'two' && g.open2 && g.close2) { o.o2 = g.open2; o.c2 = g.close2; }
+    if (g.sun === 'off' || (g.sun === 'am' && o.o2)) o.su = g.sun;
+    return o;
+  }
+  const gymHours = () => hoursLink(S.gym);
+  const toMin = (s) => { const x = /^(\d{1,2}):(\d{2})$/.exec(s || ''); return x && +x[1] < 24 && +x[2] < 60 ? +x[1] * 60 + +x[2] : null; };
+  const fromMin = (m) => pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60);
+  // When the gym is open on a day of the week (0 is Sunday), as [from, to] in minutes after midnight.
+  // A time that ends after midnight has a "to" above 1440.
+  function slots(h, day) {
+    if (!h || (h.su === 'off' && day === 0)) return [];
+    if (h.h === '24') return [[0, 1440]];
+    const out = [], add = (a, b) => { if (a != null && b != null && a !== b) out.push([a, b < a ? b + 1440 : b]); };
+    add(toMin(h.o), toMin(h.c));
+    if (!(h.su === 'am' && day === 0)) add(toMin(h.o2), toMin(h.c2));
+    return out;
+  }
+  const hasHours = (h) => [0, 1, 2, 3, 4, 5, 6].some((d) => slots(h, d).length > 0);
+  // Is the gym open at this minute of this day? A late-night time from the day before counts too.
+  const openAt = (h, day, min) => slots(h, day).some((s) => min >= s[0] && min < s[1]) || slots(h, (day + 6) % 7).some((s) => s[1] > 1440 && min + 1440 < s[1]);
+  // Open right now? { on, until, all } while open, or { on: false, at, days } for the next opening (days from today).
+  function openInfo(h, t) {
+    if (!hasHours(h)) return null;
+    const d = new Date(t || Date.now()), day = d.getDay(), n = d.getHours() * 60 + d.getMinutes();
+    for (const s of slots(h, (day + 6) % 7)) if (s[1] > 1440 && n + 1440 < s[1]) return { on: true, until: s[1] - 1440 };
+    const today = slots(h, day);
+    for (const s of today) if (n >= s[0] && n < s[1]) return { on: true, until: s[1] % 1440, all: h.h === '24' && slots(h, (day + 1) % 7).length > 0 };
+    for (const s of today) if (s[0] > n) return { on: false, at: s[0], days: 0 };
+    for (let k = 1; k <= 7; k++) { const sl = slots(h, (day + k) % 7); if (sl.length) return { on: false, at: sl[0][0], days: k }; }
+    return null;
+  }
+
   /* ---------- the member's link ----------
      Without an online database, the member's app gets what it needs from their personal link:
      gym details, prices and their own plan dates, packed into the part of the address after #.
@@ -769,7 +857,7 @@
     const g = S.gym;
     const d = {
       v: 1, x: S.example ? 1 : 0, t: iso(Date.now()),
-      g: { n: g.name, a: g.area, p: waNum(g.phone), u: S.example ? '' : g.upi, o: g.open, c: g.close, k: g.code },
+      g: Object.assign({ n: g.name, a: g.area, p: waNum(g.phone), u: S.example ? '' : g.upi, k: g.code }, hoursLink(g)),
       m: { i: m.id, n: m.name, p: m.planName, s: iso(m.start), e: iso(m.expiry), z: fx.paused(m) ? iso(m.frozen.until) : '' },
       p: plans().filter((p) => p.price > 0).map((p) => [p.name, p.months, p.price]),
       a: addons().map((a) => [a.name, a.price, a.unit, a.cat, a.blurb || '']),
@@ -799,7 +887,7 @@
     const g = S.gym;
     const d = {
       v: 1, x: S.example ? 1 : 0, t: iso(Date.now()),
-      g: { n: g.name, a: g.area, p: waNum(g.phone), o: g.open, c: g.close, k: g.code },
+      g: Object.assign({ n: g.name, a: g.area, p: waNum(g.phone), k: g.code }, hoursLink(g)),
       p: plans().filter((p) => p.price > 0).map((p) => [p.name, p.months, p.price]),
       a: addons().map((a) => [a.name, a.price, a.unit, a.cat, a.blurb || '']),
       cl: packClasses(),
@@ -834,7 +922,7 @@
     const g = o.g && typeof o.g === 'object' ? o.g : {};
     const d = {
       v: 1, x: o.x ? 1 : 0, t: lstr(o.t, 10),
-      g: { n: lstr(g.n, 60) || 'Your gym', a: lstr(g.a, 80), p: lstr(g.p, 16).replace(/\D/g, ''), u: lstr(g.u, 60), o: lhm(g.o), c: lhm(g.c), k: lstr(g.k, 24) },
+      g: { n: lstr(g.n, 60) || 'Your gym', a: lstr(g.a, 80), p: lstr(g.p, 16).replace(/\D/g, ''), u: lstr(g.u, 60), o: lhm(g.o), c: lhm(g.c), o2: lhm(g.o2), c2: lhm(g.c2), h: g.h === '24' ? '24' : '', su: g.su === 'am' || g.su === 'off' ? g.su : '', k: lstr(g.k, 24) },
       p: larr(o.p, 12).map((p) => [lstr(p[0], 40), lnum(p[1], 1, 60), lnum(p[2], 0, 1e7)]),
       a: larr(o.a, 30).map((a) => [lstr(a[0], 40), lnum(a[1], 0, 1e7), lstr(a[2], 12), lstr(a[3], 12), lstr(a[4], 120)]),
     };
@@ -896,13 +984,14 @@
     const rnd = (a, b) => a + Math.floor(r() * (b - a + 1));
     const pick = (arr) => arr[Math.floor(r() * arr.length)];
     const now = Date.now(), today = sod(now);
-    // Morning (5:30–10:00), midday (11:00–16:30) or evening (17:00–21:30).
-    const slot = (day) => { const x = r(); return day + (x < 0.38 ? rnd(330, 600) : x < 0.5 ? rnd(660, 990) : rnd(1020, 1290)) * MIN; };
+    // The example gym opens 5:30 to 11 am and 4 to 10:30 pm, and only in the morning on Sunday.
+    // Visits: morning (5:30–10:00), late afternoon (4:00–4:50 pm) or evening (5:00–9:30 pm).
+    const slot = (day) => { const x = r(), sun = new Date(day).getDay() === 0; return day + (x < 0.38 || sun ? rnd(330, 600) : x < 0.5 ? rnd(960, 1010) : rnd(1020, 1290)) * MIN; };
     const how = () => { const x = r(); return x < 0.52 ? 'upi' : x < 0.86 ? 'cash' : x < 0.95 ? 'card' : 'bank'; };
-    const phone = () => '+91 9' + rnd(1000, 9999) + ' ' + rnd(10000, 99999);
+    const phone = () => '9' + rnd(1000, 9999) + ' ' + rnd(10000, 99999);
     const st = blank();
     Object.assign(st, { setup: true, example: true });
-    st.gym = { name: 'Iron Temple Gym', area: 'Andheri West, Mumbai', phone: '', upi: '', open: '05:30', close: '22:30', code: 'IRONTEMPLE' };
+    st.gym = { name: 'Iron Temple Gym', area: 'Andheri West, Mumbai', phone: '', upi: '', hrs: 'two', open: '05:30', close: '11:00', open2: '16:00', close2: '22:30', sun: 'am', code: 'IRONTEMPLE', review: '' };
     st.addons.forEach((a) => { a.active = true; });
     const P = st.plans, A = st.addons;
     const members = [], payments = [], used = new Set();
@@ -1010,14 +1099,16 @@
     const ld = (o) => leads.push(Object.assign({ id: 'E' + eid++, note: '', contacted: null, trialAt: null, mid: null, ref: '', body: null }, o));
     members.filter((m) => m.id !== 'M1001' && diffDays(m.joined, today) <= 45).forEach((m) => {
       const t = at(addDays(m.joined, -rnd(2, 6)), rnd(9, 20)), src = pick(SOURCES);
-      ld({ name: m.name, phone: m.phone, source: m.ref ? 'Friend' : src, ref: m.ref, t, stage: 'joined', contacted: t + 36e5, trialAt: at(addDays(sod(t), 1), pick([7, 18, 19])), mid: m.id });
+      const tday = addDays(sod(t), 1), th = pick([7, 18, 19]);
+      ld({ name: m.name, phone: m.phone, source: m.ref ? 'Friend' : src, ref: m.ref, t, stage: 'joined', contacted: t + 36e5, trialAt: at(tday, new Date(tday).getDay() === 0 ? 7 : th), mid: m.id });
     });
     [0, 0, 1, 2, 4].forEach((ago, k) => {
       const src = pick(SOURCES);
       ld({ name: newName(), phone: phone(), source: k === 2 ? 'Friend' : src, ref: k === 2 ? 'M1001' : '', t: Math.min(now - 20 * MIN, at(addDays(today, -ago), rnd(8, 21))), stage: 'new', note: k === 1 ? 'Wants evening batch' : '' });
     });
     [[0, 19], [0, 7], [1, 18], [3, 7]].forEach(([day, hour]) => {
-      const trialAt = at(addDays(today, day), hour);
+      // Sunday is morning only, so a Sunday trial is booked for 9 am.
+      const tday = addDays(today, day), trialAt = at(tday, new Date(tday).getDay() === 0 && hour > 12 ? 9 : hour);
       ld({ name: newName(), phone: phone(), source: pick(SOURCES), t: Math.min(at(addDays(today, day - rnd(1, 4)), rnd(9, 20)), now - 60 * MIN), stage: 'trial', trialAt, contacted: now - 2 * DAY });
     });
     [12, 19, 27, 38].forEach((ago) => {
@@ -1133,5 +1224,7 @@
     exportData, markBackup, importData, wipe, example, loadExample, examplePass, examplePage, subscribe,
     passData, passLink, pageData, pageLink, encode, decode, decodePage, checkinUrl, upiLink, fill, appUrl,
     sod, addDays, addMonths, endFor, diffDays, iso, fromIso, digits, waNum, validPhone, int,
+    phoneInfo, phoneProblem, cleanPhone, nameProblem, tidyName,
+    hoursLink, gymHours, toMin, fromMin, slots, hasHours, openAt, openInfo,
   };
 })();
