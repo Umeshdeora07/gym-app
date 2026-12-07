@@ -13,7 +13,7 @@
     { id: 'settings', label: 'Settings', icon: 'gear' },
   ];
   const STATUS = { active: 'Active', ending: 'Ending soon', expired: 'Expired', away: 'Not coming', paused: 'Paused' };
-  const FILTERS = [['all', 'All'], ['active', 'Active'], ['due', 'Renewal due'], ['expired', 'Expired'], ['away', 'Not coming'], ['paused', 'Paused']];
+  const FILTERS = [['all', 'All'], ['active', 'Active'], ['due', 'Renewal due'], ['expired', 'Expired'], ['away', 'Not coming'], ['paused', 'Paused'], ['owes', 'To collect']];
   const STAGES = [['new', 'New'], ['trial', 'Trial booked'], ['joined', 'Joined'], ['lost', 'Not interested']];
   const METHOD_OPTS = [['cash', 'Cash'], ['upi', 'UPI'], ['card', 'Card'], ['bank', 'Bank']];
   const MSG_INFO = [
@@ -26,9 +26,15 @@
     ['enquiry', 'Enquiry reply', 'First reply to someone who asked about joining'],
     ['trial', 'Trial booked', 'Confirms a free trial time'],
     ['refer', 'Referral thank-you', 'When a friend a member referred joins, with their free days'],
+    ['due', 'Money to collect', 'Reminds a member to pay what’s still left'],
+    ['winback', 'Invite back', 'For members whose plan ended a while ago'],
+    ['review', 'Google review', 'Asks a regular member for a review'],
+    ['ptnew', 'Training pack done', 'When a member finishes their training sessions'],
   ];
-  const VARS = { name: 'First name', gym: 'Gym name', days: 'Days since last visit', date: 'Plan end date', plan: 'Plan name', amount: 'Amount paid', item: 'What they paid for', link: 'Their app link', price: 'Lowest plan price', time: 'Trial date and time', friend: 'Friend who joined', free: 'Free days given' };
-  const MSG_VARS = { missed: ['name', 'gym', 'days', 'date'], renew: ['name', 'gym', 'plan', 'date', 'link'], welcome: ['name', 'gym', 'plan', 'date', 'link'], pass: ['name', 'gym', 'link'], receipt: ['name', 'gym', 'amount', 'item', 'date', 'link'], bday: ['name', 'gym'], enquiry: ['name', 'gym', 'price'], trial: ['name', 'gym', 'time'], refer: ['name', 'gym', 'friend', 'free', 'date', 'link'] };
+  const VARS = { name: 'First name', gym: 'Gym name', days: 'Days since last visit', date: 'Plan end date', plan: 'Plan name', amount: 'Amount paid', item: 'What they paid for', link: 'Their app link', price: 'Lowest plan price', time: 'Trial date and time', friend: 'Friend who joined', free: 'Free days given', due: 'Amount still to pay', review: 'Your Google review link', coach: 'Trainer’s name', sessions: 'Sessions in the pack' };
+  const MSG_VARS = { missed: ['name', 'gym', 'days', 'date'], renew: ['name', 'gym', 'plan', 'date', 'link'], welcome: ['name', 'gym', 'plan', 'date', 'link'], pass: ['name', 'gym', 'link'], receipt: ['name', 'gym', 'amount', 'item', 'date', 'link'], bday: ['name', 'gym'], enquiry: ['name', 'gym', 'price'], trial: ['name', 'gym', 'time'], refer: ['name', 'gym', 'friend', 'free', 'date', 'link'], due: ['name', 'gym', 'due', 'item', 'link'], winback: ['name', 'gym', 'price'], review: ['name', 'gym', 'review'], ptnew: ['name', 'gym', 'sessions', 'coach'] };
+  const EXP_OPTS = Object.keys(S.EXP_CATS).map((k) => [k, S.EXP_CATS[k]]);
+  const PT_SIZES = [8, 12, 16, 24];
   const OK = '<div class="ok-big"><svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="25"/><path d="M15 27l7 7 15-16"/></svg></div>';
 
   let host = null, sec = 'today', unlocked = false, pendingIn = null, wiz = null;
@@ -63,8 +69,36 @@
     return l < 0 ? 'Ended ' + U.rel(m.expiry) : l === 0 ? 'Ends today' : l <= 30 ? 'Ends ' + U.rel(m.expiry) : 'Valid till ' + date(m.expiry);
   }
   function vars(m, more) {
-    return Object.assign({ name: first(m.name), gym: S.state.gym.name, days: fx.absent(m), date: dateY(m.expiry), plan: m.planName, link: S.passLink(m.id), price: money(S.lowestPrice()) }, more || {});
+    return Object.assign({
+      name: first(m.name), gym: S.state.gym.name, days: fx.absent(m), date: dateY(m.expiry), plan: m.planName, link: S.passLink(m.id), price: money(S.lowestPrice()),
+      due: money(fx.due(m)), item: fx.dueFor(m), review: S.state.gym.review, coach: (m.pt && m.pt.coach) || 'your trainer', sessions: m.pt ? m.pt.n : '',
+    }, more || {});
   }
+  // Sending a message marks that follow-up as done.
+  function sent(id, k) {
+    const m = S.member(id);
+    if (!m) return;
+    if (k === 'missed') S.setContacted(id, true);
+    if (k === 'renew') S.setReminded(id);
+    if (k === 'bday') S.setWished(id, new Date(fx.nextBday(m)).getFullYear());
+    if (k === 'due') S.setDueAsked(id);
+    if (k === 'winback') S.setWinback(id);
+    if (k === 'review') S.setAsked(id);
+    if (k === 'ptnew') S.ptSeen(id);
+    refresh();
+  }
+  const ptLine = (m) => fx.ptLeft(m) + ' of ' + plural(m.pt.n, 'session') + ' left' + (m.pt.coach ? ' with ' + m.pt.coach : '');
+  // Members checked in today who have training sessions left and none marked yet.
+  const ptWaiting = (st) => st.todayLog.map((x) => x.m).filter((m, i, a) => a.indexOf(m) === i && m.pt && fx.ptLeft(m) > 0 && !fx.ptToday(m));
+  const dueChk = (id) => '<label class="check due-chk" id="' + id + '" hidden><input type="checkbox" name="due" checked><span></span></label>';
+  // "Collect the other ₹600 later": shown when less than the price is paid.
+  function dueShow(box, price, typed, on) {
+    const paid = S.int(typed);
+    box.hidden = !(on && price > 0 && String(typed).trim() !== '' && paid >= 0 && paid < price);
+    if (!box.hidden) $('span', box).innerHTML = 'Collect the other <b>' + money(price - paid) + '</b> later<small>Untick if you gave a discount</small>';
+    return box.hidden ? 0 : price - paid;
+  }
+  const dueLine = (amt, text) => '<p class="due-line">' + icon('rupee') + '<span>' + money(amt) + ' ' + text + '</span></p>';
   function sendMsg(m, key, onSend, more) {
     U.msgModal({ title: 'Message ' + first(m.name), who: m.name, phone: m.phone, num: waNumFor(m.phone), text: S.fill(key, vars(m, more)), onSend });
   }
@@ -123,7 +157,7 @@
   }
   function tabs() {
     const st = S.stats();
-    const todo = st.toCall.length + st.toRemind.length + st.toReply.length + st.trialsToday.length + st.toWish.length;
+    const todo = st.toCall.length + st.toRemind.length + st.toReply.length + st.trialsToday.length + st.toWish.length + st.toCollect.length + st.ptDone.length + ptWaiting(st).length;
     const n = { today: todo, leads: st.toReply.length };
     $$('[data-sec]', host).forEach((b) => {
       const on = b.dataset.sec === sec, e = $('.badge', b);
@@ -281,6 +315,21 @@
         st.toRemind.slice(0, 5).map((m, i) => row(m, esc(endText(m)) + ' · ' + esc(m.planName), btn('renew', 'Renew', 'refresh', 'primary') + btn('wa', 'Remind', 'chat', 'wa', ' data-msg="renew"') + btn('reminded', 'Done', 'check'), i)).join(''),
         st.toRemind.length > 5 ? 'members:due' : ''));
     }
+    if (st.toCollect.length) {
+      const sum = st.toCollect.reduce((n, m) => n + fx.due(m), 0);
+      blocks.push(todo('violet', 'Money to collect', st.toCollect.length, money(sum) + ' still to pay. Collect it at the desk, or send a friendly reminder.',
+        st.toCollect.slice(0, 5).map((m, i) => row(m, '<span class="due-t">' + money(fx.due(m)) + '</span> for ' + esc(fx.dueFor(m)), btn('collect', 'Collect', 'rupee', 'primary') + btn('wa', 'Remind', 'chat', 'wa', ' data-msg="due"') + btn('dueAsked', 'Done', 'check'), i)).join(''),
+        st.toCollect.length > 5 ? 'members:owes' : ''));
+    }
+    const ptNow = ptWaiting(st);
+    if (ptNow.length) {
+      blocks.push(todo('lime', 'Personal training today', ptNow.length, 'They checked in and have sessions left. Mark the session when it’s done.',
+        ptNow.map((m, i) => row(m, esc(ptLine(m)), btn('ptDo', 'Session done', 'check', 'primary'), i)).join(''), ''));
+    }
+    if (st.ptDone.length) {
+      blocks.push(todo('lime', 'Training packs finished', st.ptDone.length, 'Offer the next pack while they’re keen.',
+        st.ptDone.map((m, i) => row(m, esc(plural(m.pt.n, 'session') + (m.pt.coach ? ' with ' + m.pt.coach : '') + ' · last one ' + U.rel(m.pt.used[m.pt.used.length - 1])), btn('ptNew', 'New pack', 'plus', 'primary') + btn('wa', 'Offer', 'chat', 'wa', ' data-msg="ptnew"') + btn('ptSeen', 'Done', 'check'), i)).join(''), ''));
+    }
     if (st.trialsToday.length) {
       blocks.push(todo('lime', 'Free trials today', st.trialsToday.length, 'After the workout, ask how it went and offer a plan.',
         st.trialsToday.map((l, i) => leadRow(l, i, callBtn(l.phone) + btn('ljoin', 'Joined', 'userPlus', 'primary'))).join(''), ''));
@@ -296,6 +345,23 @@
     }
     if (blocks.length) out += '<div class="todo-grid">' + blocks.join('') + '</div>';
     else if (S.state.members.length) out += '<section class="card alldone">' + icon('check') + '<div><b>All done for now</b><p>Nobody to call, no plans ending and no enquiries waiting. Nice work.</p></div></section>';
+    // Not urgent: ways to grow the gym.
+    const grow = [];
+    if (st.winback.length) {
+      grow.push(todo('teal', 'Invite old members back', st.winback.length, 'Their plans ended 1 to 6 months ago. A free workout invite brings some of them back.',
+        st.winback.slice(0, 4).map((m, i) => row(m, esc('Plan ended ' + U.rel(m.expiry) + ' · ' + m.planName), btn('wa', 'Invite', 'chat', 'wa', ' data-msg="winback"') + btn('wbDone', 'Done', 'check'), i)).join(''),
+        st.winback.length > 4 ? 'members:expired' : ''));
+    }
+    if (st.toReview.length) {
+      const nr = st.toReview.length;
+      grow.push(todo('gold', 'Ask for a Google review', Math.min(3, nr), 'They come often, so they probably like the gym. Good reviews bring new members.' + (nr > 3 ? ' ' + nr + ' regulars could be asked. Start with these.' : ''),
+        st.toReview.slice(0, 3).map((m, i) => row(m, plural(fx.visitsSince(m, 30), 'visit') + ' in the last 30 days', btn('wa', 'Ask', 'star', 'wa', ' data-msg="review"') + btn('askedDone', 'Done', 'check'), i)).join(''), ''));
+    }
+    if (st.top.length >= 3) {
+      grow.push(todo('blue', 'Most regular members', Math.min(3, st.top.length), 'Most visits in the last 30 days. A quick thank-you keeps them coming.',
+        st.top.slice(0, 3).map((x, i) => row(x.m, plural(x.n, 'visit') + ' in 30 days', btn('thank', 'Thank', 'chat', 'wa', ' data-n="' + x.n + '"'), i, i === 0 ? '<span class="tag gold">' + icon('crown') + ' Top</span>' : '')).join(''), ''));
+    }
+    if (grow.length) out += '<h2 class="o-sub">When you have time</h2><div class="todo-grid">' + grow.join('') + '</div>';
     return out;
   }
   function todo(tone, title, n, hint, rows, all) {
@@ -309,6 +375,7 @@
       [true, 'Gym details, plans and prices', 'Saved. Change them any time in Settings.', ''],
       [st.members.length > 0, 'Add your members', 'Already have members? Add them with the date their current plan started.', btn('add', 'Add member', 'userPlus', 'primary')],
       [!!st.gym.upi, 'Add your UPI ID', 'So members can pay you from their app.', btn('go', 'Add UPI ID', 'wallet', 'ghost', ' data-to="settings:set-gym"')],
+      [!!st.gym.review, 'Add your Google review link', 'Gymora then tells you which happy members to ask for a review.', btn('go', 'Add link', 'star', 'ghost', ' data-to="settings:set-gym"')],
       [st.addons.some((a) => a.active), 'Switch on the extras you sell', 'Personal training, diet plans, protein. Optional.', btn('go', 'Choose extras', 'bag', 'ghost', ' data-to="settings:set-addons"')],
       [!!st.backupAt, 'Download a backup', 'Your data lives on this device. Keep a copy safe.', btn('backup', 'Download backup', 'download', 'ghost')],
     ];
@@ -329,7 +396,7 @@
     box.innerHTML = '<div class="rows">' + list.map((m, i) => {
       const inT = fx.inToday(m), stt = fx.status(m);
       const act = inT ? '<span class="in-today">' + icon('check') + ' In at ' + time(fx.last(m)) + '</span>' : btn('ci', 'Check in', 'check', stt === 'expired' ? 'ghost' : 'primary');
-      return row(m, m.id + ' · ' + esc(endText(m)), act, i, stt === 'expired' || stt === 'paused' ? tag(stt) : '');
+      return row(m, m.id + ' · ' + esc(endText(m)), act, i, (fx.due(m) > 0 ? '<span class="tag due">' + money(fx.due(m)) + ' due</span>' : '') + (stt === 'expired' || stt === 'paused' ? tag(stt) : ''));
     }).join('') + '</div>';
   }
   function doCheckIn(id, force, after) {
@@ -339,8 +406,9 @@
       else if (r.why === 'expired') expiredModal(r.m, after);
       return r;
     }
-    const id0 = r.m.id;
-    U.toast(first(r.m.name) + ' checked in' + (r.resumed != null ? ', pause ended' : '') + ' · ' + plural(r.week, 'visit') + ' this week', 'ok', { label: 'Undo', fn: () => { S.undoCheckIn(id0); refresh(); } });
+    const id0 = r.m.id, owes = fx.due(r.m);
+    const more = (owes > 0 ? ' · ' + money(owes) + ' to collect' : '') + (r.m.pt && fx.ptLeft(r.m) > 0 ? ' · PT: ' + fx.ptLeft(r.m) + ' left' : '');
+    U.toast(first(r.m.name) + ' checked in' + (r.resumed != null ? ', pause ended' : '') + ' · ' + plural(r.week, 'visit') + ' this week' + more, owes > 0 ? 'warn' : 'ok', { label: 'Undo', fn: () => { S.undoCheckIn(id0); refresh(); } });
     if (after) after(r);
     refresh();
     return r;
@@ -373,8 +441,17 @@
     if (!r.ok && r.why === 'expired') { expiredModal(m); return; }
     refresh();
     U.modal(r.ok ? 'Checked in' : 'Already in today', '<div class="ok-wrap">' + OK + '<b class="ok-t">' + esc(m.name) + '</b><p class="muted">' + m.id + ' · ' + esc(m.planName) + ' · ' + esc(endText(m)) + '</p><p class="muted">Checked in at ' + time(fx.last(m)) + '</p>' +
-      '<div class="ok-acts">' + (r.ok ? '<button class="btn ghost" type="button" id="scUndo">' + icon('undo') + ' Undo</button>' : '') + '<button class="btn primary" type="button" data-close>Done</button></div></div>',
-      (card, close) => { const u = $('#scUndo', card); if (u) u.addEventListener('click', () => { S.undoCheckIn(id); close(); refresh(); U.toast('Check-in undone'); }); }, { focus: false });
+      (fx.due(m) > 0 ? dueLine(fx.due(m), 'still to pay for ' + esc(fx.dueFor(m))) : '') +
+      '<div class="ok-acts">' + (r.ok ? '<button class="btn ghost" type="button" id="scUndo">' + icon('undo') + ' Undo</button>' : '') +
+      (fx.due(m) > 0 ? '<button class="btn" type="button" id="scCol">' + icon('rupee') + ' Collect</button>' : '') +
+      (m.pt && fx.ptLeft(m) > 0 && !fx.ptToday(m) ? '<button class="btn" type="button" id="scPt">' + icon('check') + ' PT session done</button>' : '') +
+      '<button class="btn primary" type="button" data-close>Done</button></div></div>',
+      (card, close) => {
+        const u = $('#scUndo', card), c = $('#scCol', card), pt = $('#scPt', card);
+        if (u) u.addEventListener('click', () => { S.undoCheckIn(id); close(); refresh(); U.toast('Check-in undone'); });
+        if (c) c.addEventListener('click', () => collectModal(id));
+        if (pt) pt.addEventListener('click', () => { const l = S.ptSession(id); close(); refresh(); U.toast('Session marked. ' + (l ? plural(l, 'session') + ' left' : 'That was the last one.'), 'ok', { label: 'Undo', fn: () => { S.undoPtSession(id); refresh(); } }); });
+      }, { focus: false });
   }
 
   /* ---------- Members ---------- */
@@ -385,24 +462,25 @@
       '<div class="chips" id="memChips">' + memChips() + '</div><div id="memList">' + memRows() + '</div>';
   }
   function memChips() {
-    const st = S.stats(), c = Object.assign({ due: st.ending.length }, st.counts);
-    return FILTERS.map(([k, l]) => '<button class="chip' + (vs.memF === k ? ' on' : '') + '" type="button" data-act="memF" data-f="' + k + '" aria-pressed="' + (vs.memF === k) + '">' + l + ' <span>' + c[k] + '</span></button>').join('');
+    const st = S.stats(), c = Object.assign({ due: st.ending.length, owes: st.dues.length }, st.counts);
+    return FILTERS.filter(([k]) => k !== 'owes' || c.owes || vs.memF === 'owes').map(([k, l]) => '<button class="chip' + (vs.memF === k ? ' on' : '') + '" type="button" data-act="memF" data-f="' + k + '" aria-pressed="' + (vs.memF === k) + '">' + l + ' <span>' + c[k] + '</span></button>').join('');
   }
   function memRows() {
     const all = S.state.members;
     if (!all.length) return empty('userPlus', 'No members yet. Add the people who train at your gym. Existing members can be added with the date their plan started.', btn('add', 'Add your first member', 'userPlus', 'primary'));
     let list = vs.memQ ? S.search(vs.memQ) : all.slice();
     if (vs.memF === 'due') { const due = new Set(S.stats().ending.map((m) => m.id)); list = list.filter((m) => due.has(m.id)); }
+    else if (vs.memF === 'owes') list = list.filter((m) => fx.due(m) > 0);
     else if (vs.memF !== 'all') list = list.filter((m) => fx.status(m) === vs.memF);
     if (!vs.memQ) {
-      const by = { due: (a, b) => a.expiry - b.expiry, ending: (a, b) => a.expiry - b.expiry, expired: (a, b) => b.expiry - a.expiry, away: (a, b) => fx.absent(b) - fx.absent(a) };
+      const by = { owes: (a, b) => fx.due(b) - fx.due(a), due: (a, b) => a.expiry - b.expiry, ending: (a, b) => a.expiry - b.expiry, expired: (a, b) => b.expiry - a.expiry, away: (a, b) => fx.absent(b) - fx.absent(a) };
       list.sort(by[vs.memF] || ((a, b) => a.name.localeCompare(b.name)));
     }
     if (!list.length) return empty('search', vs.memQ ? 'Nobody matches “' + esc(vs.memQ) + '”.' : 'Nobody here right now.');
     const shown = list.slice(0, vs.memN);
     return '<div class="rows">' + shown.map((m, i) => {
       const st = fx.status(m);
-      const sub = esc(m.planName) + ' · ' + esc(endText(m)) + (st === 'away' ? ' · ' + esc(lastText(m).toLowerCase()) : '');
+      const sub = esc(m.planName) + ' · ' + esc(endText(m)) + (st === 'away' ? ' · ' + esc(lastText(m).toLowerCase()) : '') + (fx.due(m) > 0 ? ' · <span class="due-t">' + money(fx.due(m)) + ' to collect</span>' : '');
       return row(m, sub, '', Math.min(i, 12), tag(st) + icon('chev', 'lrow-chev'));
     }).join('') + '</div>' + (list.length > shown.length ? '<button class="btn ghost more-btn" type="button" data-act="more">Show more (' + (list.length - shown.length) + ' left)</button>' : '');
   }
@@ -425,7 +503,7 @@
     ];
     if (m.ref) { const rb = S.member(m.ref); facts.push(['Referred by', rb ? '<button class="link" type="button" data-pa="ref">' + esc(rb.name) + '</button>' : esc(m.ref) + ' <small>No longer a member</small>']); }
     if (m.refs.length) { const days = m.refs.reduce((n, x) => n + (x.d || 0), 0); facts.push(['Friends referred', m.refs.length + (days ? ' <small>' + plural(days, 'free day') + ' earned</small>' : '')]); }
-    const gr = m.body ? CB.goal.calc(m.body) : null;
+    const gr = m.body ? CB.goal.calc(m.body) : null, wo = m.wo && CB.train.plan(m.wo);
     const inT = fx.inToday(m);
     const waKey = st === 'away' ? 'missed' : st === 'ending' || st === 'expired' ? 'renew' : 'pass';
     const body =
@@ -437,12 +515,17 @@
         (ex() || !S.waNum(m.phone) ? '<button class="btn" type="button" data-pa="nocall">' + icon('phone') + ' Call</button>' : '<a class="btn" href="tel:+' + S.waNum(m.phone) + '" data-pa="call">' + icon('phone') + ' Call</a>') +
       '</div>' +
       (fx.paused(m) ? '<div class="pf-note pz">' + icon('pause') + '<div><b>On pause till ' + dateY(m.frozen.until) + '</b><small>Checking in ends the pause early.</small></div><button class="btn sm ghost" type="button" data-pa="resume">End pause</button></div>' : '') +
+      (fx.due(m) > 0 ? '<div class="pf-note due">' + icon('rupee') + '<div><b>' + money(fx.due(m)) + ' still to pay</b><small>For ' + esc(fx.dueFor(m)) + (m.dueAsked ? ' · reminded ' + U.ago(m.dueAsked) : '') + '</small></div>' +
+        '<button class="btn sm wa" type="button" data-pa="wa" data-msg="due" aria-label="Remind on WhatsApp">' + icon('chat') + '</button><button class="btn sm primary" type="button" data-pa="collect">Collect</button></div>' : '') +
       '<dl class="facts">' + facts.map((f) => '<div><dt>' + f[0] + '</dt><dd>' + f[1] + '</dd></div>').join('') + '</dl>' +
       (m.notes ? '<p class="pf-notes">' + icon('edit') + '<span>' + esc(m.notes) + '</span></p>' : '') +
-      '<h4 class="pf-h">Member app</h4><p class="muted sm">Send ' + esc(first(m.name)) + ' a personal link with their pass, plan dates and prices. They can pay you by UPI from it.</p>' +
+      '<h4 class="pf-h">Member app</h4><p class="muted sm">Send ' + esc(first(m.name)) + ' a personal link with their pass, plan dates, workouts and prices. They can pay you by UPI from it.</p>' +
       '<div class="pf-row"><button class="btn wa sm" type="button" data-pa="link">' + icon('link') + ' Send app link</button><button class="btn ghost sm" type="button" data-pa="preview">' + icon('eye') + ' Preview their app</button></div>' +
-      '<h4 class="pf-h">Goal plan</h4><p class="muted sm">' + (gr ? esc(CB.goal.title(m.body)) + ' · ' + gr.kcal.toLocaleString('en-IN') + ' kcal and ' + gr.protein + ' g protein a day · made ' + date(S.fromIso(m.body.at)) : 'Work out the calories and protein ' + esc(first(m.name)) + ' needs each day for their goal, and when they can reach it. It shows in their app.') + '</p>' +
-      '<div class="pf-row"><button class="btn sm" type="button" data-pa="goal">' + icon('target') + ' ' + (gr ? 'Open goal plan' : 'Make a goal plan') + '</button></div>' +
+      '<h4 class="pf-h">Training</h4><div class="tr-rows">' +
+        trRow('goal', 'target', 'Goal plan', gr ? CB.goal.title(m.body) + ' · ' + gr.kcal.toLocaleString('en-IN') + ' kcal and ' + gr.protein + ' g protein a day' : 'Calories and protein for their goal, and when they can reach it', gr ? 'Open' : 'Make') +
+        trRow('wo', 'dumbbell', 'Workout plan', wo ? CB.train.planLine(wo) : 'Not chosen. They can also pick one in their app.', wo ? 'Change' : 'Choose') +
+        trRow('pt', 'user', 'Personal training', m.pt ? ptLine(m) : 'Sell a pack of sessions with a trainer', m.pt ? 'Open' : 'Start') +
+      '</div>' +
       '<h4 class="pf-h">Payments</h4>' +
       (pays.length ? '<div class="pay-list">' + pays.slice(0, 6).map(payRow).join('') + '</div>' + (pays.length > 6 ? '<p class="fine">' + (pays.length - 6) + ' older payments are in Money.</p>' : '') : '<p class="muted sm">No payments recorded yet.</p>') +
       '<div class="pf-more">' +
@@ -458,7 +541,10 @@
           case 'renew': payModal({ mid: id, kind: 'plan', back }); break;
           case 'sell': payModal({ mid: id, kind: 'addon', back }); break;
           case 'pay': payModal({ mid: id, kind: 'other', back }); break;
-          case 'wa': sendMsg(m, b.dataset.msg, () => { if (b.dataset.msg === 'missed') S.setContacted(id, true); if (b.dataset.msg === 'renew') S.setReminded(id); refresh(); }); break;
+          case 'wa': sendMsg(m, b.dataset.msg, () => sent(id, b.dataset.msg)); break;
+          case 'collect': collectModal(id, back); break;
+          case 'wo': workoutModal(id, back); break;
+          case 'pt': if (m.pt) ptModal(id, back); else ptStartModal(id, back); break;
           case 'link': sendMsg(m, 'pass'); break;
           case 'call': U.toast('Calling ' + m.name + ' · ' + m.phone); break;
           case 'nocall': U.toast(ex() ? 'Example member: there’s no real number to call' : 'No phone number saved for ' + first(m.name), 'warn'); break;
@@ -474,6 +560,7 @@
       });
     }, { focus: false, cls: 'sheet' });
   }
+  const trRow = (pa, ic, title, sub, act) => '<button class="tr-row" type="button" data-pa="' + pa + '"><i class="tr-ic">' + icon(ic) + '</i><span><b>' + title + '</b><small>' + esc(sub) + '</small></span><em>' + act + icon('chev') + '</em></button>';
   const btnP = (pa, label, ic, cls) => '<button class="btn sm ' + (cls || 'ghost') + '" type="button" data-pa="' + pa + '">' + icon(ic) + ' ' + label + '</button>';
   const payRow = (p) => '<button class="pay-row" type="button" data-pa="payEdit" data-pid="' + p.id + '"><span><b>' + esc(p.label) + '</b><small>' + dateY(p.t) + ' · ' + (S.METHODS[p.method] || p.method) + (p.note ? ' · ' + esc(p.note) : '') + '</small></span><em>' + money(p.amount) + '</em></button>';
 
@@ -521,7 +608,7 @@
         '<div class="ref-f">' + (pre.ref ? '' : '<button class="link add-ref" type="button" id="adRefOpen">' + icon('gift') + ' Referred by a member?</button>') +
           '<div class="fld" id="adRefBox"' + (pre.ref ? '' : ' hidden') + '><span>Referred by</span><div id="adRef"></div><small class="ref-note" id="adRefNote"></small></div></div>' +
         '<label class="check"><input type="checkbox" name="pay" checked><span>Record the payment now</span></label>' +
-        '<div id="adPay"><div class="two"><label class="fld"><span>Amount (₹)</span><input name="amount" inputmode="numeric" maxlength="7"></label><label class="fld"><span>Paid on</span><input type="date" name="day" value="' + S.iso(Date.now()) + '"></label></div>' +
+        '<div id="adPay"><div class="two"><label class="fld"><span>Amount (₹)</span><input name="amount" inputmode="numeric" maxlength="7"></label><label class="fld"><span>Paid on</span><input type="date" name="day" value="' + S.iso(Date.now()) + '"></label></div>' + dueChk('adDue') +
         '<div class="fld"><span>Paid by</span>' + seg('method', METHOD_OPTS, method) + '</div></div>' +
         '<p class="fine">Adding someone who joined before? Set the date their current plan started, and untick the payment if you recorded it elsewhere.</p>' +
         '<details class="more-f"><summary>More details (optional)</summary>' +
@@ -539,6 +626,7 @@
           $('#adEnd', card).innerHTML = p && s != null ? dateY(S.addDays(S.endFor(s, p.months), bonus)) + (bonus ? '<small>+' + bonus + ' free days</small>' : '') : '—';
           if (amt && p) el.amount.value = p.price;
           $('#adPay', card).hidden = !el.pay.checked;
+          dueShow($('#adDue', card), p ? p.price : 0, el.amount.value, el.pay.checked);
         };
         // Who referred them, and what each side gets.
         getRef = refPicker($('#adRef', card), pre.ref, (mid) => {
@@ -554,6 +642,7 @@
         el.start.addEventListener('input', () => upd(false));
         el.start.addEventListener('change', () => upd(false));
         el.pay.addEventListener('change', () => upd(false));
+        el.amount.addEventListener('input', () => upd(false));
         el.phone.addEventListener('input', () => { dupOk = false; $('#adGo', card).innerHTML = icon('check') + ' Add member'; });
         upd(true);
         f.addEventListener('submit', (e) => {
@@ -569,7 +658,8 @@
           if (same && !dupOk) { dupOk = true; $('#adGo', card).innerHTML = icon('check') + ' Add anyway'; return err(same.name + ' (' + same.id + ') already has this number. Check it isn’t the same person, then press Add anyway.'); }
           const day = S.fromIso(el.day.value);
           const how = ($('input[name=method]:checked', card) || {}).value || 'cash';
-          const r = S.addMember({ name, phone, planId: el.plan.value, start, pay: el.pay.checked, amount, method: how, payDay: day, dob: el.dob.value, goal: el.goal.value, notes: el.notes.value, leadId: pre.leadId, ref: getRef() });
+          const pl0 = S.plan(el.plan.value), owe = el.pay.checked && el.due.checked ? dueShow($('#adDue', card), pl0 ? pl0.price : 0, el.amount.value, true) : 0;
+          const r = S.addMember({ name, phone, planId: el.plan.value, start, pay: el.pay.checked, amount, due: owe, method: how, payDay: day, dob: el.dob.value, goal: el.goal.value, notes: el.notes.value, leadId: pre.leadId, ref: getRef() });
           if (el.pay.checked) U.setPref('paym', how);
           U.setPref('aplan', el.plan.value);
           refresh();
@@ -589,7 +679,7 @@
     return own ? own.id : pl[0].id;
   }
   function addedView(card, close, m, reward) {
-    $('.modal-body', card).innerHTML = '<div class="ok-wrap">' + OK + '<b class="ok-t">' + esc(first(m.name)) + ' is added</b><p class="muted">' + esc(m.planName) + ' plan · valid till ' + dateY(m.expiry) + (m.bonus ? ' with ' + plural(m.bonus, 'free day') : '') + ' · member ID ' + m.id + '</p>' +
+    $('.modal-body', card).innerHTML = '<div class="ok-wrap">' + OK + '<b class="ok-t">' + esc(first(m.name)) + ' is added</b><p class="muted">' + esc(m.planName) + ' plan · valid till ' + dateY(m.expiry) + (m.bonus ? ' with ' + plural(m.bonus, 'free day') : '') + ' · member ID ' + m.id + '</p>' + (fx.due(m) ? dueLine(fx.due(m), 'to collect later. It stays on Today until it’s paid.') : '') +
       (reward ? '<div class="ref-done">' + icon('gift') + '<div><b>' + esc(reward.m.name) + (reward.days ? ' gets ' + plural(reward.days, 'free day') : ' referred ' + esc(first(m.name))) + '</b><small>' + (reward.days ? 'For referring ' + esc(first(m.name)) + '. Their plan is now valid till ' + dateY(reward.m.expiry) + '.' : 'Saved on both profiles.') + '</small></div></div>' : '') +
       '<div class="ok-acts col"><button class="btn wa" type="button" data-ok="welcome">' + icon('chat') + ' Send welcome and app link</button>' +
       (reward && reward.days ? '<button class="btn wa" type="button" data-ok="thank">' + icon('gift') + ' Thank ' + esc(first(reward.m.name)) + ' on WhatsApp</button>' : '') +
@@ -742,7 +832,7 @@
           '<div class="two"><label class="fld"><span>Starts</span><input type="date" name="start"></label><div class="fld"><span>Valid till</span><b class="py-end" id="pyEnd"></b></div></div></div>' +
         '<div class="py-part" data-k="addon">' + (ad.length ? '<label class="fld"><span>Extra</span><select name="addon">' + ad.map((a) => '<option value="' + a.id + '">' + esc(a.name) + ' · ' + money(a.price) + S.UNITS[a.unit] + '</option>').join('') + '</select></label>' : '<p class="muted">No extras are switched on. Add them in Settings → Extras.</p>') + '</div>' +
         '<div class="py-part" data-k="other"><label class="fld"><span>What is it for?</span><input name="label" maxlength="60" placeholder="e.g. Locker, admission fee"></label></div>' +
-        '<div class="two"><label class="fld"><span>Amount (₹)</span><input name="amount" inputmode="numeric" maxlength="7" autocomplete="off"></label><label class="fld"><span>Paid on</span><input type="date" name="day" value="' + S.iso(Date.now()) + '"></label></div>' +
+        '<div class="two"><label class="fld"><span>Amount (₹)</span><input name="amount" inputmode="numeric" maxlength="7" autocomplete="off"></label><label class="fld"><span>Paid on</span><input type="date" name="day" value="' + S.iso(Date.now()) + '"></label></div>' + dueChk('pyDue') +
         '<div class="fld"><span>Paid by</span>' + seg('method', METHOD_OPTS, U.pref('paym', 'cash')) + '</div>' +
         '<div id="pyUpi"></div>' +
         '<label class="fld"><span>Note (optional)</span><input name="note" maxlength="120" placeholder="e.g. UPI ref 4312, discount given"></label>' +
@@ -756,7 +846,7 @@
         const method = () => ($('input[name=method]:checked', card) || {}).value || 'cash';
         const who = () => {
           const box = $('#pyWho', card), m = mid && S.member(mid);
-          if (m) box.innerHTML = '<div class="py-who">' + av(m.name) + '<span class="who"><b>' + esc(m.name) + '</b><small>' + m.id + ' · ' + esc(m.planName) + ' · ' + esc(endText(m)) + '</small></span>' + (o.mid ? '' : '<button class="link" type="button" data-py="change">Change</button>') + '</div>';
+          if (m) box.innerHTML = '<div class="py-who">' + av(m.name) + '<span class="who"><b>' + esc(m.name) + '</b><small>' + m.id + ' · ' + esc(m.planName) + ' · ' + esc(endText(m)) + (fx.due(m) > 0 ? ' · <span class="due-t">' + money(fx.due(m)) + ' to collect</span>' : '') + '</small></span>' + (o.mid ? '' : '<button class="link" type="button" data-py="change">Change</button>') + '</div>';
           else {
             box.innerHTML = '<label class="fld"><span>Who paid?</span><span class="search sm">' + icon('search') + '<input id="pyQ" type="search" placeholder="Search name, phone or ID" autocomplete="off"></span></label><div class="py-res" id="pyRes"></div>';
             $('#pyQ', card).addEventListener('input', (e) => {
@@ -770,6 +860,8 @@
           el.start.value = S.iso(m ? fx.renewStart(m) : S.sod(Date.now()));
           if (m && S.plan(m.plan) && S.plan(m.plan).active) el.plan.value = m.plan;
         };
+        // The full price of what's being paid for, to spot a part payment.
+        const priceOf = (k) => (k === 'plan' ? (S.plan(el.plan.value) || {}).price || 0 : k === 'addon' && el.addon ? (S.addon(el.addon.value) || {}).price || 0 : 0);
         const upd = (fillAmount) => {
           const k = kind();
           $$('.py-part', card).forEach((p) => { p.hidden = p.dataset.k !== k; });
@@ -783,6 +875,7 @@
           } else if (fillAmount) el.amount.value = '';
           const amt = S.int(el.amount.value) || 0;
           $('#pyGo', card).textContent = amt > 0 ? 'Save ' + money(amt) : 'Save payment';
+          dueShow($('#pyDue', card), priceOf(k), el.amount.value, true);
           const box = $('#pyUpi', card);
           if (method() !== 'upi') box.innerHTML = '';
           else if (!g.upi || ex()) box.innerHTML = '<p class="fine">' + (ex() ? 'The example gym has no UPI ID.' : 'Add your UPI ID in Settings to show a QR the member can scan to pay.') + '</p>';
@@ -809,6 +902,7 @@
           if (!(amount >= 0)) return err('Please type the amount, in rupees.');
           if (day == null) return err('Please choose the date it was paid.');
           const base = { amount, method: method(), note: el.note.value, day };
+          base.due = el.due.checked ? dueShow($('#pyDue', card), priceOf(k), el.amount.value, true) : 0;
           let pay = null;
           if (k === 'plan') {
             const s = S.fromIso(el.start.value);
@@ -824,15 +918,15 @@
           if (!pay) return err('That didn’t save. Please try again.');
           U.setPref('paym', base.method);
           refresh();
-          paidView(card, close, pay, o);
+          paidView(card, close, pay, o, k === 'other' ? 0 : base.due);
         });
       }, { focus: false });
   }
-  function paidView(card, close, pay, o) {
+  function paidView(card, close, pay, o, due) {
     const m = S.member(pay.mid);
     const line = pay.kind === 'plan' ? first(m.name) + '’s ' + m.planName + ' plan is valid till ' + dateY(m.expiry) + '.' : pay.label + ', ' + m.name + '.';
     $('#modalTitle', card).textContent = 'Payment saved';
-    $('.modal-body', card).innerHTML = '<div class="ok-wrap">' + OK + '<b class="ok-t">' + money(pay.amount) + ' saved</b><p class="muted">' + esc(line) + '</p>' +
+    $('.modal-body', card).innerHTML = '<div class="ok-wrap">' + OK + '<b class="ok-t">' + money(pay.amount) + ' saved</b><p class="muted">' + esc(line) + '</p>' + (due ? dueLine(due, 'to collect later. It stays on Today until it’s paid.') : '') +
       '<div class="ok-acts col"><button class="btn wa" type="button" data-ok="receipt">' + icon('chat') + ' Send receipt on WhatsApp</button>' +
       (o.thenCheckIn ? '<button class="btn primary" type="button" data-ok="checkin">' + icon('check') + ' Check in now</button>' : '') +
       '<button class="btn ghost" type="button" data-ok="done">Done</button></div></div>';
@@ -872,6 +966,281 @@
           done();
         });
       }, { focus: false });
+  }
+
+  /* Money still to pay: collect all of it or part of it. "Forget it" is for a discount. */
+  function collectModal(id, back) {
+    const m = S.member(id), due = m ? fx.due(m) : 0;
+    if (!m) return;
+    if (!due) { U.toast(first(m.name) + ' has nothing left to pay'); return; }
+    const g = S.state.gym, what = fx.dueFor(m);
+    U.modal('Collect from ' + first(m.name),
+      '<form class="form" id="fCol" novalidate><div class="py-who">' + av(m.name) + '<span class="who"><b>' + esc(m.name) + '</b><small>' + money(due) + ' still to pay for ' + esc(what) + '</small></span></div>' +
+        '<div class="two"><label class="fld"><span>Amount paid now (₹)</span><input name="amount" inputmode="numeric" maxlength="7" autocomplete="off" value="' + due + '"></label><label class="fld"><span>Paid on</span><input type="date" name="day" value="' + S.iso(Date.now()) + '"></label></div>' +
+        '<div class="fld"><span>Paid by</span>' + seg('method', METHOD_OPTS, U.pref('paym', 'cash')) + '</div><div id="colUpi"></div>' +
+        '<label class="fld"><span>Note (optional)</span><input name="note" maxlength="120" placeholder="e.g. UPI ref 4312"></label>' +
+        '<p class="fine" id="colLeft"></p><p class="err" id="colErr" role="alert"></p>' +
+        '<div class="modal-actions"><button class="btn ghost red-t" type="button" id="colForget">Forget it</button><button class="btn ghost" type="button" id="colBack">Cancel</button><button class="btn primary" type="submit" id="colGo">Save</button></div></form>',
+      (card, close) => {
+        const f = $('#fCol', card), el = f.elements;
+        let qrOn = false;
+        const method = () => ($('input[name=method]:checked', card) || {}).value || 'cash';
+        const upd = () => {
+          const a = S.int(el.amount.value) || 0;
+          $('#colGo', card).textContent = a > 0 ? 'Save ' + money(Math.min(a, due)) : 'Save';
+          $('#colLeft', card).textContent = a > 0 && a < due ? money(due - a) + ' will still be left to pay.' : '';
+          const box = $('#colUpi', card);
+          if (method() !== 'upi' || !g.upi || ex()) box.innerHTML = '';
+          else if (!qrOn) box.innerHTML = '<button class="btn ghost sm" type="button" id="colQr">' + icon('qr') + ' Show QR for the member to scan</button>';
+          else box.innerHTML = '<div class="upi-qr">' + U.qrSvg(S.upiLink(g.upi, g.name, a, m.id + ' balance'), 'UPI QR code') + '<small>Scan with any UPI app to pay <b>' + money(a) + '</b> to ' + esc(g.upi) + '. Save once the money reaches you.</small></div>';
+        };
+        upd();
+        el.amount.addEventListener('input', upd);
+        card.addEventListener('change', (e) => { if (e.target.name === 'method') upd(); });
+        card.addEventListener('click', (e) => { if (e.target.closest('#colQr')) { qrOn = true; upd(); } });
+        $('#colBack', card).addEventListener('click', () => { if (back) back(); else close(); });
+        $('#colForget', card).addEventListener('click', () => U.confirm({ title: 'Forget ' + money(due) + '?', text: 'Use this if you gave a discount or won’t collect it. It’s taken off ' + esc(first(m.name)) + '’s profile, and nothing is added to Money.', ok: 'Forget it', onOk: () => { S.clearDue(id); U.toast(first(m.name) + ' has nothing left to pay'); refresh(); if (back) back(); } }));
+        f.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const err = (t) => { $('#colErr', card).textContent = t; };
+          const a = S.int(el.amount.value), day = S.fromIso(el.day.value);
+          if (!(a > 0)) return err('Please type the amount paid, in rupees.');
+          if (a > due) return err('That’s more than the ' + money(due) + ' still to pay. Record anything extra with Other payment.');
+          if (day == null) return err('Please choose the date it was paid.');
+          const r = S.collectDue(id, { amount: a, method: method(), note: el.note.value, day });
+          U.setPref('paym', method());
+          refresh();
+          $('#modalTitle', card).textContent = 'Payment saved';
+          $('.modal-body', card).innerHTML = '<div class="ok-wrap">' + OK + '<b class="ok-t">' + money(r.total) + ' collected</b><p class="muted">' + esc(m.name) + ' · ' + esc(what) + '</p>' +
+            (r.left ? dueLine(r.left, 'still to pay') : '<p class="muted">Nothing left to pay.</p>') +
+            '<div class="ok-acts col"><button class="btn wa" type="button" data-ok="receipt">' + icon('chat') + ' Send receipt on WhatsApp</button><button class="btn ghost" type="button" data-ok="done">Done</button></div></div>';
+          U.burstAt($('.ok-big', card));
+          $('.modal-body', card).addEventListener('click', (ev) => {
+            const b = ev.target.closest('[data-ok]');
+            if (!b) return;
+            if (b.dataset.ok === 'receipt') sendMsg(m, 'receipt', null, { amount: money(r.total), item: 'your ' + what + ' balance' });
+            if (b.dataset.ok === 'done') { if (back) back(); else close(); }
+          });
+        });
+      }, { focus: false });
+  }
+
+  /* Personal training: a pack of sessions with a trainer. Each session is marked when it's done,
+     and the trainer's share is worked out from the sessions done in each month. */
+  function ptPrice(coach, n, mine) {
+    const k = (mine && (!coach || mine.coach === coach) ? mine : null) || S.lastPT(coach) || S.lastPT('');
+    if (k && k.n) return Math.round(k.price / k.n * n / 100) * 100;
+    const a = S.state.addons.find((x) => x.cat === 'training' && /personal|pt\b/i.test(x.name));
+    if (!a) return '';
+    return a.unit === 'session' ? a.price * n : Math.round(a.price * n / 12 / 100) * 100;
+  }
+  function ptStartModal(id, back) {
+    const m = S.member(id);
+    if (!m) return;
+    const mine = m.pt || m.ptLog[0] || null, last = mine || S.lastPT(''), names = S.coaches();
+    const n0 = last ? last.n : 12, sizes = PT_SIZES.concat(PT_SIZES.includes(n0) ? [] : [n0]).sort((a, b) => a - b);
+    const coach0 = last ? last.coach : names[0] || '';
+    U.modal((m.pt ? 'New training pack for ' : 'Personal training for ') + first(m.name),
+      '<form class="form" id="fPt" novalidate><p class="muted">One-on-one sessions with a trainer. Mark each session when it’s done. Gymora counts what’s left and works out the trainer’s share.</p>' +
+        '<div class="fld"><span>Sessions in the pack</span><div class="picks" role="radiogroup" aria-label="Sessions">' + sizes.map((n) => '<label class="pick"><input type="radio" name="n" value="' + n + '"' + (n === n0 ? ' checked' : '') + '><span>' + n + '</span></label>').join('') + '</div></div>' +
+        '<label class="fld"><span>Trainer</span><input name="coach" maxlength="30" list="ptCoaches" value="' + esc(coach0) + '" placeholder="Trainer’s name" autocomplete="off"><datalist id="ptCoaches">' + names.map((c) => '<option value="' + esc(c) + '">').join('') + '</datalist></label>' +
+        '<div class="two"><label class="fld"><span>Price of the pack (₹)</span><input name="price" inputmode="numeric" maxlength="7" autocomplete="off"></label><label class="fld"><span>Trainer’s share (%)</span><input name="share" type="number" inputmode="numeric" min="0" max="100" value="' + (last ? last.share : 50) + '"></label></div>' +
+        '<label class="check"><input type="checkbox" name="pay" checked><span>Record the payment now</span></label>' +
+        '<div id="ptPay"><div class="two"><label class="fld"><span>Amount paid (₹)</span><input name="amount" inputmode="numeric" maxlength="7" autocomplete="off"></label><label class="fld"><span>Paid on</span><input type="date" name="day" value="' + S.iso(Date.now()) + '"></label></div>' + dueChk('ptDue') +
+          '<div class="fld"><span>Paid by</span>' + seg('method', METHOD_OPTS, U.pref('paym', 'cash')) + '</div></div>' +
+        '<p class="err" id="ptErr" role="alert"></p>' +
+        '<div class="modal-actions"><button class="btn ghost" type="button" id="ptBack">Cancel</button><button class="btn primary" type="submit">' + icon('check') + ' Start the pack</button></div></form>',
+      (card, close) => {
+        const f = $('#fPt', card), el = f.elements;
+        let priceSet = false, amountSet = false;
+        const n = () => +(($('input[name=n]:checked', card) || {}).value || n0);
+        const upd = () => {
+          if (!priceSet) el.price.value = ptPrice(el.coach.value.trim(), n(), mine);
+          if (!amountSet) el.amount.value = el.price.value;
+          $('#ptPay', card).hidden = !el.pay.checked;
+          dueShow($('#ptDue', card), S.int(el.price.value) || 0, el.amount.value, el.pay.checked);
+        };
+        upd();
+        card.addEventListener('change', (e) => { if (['n', 'coach', 'pay'].includes(e.target.name)) upd(); });
+        el.price.addEventListener('input', () => { priceSet = true; upd(); });
+        el.amount.addEventListener('input', () => { amountSet = true; upd(); });
+        $('#ptBack', card).addEventListener('click', () => { if (back) back(); else close(); });
+        f.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const err = (t) => { $('#ptErr', card).textContent = t; };
+          const price = S.int(el.price.value), share = S.int(el.share.value), amount = S.int(el.amount.value), day = S.fromIso(el.day.value);
+          if (!(price >= 0)) return err('Please type the price of the pack, in rupees.');
+          if (!(share >= 0 && share <= 100)) return err('The trainer’s share should be between 0 and 100.');
+          if (el.pay.checked && !(amount >= 0)) return err('Please type the amount paid, in rupees.');
+          if (el.pay.checked && day == null) return err('Please choose the date it was paid.');
+          const due = el.pay.checked && el.due.checked ? dueShow($('#ptDue', card), price, el.amount.value, true) : 0;
+          const how = ($('input[name=method]:checked', card) || {}).value || 'cash';
+          const r = S.startPT(id, { n: n(), coach: el.coach.value, price, share, pay: el.pay.checked, amount, method: how, day, due });
+          if (!r || !r.m.pt) return err('That didn’t save. Please try again.');
+          if (el.pay.checked) U.setPref('paym', how);
+          refresh();
+          const k = r.m.pt, fn = esc(first(m.name));
+          $('#modalTitle', card).textContent = 'Training pack started';
+          $('.modal-body', card).innerHTML = '<div class="ok-wrap">' + OK + '<b class="ok-t">' + plural(k.n, 'session') + (k.coach ? ' with ' + esc(k.coach) : '') + '</b><p class="muted">Mark each session on Today or on ' + fn + '’s profile. ' + fn + ' sees the sessions left in their app.</p>' +
+            (due ? dueLine(due, 'to collect later') : '') +
+            '<div class="ok-acts col">' + (r.pay ? '<button class="btn wa" type="button" data-ok="receipt">' + icon('chat') + ' Send receipt on WhatsApp</button>' : '') +
+            (fx.inToday(r.m) && !fx.ptToday(r.m) ? '<button class="btn primary" type="button" data-ok="session">' + icon('check') + ' Mark today’s session</button>' : '') +
+            '<button class="btn ghost" type="button" data-ok="done">Done</button></div></div>';
+          U.burstAt($('.ok-big', card));
+          $('.modal-body', card).addEventListener('click', (ev) => {
+            const b = ev.target.closest('[data-ok]');
+            if (!b) return;
+            if (b.dataset.ok === 'receipt') sendMsg(r.m, 'receipt', null, { amount: money(r.pay.amount), item: r.pay.label.toLowerCase() });
+            if (b.dataset.ok === 'session') { S.ptSession(id); refresh(); U.toast('Session marked. ' + plural(fx.ptLeft(r.m), 'session') + ' left'); if (back) back(); else close(); }
+            if (b.dataset.ok === 'done') { if (back) back(); else close(); }
+          });
+        });
+      }, { focus: false });
+  }
+  function ptModal(id, back) {
+    const m = S.member(id);
+    if (!m) return;
+    if (!m.pt) { ptStartModal(id, back); return; }
+    const k = m.pt, left = fx.ptLeft(m), done = fx.ptToday(m);
+    const dots = '<div class="pt-dots" aria-hidden="true">' + Array.from({ length: k.n }, (x, i) => '<i' + (i < k.used.length ? ' class="on"' : '') + '></i>').join('') + '</div>';
+    const log = k.used.map((t, i) => '<li><span>Session ' + (i + 1) + '</span><span>' + date(t, { weekday: 'short', day: 'numeric', month: 'short' }) + '</span></li>').reverse().join('');
+    const hist = m.ptLog.map((x) => '<li><span>' + x.used.length + ' of ' + plural(x.n, 'session') + (x.coach ? ' with ' + esc(x.coach) : '') + '</span><span>' + date(x.t, { month: 'short', year: 'numeric' }) + '</span></li>').join('');
+    U.modal('Personal training · ' + first(m.name),
+      '<div class="pt-head"><b>' + (left ? plural(left, 'session') + ' left' : 'All sessions used') + '</b><small>' + k.used.length + ' of ' + k.n + ' done' + (k.coach ? ' · with ' + esc(k.coach) : '') + '</small>' + dots + '</div>' +
+      '<div class="pt-acts">' + (left ? (done ? '<span class="in-today big">' + icon('check') + ' Today’s session is marked</span><button class="btn ghost" type="button" data-pt="undo">' + icon('undo') + ' Undo</button>' : '<button class="btn primary" type="button" data-pt="do">' + icon('check') + ' Session done today</button>') : '<button class="btn primary" type="button" data-pt="new">' + icon('plus') + ' Start a new pack</button>') + '</div>' +
+      '<dl class="facts"><div><dt>Started</dt><dd>' + dateY(k.t) + '</dd></div><div><dt>Price</dt><dd>' + money(k.price) + '</dd></div><div><dt>Trainer’s share</dt><dd>' + k.share + '% <small>' + money(Math.round(k.price * k.share / 100)) + ' for the pack</small></dd></div><div><dt>Per session</dt><dd>' + money(Math.round(k.price / k.n)) + '</dd></div></dl>' +
+      (log ? '<h4 class="pf-h">Sessions done</h4><ol class="pt-log">' + log + '</ol>' : '<p class="muted sm pt-none">No sessions marked yet.</p>') +
+      (hist ? '<h4 class="pf-h">Earlier packs</h4><ul class="pt-log">' + hist + '</ul>' : '') +
+      '<div class="pf-more">' + (back ? btnP('back', 'Back', 'back') : '') + (left ? btnP('new', 'New pack', 'plus') + btnP('end', 'End this pack', 'x', 'danger') : '') + '</div>',
+      (card) => card.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-pt],[data-pa]');
+        if (!b) return;
+        const a = b.dataset.pt || b.dataset.pa;
+        if (a === 'do') {
+          const l = S.ptSession(id);
+          refresh();
+          U.toast(l ? 'Session marked. ' + plural(l, 'session') + ' left' : 'Session marked. That was the last one, so offer the next pack.', 'ok', { label: 'Undo', fn: () => { S.undoPtSession(id); refresh(); } });
+          ptModal(id, back);
+        }
+        if (a === 'undo') { S.undoPtSession(id); refresh(); U.toast('Session removed'); ptModal(id, back); }
+        if (a === 'new') ptStartModal(id, () => ptModal(id, back));
+        if (a === 'back' && back) back();
+        if (a === 'end') U.confirm({ title: 'End this pack?', text: 'The ' + plural(k.used.length, 'session') + ' done still count for the trainer’s share. The ' + plural(left, 'session') + ' left are dropped.', ok: 'End the pack', danger: true, onOk: () => { S.endPT(id); refresh(); U.toast('Pack ended'); if (back) back(); } });
+      }), { focus: false, cls: 'sheet' });
+  }
+
+  /* The workout plan a member sees in their app. */
+  const woPick = (v, name, sub, about, on) => '<label class="wo-pick"><input type="radio" name="wo" value="' + v + '"' + (on ? ' checked' : '') + '><span><b>' + esc(name) + '</b><small>' + esc(sub) + '</small>' + (about ? '<em>' + esc(about) + '</em>' : '') + '</span></label>';
+  function workoutModal(id, back) {
+    const m = S.member(id), T = CB.train;
+    if (!m) return;
+    U.modal('Workout plan for ' + first(m.name),
+      '<form class="form" id="fWo"><p class="muted">It shows in ' + esc(first(m.name)) + '’s app with each day’s exercises, and they tick off workouts as they go.</p>' +
+        '<div class="wo-picks" role="radiogroup" aria-label="Workout plan">' + T.PLANS.map((p) => woPick(p.id, p.name, p.per + ' days a week · ' + p.lvl, p.about, m.wo === p.id)).join('') +
+        woPick('', 'Let them choose', 'They pick a plan in their app', '', !m.wo) + '</div>' +
+        '<div class="modal-actions"><button class="btn ghost" type="button" id="woBack">Cancel</button><button class="btn primary" type="submit">Save</button></div></form>',
+      (card, close) => {
+        $('#woBack', card).addEventListener('click', () => { if (back) back(); else close(); });
+        $('#fWo', card).addEventListener('submit', (e) => {
+          e.preventDefault();
+          const v = ($('input[name=wo]:checked', card) || {}).value || '';
+          S.setWorkout(id, v);
+          refresh();
+          if (back) back(); else close();
+          U.toast(v ? 'Saved. Send ' + first(m.name) + ' their link to see it.' : 'Saved. ' + first(m.name) + ' can pick a plan in their app.', 'ok', { label: 'Send link', fn: () => sendMsg(m, 'pass') });
+        });
+      }, { focus: false, cls: 'sheet' });
+  }
+
+  /* Expenses: rent, salaries, bills. Money in minus these is what's left. */
+  function expenseModal(id, pre) {
+    const x = id ? S.expense(id) : Object.assign({ cat: 'rent', amount: '', method: U.pref('expm', 'cash'), note: '', t: Date.now() }, pre || {});
+    if (!x) return;
+    U.modal(id ? 'Edit expense' : 'Add an expense',
+      '<form class="form" id="fExp" novalidate>' +
+        '<div class="fld"><span>What was it for?</span><div class="picks" role="radiogroup" aria-label="Type of expense">' + EXP_OPTS.map(([k, l]) => '<label class="pick"><input type="radio" name="cat" value="' + k + '"' + (k === x.cat ? ' checked' : '') + '><span>' + esc(l) + '</span></label>').join('') + '</div></div>' +
+        '<div class="two"><label class="fld"><span>Amount (₹)</span><input name="amount" inputmode="numeric" maxlength="8" value="' + esc(x.amount) + '" autocomplete="off"></label><label class="fld"><span>Paid on</span><input type="date" name="day" value="' + S.iso(x.t) + '"></label></div>' +
+        '<div class="fld"><span>Paid by</span>' + seg('method', METHOD_OPTS, x.method) + '</div>' +
+        '<label class="fld"><span>Note (optional)</span><input name="note" maxlength="120" value="' + esc(x.note) + '" placeholder="e.g. December rent, Ravi’s salary"></label>' +
+        '<p class="err" id="exErr" role="alert"></p>' +
+        '<div class="modal-actions">' + (id ? '<button class="btn ghost red-t" type="button" id="exDel">' + icon('trash') + ' Delete</button>' : '') + '<button class="btn ghost" type="button" data-close>Cancel</button><button class="btn primary" type="submit">Save expense</button></div></form>',
+      (card, close) => {
+        const f = $('#fExp', card), el = f.elements;
+        if (id) $('#exDel', card).addEventListener('click', () => U.confirm({ title: 'Delete this expense?', text: esc(money(x.amount) + ' · ' + (S.EXP_CATS[x.cat] || x.cat) + ' · ' + dateY(x.t)), ok: 'Delete', danger: true, onOk: () => { S.deleteExpense(id); U.toast('Expense deleted'); refresh(); } }));
+        f.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const err = (t) => { $('#exErr', card).textContent = t; };
+          const amount = S.int(el.amount.value), day = S.fromIso(el.day.value);
+          if (!(amount > 0)) { el.amount.focus(); return err('Please type the amount, in rupees.'); }
+          if (day == null) return err('Please choose the date.');
+          const method = ($('input[name=method]:checked', card) || {}).value || 'cash';
+          S.saveExpense({ id, cat: ($('input[name=cat]:checked', card) || {}).value, amount, method, note: el.note.value, day });
+          U.setPref('expm', method);
+          const d = new Date(day);
+          vs.mon = d.getFullYear() * 12 + d.getMonth();
+          close();
+          refresh();
+          U.toast(id ? 'Expense updated' : 'Expense added: ' + money(amount));
+        });
+      }, { focus: false });
+  }
+
+  /* Class timetable */
+  function daysText(days) {
+    const on = S.WEEK.filter((d) => days.includes(d));
+    if (on.length === 7) return 'Every day';
+    if (on.length === 6 && !days.includes(0)) return 'Mon to Sat';
+    if (on.length === 5 && !days.includes(0) && !days.includes(6)) return 'Mon to Fri';
+    return on.map((d) => S.DAY_NAMES[d]).join(', ');
+  }
+  const classLine = (c) => daysText(c.days) + ' · ' + U.hm(c.time) + ' · ' + c.mins + ' min' + (c.coach ? ' · ' + c.coach : '');
+  function classModal(id) {
+    const c = id ? S.klass(id) : { name: '', days: [1, 3, 5], time: '07:00', mins: 45, coach: '' };
+    if (!c) return;
+    const lens = [30, 45, 60, 90].concat([30, 45, 60, 90].includes(c.mins) ? [] : [c.mins]).sort((a, b) => a - b);
+    U.modal(id ? 'Edit class' : 'Add a class',
+      '<form class="form" id="fClass" novalidate>' +
+        '<label class="fld"><span>Class name</span><input name="name" maxlength="30" value="' + esc(c.name) + '" placeholder="e.g. Zumba, Yoga, HIIT"></label>' +
+        '<div class="fld"><span>Days</span><div class="picks days">' + S.WEEK.map((d) => '<label class="pick"><input type="checkbox" name="d" value="' + d + '"' + (c.days.includes(d) ? ' checked' : '') + '><span>' + S.DAY_NAMES[d] + '</span></label>').join('') + '</div></div>' +
+        '<div class="two"><label class="fld"><span>Starts at</span><input type="time" name="time" value="' + esc(c.time) + '"></label><label class="fld"><span>Length</span><select name="mins">' + lens.map((n) => '<option value="' + n + '"' + (n === c.mins ? ' selected' : '') + '>' + n + ' min</option>').join('') + '</select></label></div>' +
+        '<label class="fld"><span>Trainer (optional)</span><input name="coach" maxlength="30" list="clCoaches" value="' + esc(c.coach) + '" autocomplete="off"><datalist id="clCoaches">' + S.coaches().map((x) => '<option value="' + esc(x) + '">').join('') + '</datalist></label>' +
+        '<p class="err" id="clErr" role="alert"></p><div class="modal-actions">' + (id ? '<button class="btn ghost red-t" type="button" id="clDel">' + icon('trash') + ' Delete</button>' : '') + '<button class="btn ghost" type="button" data-close>Cancel</button><button class="btn primary" type="submit">Save class</button></div></form>',
+      (card, close) => {
+        const f = $('#fClass', card), el = f.elements;
+        if (id) $('#clDel', card).addEventListener('click', () => U.confirm({ title: 'Delete ' + c.name + '?', text: 'It’s removed from your timetable.', ok: 'Delete class', danger: true, onOk: () => { S.deleteClass(id); U.toast('Class deleted'); refresh(); } }));
+        f.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const err = (t) => { $('#clErr', card).textContent = t; };
+          const days = $$('input[name=d]:checked', card).map((i) => +i.value);
+          if (!el.name.value.trim()) return err('Please give the class a name.');
+          if (!days.length) return err('Choose at least one day.');
+          if (!/^\d{2}:\d{2}$/.test(el.time.value)) return err('Please choose the time it starts.');
+          S.saveClass({ id, name: el.name.value, days, time: el.time.value, mins: +el.mins.value, coach: el.coach.value });
+          U.toast('Class saved');
+          close();
+          refresh();
+        });
+      }, { focus: true });
+  }
+
+  /* A poster with a QR code for the gym's page, to print and stick up at the desk. */
+  function posterModal() {
+    const g = S.state.gym, link = S.pageLink();
+    U.modal('QR poster for your gym',
+      '<p class="muted">Print it and put it up at the desk or the door. People scan it to see your plans and book a free trial. If you change prices, print a new one.</p>' +
+      '<div class="poster" id="poster"><div class="poster-in">' + (g.area ? '<small>' + esc(g.area) + '</small>' : '') + '<h2>' + esc(g.name) + '</h2><p>Scan to see our plans and prices<br>and book a free trial</p>' + U.qrSvg(link, 'QR code for ' + g.name + '’s page', 'L') +
+        '<b>' + icon('check') + ' Free trial workout</b>' + (g.open && g.close ? '<span class="poster-t">Open ' + U.hm(g.open) + ' to ' + U.hm(g.close) + '</span>' : '') + '<span class="poster-by">Made with Gymora</span></div></div>' +
+      '<p class="fine">If printing doesn’t open here, take a screenshot of the poster and print that.</p>' +
+      '<div class="modal-actions"><button class="btn ghost" type="button" data-close>Close</button><button class="btn primary" type="button" id="psPrint">' + icon('print') + ' Print</button></div>',
+      (card) => {
+        $('#psPrint', card).addEventListener('click', () => {
+          const off = () => { document.body.classList.remove('printing'); window.removeEventListener('afterprint', off); };
+          document.body.classList.add('printing');
+          window.addEventListener('afterprint', off);
+          try { window.print(); } catch (e) { off(); U.toast('Printing is blocked here. Take a screenshot instead.', 'warn'); }
+          setTimeout(off, 1500);
+        });
+      }, { focus: false, cls: 'sheet' });
   }
 
   /* ---------- Enquiries ---------- */
@@ -985,30 +1354,47 @@
   function moneyView() {
     const now = new Date(), nowK = now.getFullYear() * 12 + now.getMonth();
     if (vs.mon == null || vs.mon > nowK) vs.mon = nowK;
-    const y = Math.floor(vs.mon / 12), mo = vs.mon % 12;
-    const d = S.moneyFor(y, mo), hist = S.monthsBack(y, mo, 6);
-    const top = Math.max(1, ...hist.map((h) => h.total));
-    const label = new Date(y, mo, 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
-    const tiles = [['Collected', money(d.total), plural(d.count, 'payment')], ['Cash', money(d.by.cash), ''], ['UPI', money(d.by.upi), ''], ['Card and bank', money(d.by.card + d.by.bank), '']];
-    return head('Money', 'Every payment you record, by month', btn('pay', 'Record payment', 'plus', 'primary')) +
-      '<div class="mon-bar"><button class="icon-btn" type="button" data-act="monPrev" aria-label="Previous month">' + icon('back') + '</button><b>' + label + '</b><button class="icon-btn" type="button" data-act="monNext" aria-label="Next month"' + (vs.mon >= nowK ? ' disabled' : '') + '>' + icon('chev') + '</button></div>' +
-      '<div class="tiles">' + tiles.map((t, i) => '<div class="tile' + (i === 0 ? ' hi' : '') + '"><small>' + t[0] + '</small><b>' + t[1] + '</b>' + (t[2] ? '<em>' + t[2] + '</em>' : '') + '</div>').join('') + '</div>' +
-      '<div class="cols"><section class="card"><div class="card-h"><h3>Last 6 months</h3><small><i class="key pl"></i> Plans <i class="key ad"></i> Extras and other</small></div>' +
-        '<div class="mbars">' + hist.map((h) => { const k = h.y * 12 + h.m; return '<button class="mb' + (k === vs.mon ? ' on' : '') + '" type="button" data-act="monSel" data-k="' + k + '" aria-label="' + h.label + ': ' + money(h.total) + '"><span class="mb-v">' + U.moneyShort(h.total) + '</span><span class="mb-t"><i class="mb-bar" style="--h:' + (h.total / top * 100).toFixed(1) + '%"><i class="ad" style="--p:' + (h.total ? h.addon / h.total * 100 : 0).toFixed(1) + '%"></i></i></span><span class="mb-l">' + h.label + '</span></button>'; }).join('') + '</div></section>' +
-        '<section class="card"><div class="card-h"><h3>By type</h3></div><dl class="facts one">' +
+    const y = Math.floor(vs.mon / 12), mo = vs.mon % 12, cur = vs.mon === nowK;
+    const d = S.moneyFor(y, mo), hist = S.monthsBack(y, mo, 6), st = S.stats();
+    const top = Math.max(1, ...hist.map((h) => Math.max(h.total, h.spent)));
+    const mon = (o) => new Date(y, mo, 1).toLocaleDateString('en-IN', o);
+    const label = mon({ month: 'long', year: 'numeric' }), mName = mon({ month: 'long' });
+    const neg = d.profit < 0;
+    const tile = (tg, cls, attrs, l, v, sub) => '<' + tg + ' class="tile' + cls + '"' + attrs + '><small>' + l + '</small><b>' + v + '</b>' + (sub ? '<em>' + sub + '</em>' : '') + '</' + tg + '>';
+    const tiles = tile('div', ' hi', '', 'Money in', money(d.total), plural(d.count, 'payment')) +
+      tile('button', '', ' type="button" data-act="jump" data-to="mExp"', 'Expenses', money(d.spent), d.exList.length ? plural(d.exList.length, 'bill') : 'None added yet') +
+      tile('div', neg ? ' neg' : ' pos', '', 'Left after expenses', (neg ? '−' : '') + money(Math.abs(d.profit)), d.profit > 0 && d.total ? Math.round(d.profit / d.total * 100) + '% of money in' : '') +
+      (st.dues.length ? tile('button', ' owe', ' type="button" data-act="go" data-to="members:owes"', 'To collect now', money(st.dueTotal), plural(st.dues.length, 'member')) : tile('div', '', '', 'To collect now', money(0), 'Nobody owes you'));
+    const note = neg ? (cur ? 'Rent and salaries are usually paid early in the month, so this goes up as members pay.' : 'You spent more than you collected in ' + mName + '.') : '';
+    const cats = Object.keys(d.cats).sort((a, b) => d.cats[b] - d.cats[a]);
+    const coaches = Object.keys(d.pt).sort((a, b) => d.pt[b].amt - d.pt[a].amt);
+    return head('Money', 'What came in, what went out, and what’s left', btn('pay', 'Record payment', 'plus', 'primary') + btn('expAdd', 'Add expense', 'receipt')) +
+      '<div class="mon-bar"><button class="icon-btn" type="button" data-act="monPrev" aria-label="Previous month">' + icon('back') + '</button><b>' + label + '</b><button class="icon-btn" type="button" data-act="monNext" aria-label="Next month"' + (cur ? ' disabled' : '') + '>' + icon('chev') + '</button></div>' +
+      '<div class="tiles">' + tiles + '</div>' + (note ? '<p class="hint mon-note">' + icon('alert') + note + '</p>' : '') +
+      '<div class="cols"><section class="card"><div class="card-h"><h3>Last 6 months</h3><small><i class="key pl"></i> Plans <i class="key ad"></i> Extras and other <i class="key sp"></i> Expenses</small></div>' +
+        '<div class="mbars">' + hist.map((h) => { const k = h.y * 12 + h.m; return '<button class="mb' + (k === vs.mon ? ' on' : '') + '" type="button" data-act="monSel" data-k="' + k + '" aria-label="' + h.label + ': ' + money(h.total) + ' in, ' + money(h.spent) + ' spent"><span class="mb-v">' + U.moneyShort(h.total) + '</span><span class="mb-t"><i class="mb-bar" style="--h:' + (h.total / top * 100).toFixed(1) + '%"><i class="ad" style="--p:' + (h.total ? h.addon / h.total * 100 : 0).toFixed(1) + '%"></i></i>' + (h.spent ? '<i class="mb-sp" style="--s:' + (h.spent / top * 100).toFixed(1) + '%"></i>' : '') + '</span><span class="mb-l">' + h.label + '</span></button>'; }).join('') + '</div></section>' +
+        '<section class="card"><div class="card-h"><h3>Money in, by type</h3></div><dl class="facts one">' +
           '<div><dt>Plans</dt><dd>' + money(d.kinds.plan) + '</dd></div><div><dt>Extras</dt><dd>' + money(d.kinds.addon) + '</dd></div><div><dt>Other</dt><dd>' + money(d.kinds.other) + '</dd></div></dl>' +
-          (d.count ? '<button class="btn ghost sm" type="button" data-act="csv">' + icon('download') + ' Download ' + new Date(y, mo, 1).toLocaleDateString('en-IN', { month: 'short' }) + ' as a spreadsheet</button>' : '') + '</section></div>' +
-      '<section class="card"><div class="card-h"><h3>Payments in ' + new Date(y, mo, 1).toLocaleDateString('en-IN', { month: 'long' }) + '</h3><small>Tap one to change or delete it</small></div>' +
+          '<div class="card-h"><h3>Paid by</h3></div><dl class="facts one">' + ['cash', 'upi', 'card', 'bank'].map((k) => '<div><dt>' + S.METHODS[k] + '</dt><dd>' + money(d.by[k] || 0) + '</dd></div>').join('') + '</dl>' +
+          (d.count || d.exList.length ? '<button class="btn ghost sm" type="button" data-act="csv">' + icon('download') + ' Download ' + mon({ month: 'short' }) + ' as a spreadsheet</button>' : '') + '</section></div>' +
+      '<section class="card" id="mExp"><div class="card-h"><h3>Expenses in ' + mName + '</h3>' + (d.exList.length ? btn('expAdd', 'Add expense', 'plus') : '') + '</div>' +
+        (d.exList.length ? '<div class="ex-cats">' + cats.map((c) => '<div class="ex-cat"><span>' + esc(S.EXP_CATS[c] || c) + '</span><i style="--p:' + (d.cats[c] / d.spent * 100).toFixed(1) + '%"></i><b>' + money(d.cats[c]) + '</b></div>').join('') + '</div>' +
+          '<div class="pay-list">' + d.exList.map((x) => '<button class="pay-row" type="button" data-act="expEdit" data-xid="' + x.id + '"><span><b>' + esc(S.EXP_CATS[x.cat] || x.cat) + '</b><small>' + (x.note ? esc(x.note) + ' · ' : '') + date(x.t) + ' · ' + (S.METHODS[x.method] || x.method) + '</small></span><em class="out">−' + money(x.amount) + '</em></button>').join('') + '</div>'
+          : empty('receipt', 'Add rent, salaries, electricity and other bills to see what’s really left each month.', btn('expAdd', 'Add an expense', 'plus', 'primary'))) + '</section>' +
+      (coaches.length ? '<section class="card"><div class="card-h"><h3>Trainers’ share for ' + mName + '</h3></div><p class="hint">From the personal training sessions marked in ' + mName + ', at each trainer’s share. When you pay them, add it as an expense.</p>' +
+        '<div class="pay-list">' + coaches.map((c) => '<div class="share-row"><span><b>' + esc(c) + '</b><small>' + plural(d.pt[c].n, 'session') + '</small></span><em>' + money(d.pt[c].amt) + '</em>' + btn('ptExp', 'Add as expense', 'plus', 'ghost', ' data-coach="' + esc(c) + '" data-amt="' + d.pt[c].amt + '" data-n="' + d.pt[c].n + '"') + '</div>').join('') + '</div></section>' : '') +
+      '<section class="card"><div class="card-h"><h3>Payments in ' + mName + '</h3><small>Tap one to change or delete it</small></div>' +
         (d.list.length ? '<div class="pay-list">' + d.list.map((p) => '<button class="pay-row" type="button" data-act="payEdit" data-pid="' + p.id + '"><span><b>' + esc(p.name || '—') + '</b><small>' + esc(p.label) + ' · ' + date(p.t) + ' · ' + (S.METHODS[p.method] || p.method) + '</small></span><em>' + money(p.amount) + '</em></button>').join('') + '</div>'
-          : empty('wallet', 'No payments recorded in ' + label + '.', vs.mon === nowK ? btn('pay', 'Record a payment', 'plus', 'primary') : '')) + '</section>';
+          : empty('wallet', 'No payments recorded in ' + label + '.', cur ? btn('pay', 'Record a payment', 'plus', 'primary') : '')) + '</section>';
   }
 
   /* ---------- Settings ---------- */
   function settingsView() {
     const st = S.state, g = st.gym, R = st.rules;
-    const jump = [['set-gym', 'Gym'], ['set-plans', 'Plans'], ['set-addons', 'Extras'], ['set-rules', 'Reminders'], ['set-refer', 'Referrals'], ['set-msgs', 'Messages'], ['set-pin', 'PIN'], ['set-backup', 'Backup']];
+    const jump = [['set-gym', 'Gym'], ['set-plans', 'Plans'], ['set-addons', 'Extras'], ['set-classes', 'Classes'], ['set-page', 'Gym page'], ['set-rules', 'Reminders'], ['set-refer', 'Referrals'], ['set-msgs', 'Messages'], ['set-pin', 'PIN'], ['set-backup', 'Backup']];
     const planRows = S.plans(true).map((p) => setRow(p.name, plural(p.months, 'month') + ' · ' + money(p.price) + (S.saving(p) ? ' · saves ' + money(S.saving(p)) : ''), 'plan', p.id, p.active)).join('');
     const addonRows = st.addons.map((a) => setRow(a.name, S.CATS[a.cat] + ' · ' + money(a.price) + S.UNITS[a.unit], 'addon', a.id, a.active)).join('');
+    const classRows = st.classes.slice().sort((a, b) => a.time.localeCompare(b.time) || a.name.localeCompare(b.name)).map((c) => '<button class="set-row btn-row" type="button" data-act="classEdit" data-id="' + c.id + '"><span class="set-main"><b>' + esc(c.name) + '</b><small>' + esc(classLine(c)) + '</small></span>' + icon('chev') + '</button>').join('');
     const num = (n, v, lo, hi) => '<input class="num" name="' + n + '" type="number" inputmode="numeric" min="' + lo + '" max="' + hi + '" value="' + v + '">';
     return head('Settings', 'Your gym, prices and reminders. Members see new prices the next time you send them their link.') +
       '<nav class="chips jump" aria-label="Settings sections">' + jump.map((j) => '<button class="chip" type="button" data-act="jump" data-to="' + j[0] + '">' + j[1] + '</button>').join('') + '</nav>' +
@@ -1016,11 +1402,18 @@
         '<form class="form" id="fGym" novalidate><div class="two"><label class="fld"><span>Gym name</span><input name="name" maxlength="60" value="' + esc(g.name) + '"></label><label class="fld"><span>Area or address</span><input name="area" maxlength="80" value="' + esc(g.area) + '"></label></div>' +
         '<div class="two"><label class="fld"><span>Phone / WhatsApp</span><input name="phone" type="tel" inputmode="tel" maxlength="16" value="' + esc(g.phone) + '"></label><label class="fld"><span>UPI ID for payments</span><input name="upi" maxlength="60" value="' + esc(g.upi) + '" placeholder="e.g. irontemple@okaxis" autocapitalize="off" spellcheck="false"></label></div>' +
         '<div class="two"><label class="fld"><span>Opens at</span><input name="open" type="time" value="' + esc(g.open) + '"></label><label class="fld"><span>Closes at</span><input name="close" type="time" value="' + esc(g.close) + '"></label></div>' +
+        '<label class="fld"><span>Google review link (optional)</span><input name="review" type="url" maxlength="300" value="' + esc(g.review || '') + '" placeholder="https://g.page/r/…/review" autocapitalize="off" spellcheck="false"></label>' +
+        '<p class="fine fld-note">In Google Maps, open your gym’s listing and tap “Ask for reviews” to copy this link. Gymora then tells you which happy members to ask.</p>' +
         '<p class="err" id="gymErr" role="alert"></p><div class="form-foot"><button class="btn primary" type="submit">Save gym details</button></div></form>') +
       setCard('set-plans', 'Plans and prices', 'Switch a plan off to stop offering it. Members already on it keep their dates.',
         '<div class="set-list">' + (planRows || '<p class="muted">No plans yet.</p>') + '</div><button class="btn ghost sm" type="button" data-act="planEdit">' + icon('plus') + ' Add a plan</button>') +
       setCard('set-addons', 'Extras you sell', 'Personal training, diet plans, supplements and more. Members see the ones switched on in their app.',
         '<div class="set-list">' + (addonRows || '<p class="muted">No extras yet.</p>') + '</div><button class="btn ghost sm" type="button" data-act="addonEdit">' + icon('plus') + ' Add an extra</button>') +
+      setCard('set-classes', 'Class timetable', 'Group classes like Zumba, yoga or HIIT. Members see them in their app, and they show on your gym’s page.',
+        '<div class="set-list">' + (classRows || '<p class="muted">No classes yet.</p>') + '</div><button class="btn ghost sm" type="button" data-act="classEdit">' + icon('plus') + ' Add a class</button>') +
+      setCard('set-page', 'Your gym’s page', 'A web page for your gym with plans, prices, timings and classes, and a button to book a free trial on WhatsApp. Put the link in your Instagram bio, your Google listing and your WhatsApp status.',
+        '<div class="row-btns">' + btn('pageOpen', 'Open your page', 'eye', 'primary') + btn('pageCopy', 'Copy link', 'link') + btn('pageWa', 'Share on WhatsApp', 'chat', 'wa') + btn('pagePoster', 'QR poster', 'qr') + '</div>' +
+        '<p class="fine">The link carries your prices and timings. After you change them, share the new link.</p>') +
       setCard('set-rules', 'Reminders and rules', 'When Gymora asks you to follow up.',
         '<form class="form" id="fRules" novalidate>' +
         '<label class="rule"><span>Ask me to call a member after</span>' + num('awayDays', R.awayDays, 3, 60) + '<span>days without a visit</span></label>' +
@@ -1033,16 +1426,25 @@
         '<label class="rule"><span>The member who referred gets</span>' + num('referDays', R.referDays, 0, 60) + '<span>free days on their plan</span></label>' +
         '<label class="rule"><span>The friend who joins gets</span>' + num('friendDays', R.friendDays, 0, 60) + '<span>free days on their first plan</span></label>' +
         '<div class="form-foot"><button class="btn primary" type="submit">Save referral rewards</button></div></form>') +
-      setCard('set-msgs', 'WhatsApp messages', 'The messages Gymora writes for you. Change them to your own words, or write them in Hindi.',
+      setCard('set-msgs', 'WhatsApp messages', 'The messages Gymora writes for you. Change them to your own words.',
         '<div class="set-list">' + MSG_INFO.map((x) => '<button class="set-row btn-row" type="button" data-act="msgEdit" data-k="' + x[0] + '"><span class="set-main"><b>' + x[1] + (st.msgs[x[0]] ? ' <em class="tag active">Edited</em>' : '') + '</b><small>' + esc(S.msg(x[0])) + '</small></span>' + icon('chev') + '</button>').join('') + '</div>') +
       setCard('set-pin', 'PIN lock', st.pin ? 'On. The app asks for the PIN when it’s opened in a new tab or window.' : 'Off. Set a PIN if staff or members can see this device.',
         '<div class="row-btns">' + (st.pin ? btn('pinSet', 'Change PIN', 'lock') + btn('pinOff', 'Turn off', 'x') + btn('lock', 'Lock now', 'lock') : btn('pinSet', 'Set a PIN', 'lock', 'primary')) + '</div>') +
       setCard('set-backup', 'Backup', 'Everything is saved in this browser on this device. Download a backup every week and keep it somewhere safe, like your email or Google Drive. Restore it to move to a new phone or laptop.',
         '<p class="muted sm">Last backup: <b>' + (st.backupAt ? dateY(st.backupAt) + ' (' + U.ago(st.backupAt) + ')' : 'never') + '</b>' + (S.storageOk ? '' : ' · <span class="red-t">This browser isn’t saving data. Use a normal window, not a private one.</span>') + '</p>' +
         '<div class="row-btns">' + btn('backup', 'Download backup', 'download', 'primary') + btn('restore', 'Restore from a file', 'upload') + '</div>') +
-      setCard('set-app', 'Use it like an app', 'Add Gymora to your home screen. In Chrome, tap the ⋮ menu and choose “Add to Home screen”. On an iPhone, tap Share, then “Add to Home Screen”.', '') +
+      appCard() +
       setCard('set-danger', ex() ? 'Leave the example gym' : 'Start again', ex() ? 'Remove the example gym and set up your own.' : 'Delete every member, payment and setting on this device. Download a backup first if you might need it.',
         '<div class="row-btns">' + (ex() ? btn('leaveExample', 'Set up my own gym', 'arrow', 'primary') : btn('wipe', 'Delete all data on this device', 'trash', 'danger')) + '</div>');
+  }
+  // Installing Gymora on this phone or laptop.
+  function appCard() {
+    const I = U.install, off = 'serviceWorker' in navigator && navigator.serviceWorker.controller ? ' and works without internet' : '';
+    if (I.installed()) return setCard('set-app', 'Use it like an app', 'Gymora is open as an app on this device' + (off ? off.replace(' and', ', and it') : '') + '.', '');
+    const how = I.can() ? 'Install Gymora on this device. It opens from your home screen like an app' + off + '.' :
+      I.ios() ? 'On an iPhone or iPad, tap the Share button in Safari, then “Add to Home Screen”. It then opens like an app' + off + '.' :
+      'In Chrome, tap the ⋮ menu and choose “Install app” or “Add to Home screen”. It then opens like an app' + off + '.';
+    return setCard('set-app', 'Use it like an app', how, I.can() ? '<div class="row-btns">' + btn('install', 'Install Gymora', 'download', 'primary') + '</div>' : '');
   }
   const setCard = (id, title, sub, body) => '<section class="card set" id="' + id + '"><div class="set-h"><h3>' + title + '</h3><p>' + sub + '</p></div>' + body + '</section>';
   function setRow(name, sub, kind, id, on) {
@@ -1095,7 +1497,7 @@
   function msgEditModal(k) {
     const info = MSG_INFO.find((x) => x[0] === k);
     const g = S.state.gym;
-    const sample = { name: 'Aarav', gym: g.name, days: S.state.rules.awayDays + 2, date: dateY(S.addDays(Date.now(), 40)), plan: (S.plans()[0] || { name: 'Monthly' }).name, amount: money(3300), item: 'Quarterly plan', link: S.appUrl() + '#pass=…', price: money(S.lowestPrice()), time: date(S.addDays(Date.now(), 1), { weekday: 'short', day: 'numeric', month: 'short' }) + ', 6:00 pm', friend: 'Rahul', free: S.state.rules.referDays || 7 };
+    const sample = { due: money(1500), review: g.review || 'https://g.page/r/your-gym/review', coach: 'Ravi', sessions: 12, name: 'Aarav', gym: g.name, days: S.state.rules.awayDays + 2, date: dateY(S.addDays(Date.now(), 40)), plan: (S.plans()[0] || { name: 'Monthly' }).name, amount: money(3300), item: 'Quarterly plan', link: S.appUrl() + '#pass=…', price: money(S.lowestPrice()), time: date(S.addDays(Date.now(), 1), { weekday: 'short', day: 'numeric', month: 'short' }) + ', 6:00 pm', friend: 'Rahul', free: S.state.rules.referDays || 7 };
     U.modal(info[1] + ' message',
       '<p class="muted">' + info[2] + '. Words in {curly brackets} are filled in for each person. Tap one to add it.</p>' +
       '<textarea id="meText" rows="5" maxlength="700">' + esc(S.msg(k)) + '</textarea>' +
@@ -1197,17 +1599,16 @@
       case 'call': { const who = m || l; if (who) U.toast('Calling ' + who.name + ' · ' + who.phone); if (l) { S.leadContacted(lid); refresh(); } break; }
       case 'exCall': U.toast('This is the example gym, so there’s no real number to call', 'warn'); break;
       case 'noPhone': U.toast('No phone number saved', 'warn'); break;
-      case 'wa': {
-        if (!m) break;
-        const k = b.dataset.msg;
-        sendMsg(m, k, () => {
-          if (k === 'missed') S.setContacted(mid, true);
-          if (k === 'renew') S.setReminded(mid);
-          if (k === 'bday') S.setWished(mid, new Date(fx.nextBday(m)).getFullYear());
-          refresh();
-        });
-        break;
-      }
+      case 'wa': if (m) sendMsg(m, b.dataset.msg, () => sent(mid, b.dataset.msg)); break;
+      case 'thank': if (m) U.msgModal({ title: 'Thank ' + first(m.name), who: m.name, phone: m.phone, num: waNumFor(m.phone), text: 'Hi ' + first(m.name) + ', you’ve come to ' + S.state.gym.name + ' ' + b.dataset.n + ' times in the last 30 days. That’s one of the best in the whole gym. Thank you, and keep it up!' }); break;
+      // money to collect, training, growth
+      case 'collect': if (m) collectModal(mid); break;
+      case 'dueAsked': S.setDueAsked(mid); U.toast('Marked as asked. It comes back in 3 days if it’s still not paid.', 'ok', { label: 'Undo', fn: () => { S.setDueAsked(mid, false); refresh(); } }); refresh(); break;
+      case 'ptDo': { if (!m) break; const left = S.ptSession(mid); refresh(); U.toast(first(m.name) + '’s session is marked. ' + (left ? plural(left, 'session') + ' left' : 'That was the last one.'), 'ok', { label: 'Undo', fn: () => { S.undoPtSession(mid); refresh(); } }); break; }
+      case 'ptNew': if (m) ptStartModal(mid); break;
+      case 'ptSeen': S.ptSeen(mid); U.toast('Done', 'ok', { label: 'Undo', fn: () => { S.ptSeen(mid, false); refresh(); } }); refresh(); break;
+      case 'wbDone': S.setWinback(mid); U.toast(first(m.name) + ' won’t show here for 2 months', 'ok', { label: 'Undo', fn: () => { S.setWinback(mid, false); refresh(); } }); refresh(); break;
+      case 'askedDone': S.setAsked(mid); U.toast('Marked as asked', 'ok', { label: 'Undo', fn: () => { S.setAsked(mid, false); refresh(); } }); refresh(); break;
       case 'called': S.setContacted(mid, true); U.toast(first(m.name) + ' marked as called', 'ok', { label: 'Undo', fn: () => { S.setContacted(mid, false); refresh(); } }); refresh(); break;
       case 'reminded': S.setReminded(mid); U.toast(first(m.name) + ' marked as reminded', 'ok', { label: 'Undo', fn: () => { S.setReminded(mid, false); refresh(); } }); refresh(); break;
       case 'renew': payModal({ mid, kind: 'plan' }); break;
@@ -1225,6 +1626,9 @@
       // money
       case 'pay': payModal({ kind: 'plan' }); break;
       case 'payEdit': payEditModal(b.dataset.pid); break;
+      case 'expAdd': expenseModal(); break;
+      case 'expEdit': expenseModal(b.dataset.xid); break;
+      case 'ptExp': expenseModal(null, { cat: 'trainer', amount: +b.dataset.amt, note: b.dataset.coach + ', ' + plural(+b.dataset.n, 'session') }); break;
       case 'monPrev': vs.mon--; paint(false); break;
       case 'monNext': vs.mon++; paint(false); break;
       case 'monSel': vs.mon = +b.dataset.k; paint(false); break;
@@ -1238,6 +1642,12 @@
       case 'planEdit': planEditModal(b.dataset.id); break;
       case 'addonEdit': addonEditModal(b.dataset.id); break;
       case 'msgEdit': msgEditModal(b.dataset.k); break;
+      case 'classEdit': classModal(b.dataset.id); break;
+      case 'pageOpen': location.hash = '#gym=' + S.encode(S.pageData()); break;
+      case 'pageCopy': U.copy(S.pageLink(), 'Page link'); break;
+      case 'pageWa': U.msgModal({ title: 'Share your gym’s page', text: S.state.gym.name + (S.state.gym.area ? ', ' + S.state.gym.area : '') + ': plans, prices, timings and a free trial. Have a look: ' + S.pageLink(), note: 'Opens WhatsApp. Choose a chat, a group or your status.' }); break;
+      case 'pagePoster': posterModal(); break;
+      case 'install': U.install.run().then((ok) => { if (!ok) U.toast('Not installed. You can do it later from Settings.', 'warn'); paint(false); }); break;
       case 'pinSet': pinModal(); break;
       case 'pinOff': U.confirm({ title: 'Turn off the PIN?', text: 'Anyone with this device can then open the app.', ok: 'Turn off', onOk: () => { S.setPin(''); U.toast('PIN turned off'); draw(); } }); break;
       case 'backup': backup(); break;
@@ -1280,7 +1690,9 @@
       if (!el.name.value.trim()) return err('The gym needs a name.');
       if (el.phone.value.trim() && !S.validPhone(el.phone.value)) return err('That phone number looks too short.');
       if (el.upi.value.trim() && !UPI_RE.test(el.upi.value.trim())) return err('That doesn’t look like a UPI ID. It should look like name@bank.');
-      S.saveGym({ name: el.name.value, area: el.area.value, phone: el.phone.value, upi: el.upi.value, open: el.open.value, close: el.close.value });
+      const rv = el.review.value.trim();
+      if (rv && !/^https?:\/\/[^\s/]+\.[^\s]+$/i.test(rv)) return err('The review link should start with https://');
+      S.saveGym({ name: el.name.value, area: el.area.value, phone: el.phone.value, upi: el.upi.value, open: el.open.value, close: el.close.value, review: rv });
       U.toast('Gym details saved');
       draw();
       requestAnimationFrame(() => { const c = document.getElementById('set-gym'); if (c) c.scrollIntoView({ block: 'start' }); });
@@ -1314,7 +1726,9 @@
     draw();
     // Another tab changed the data: redraw, unless a form is open here.
     const off = S.subscribe(() => { if (!U.modalOpen()) draw(); });
-    return () => { off(); host = null; };
+    const onInstall = () => { if (host && sec === 'settings' && !U.modalOpen()) paint(false); };
+    document.addEventListener('gymora-installable', onInstall);
+    return () => { off(); document.removeEventListener('gymora-installable', onInstall); host = null; };
   }
 
   CB.owner = { render, queueCheckin };

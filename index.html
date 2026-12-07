@@ -7,12 +7,20 @@
 <meta name="description" content="Gymora shows gym owners who stopped coming, whose plan is ending and who asked about joining. Check-ins, renewals, UPI payments and a member app, from one link.">
 <meta name="theme-color" content="#0c0c0e">
 <meta name="apple-mobile-web-app-title" content="Gymora">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'%3E%3Crect width='34' height='34' rx='10' fill='%23ff4136'/%3E%3Cpath d='M6 18h6l3-7 4 13 3-6h6' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="css/style.css">
-<script>document.documentElement.className = 'js';</script>
+<script>
+document.documentElement.className = 'js';
+// The app manifest (for "Add to Home screen") only works on a web address, not on a file opened from a computer.
+if (/^https?:$/.test(location.protocol)) { var mf = document.createElement('link'); mf.rel = 'manifest'; mf.href = 'manifest.webmanifest'; document.head.appendChild(mf); }
+</script>
 </head>
 <body>
 <div class="prog" id="prog"></div>
@@ -45,9 +53,11 @@
 <script src="js/store.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/goal.js"></script>
+<script src="js/train.js"></script>
 <script src="js/home.js"></script>
 <script src="js/owner.js"></script>
 <script src="js/member.js"></script>
+<script src="js/page.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

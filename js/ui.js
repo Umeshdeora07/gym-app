@@ -93,6 +93,12 @@
     undo: '<path d="M8.5 5.5 4 10l4.5 4.5"/><path d="M4 10h10a5 5 0 0 1 0 10h-3"/>',
     wallet: '<path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3"/><rect x="4" y="8" width="16" height="11.5" rx="2"/><path d="M16 13.75h.01"/>',
     target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12h.01"/>',
+    camera: '<path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2.3l1.4-2h5.6l1.4 2h2.3A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="13" r="3.5"/>',
+    ruler: '<path d="M3.5 15.5 15.5 3.5l5 5-12 12z"/><path d="M7 12l2 2M10 9l2 2M13 6l2 2"/>',
+    globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.6 3.7 5.4 3.7 8.5s-1.2 5.9-3.7 8.5c-2.5-2.6-3.7-5.4-3.7-8.5s1.2-5.9 3.7-8.5z"/>',
+    print: '<path d="M7 9V4h10v5M7 17H5a1.5 1.5 0 0 1-1.5-1.5v-5A1.5 1.5 0 0 1 5 9h14a1.5 1.5 0 0 1 1.5 1.5v5A1.5 1.5 0 0 1 19 17h-2"/><path d="M7 14h10v6H7z"/>',
+    map: '<path d="M9 4.5 3.5 6.5v13l5.5-2 6 2 5.5-2v-13l-5.5 2z"/><path d="M9 4.5v13M15 6.5v13"/>',
+    receipt: '<path d="M6 3.5h12v17l-2.5-1.5-2 1.5-1.5-1.5-1.5 1.5-2-1.5L6 20.5z"/><path d="M9 8h6M9 11.5h6M9 15h3.5"/>',
   };
   const icon = (n, c) => '<svg class="ic' + (c ? ' ' + c : '') + '" viewBox="0 0 24 24" aria-hidden="true">' + (P[n] || '') + '</svg>';
   const CAT_ICON = { training: 'dumbbell', nutrition: 'bowl', recovery: 'drop', other: 'star' };
@@ -193,6 +199,37 @@
     });
     inp.click();
   }
+
+  // Save a picture or other file the app made (for text, use download).
+  function downloadBlob(name, blob) {
+    if (!canDownload()) return false;
+    try {
+      const url = URL.createObjectURL(blob), a = document.createElement('a');
+      a.href = url; a.download = name; a.rel = 'noopener';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      return true;
+    } catch (e) { return false; }
+  }
+
+  /* Installing Gymora like an app. Chrome and Edge offer it through a prompt the app can open; on an iPhone it's
+     Share, then Add to Home Screen. Screens that offer it listen for 'gymora-installable'. */
+  let installEv = null;
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEv = e; document.dispatchEvent(new CustomEvent('gymora-installable')); });
+  window.addEventListener('appinstalled', () => { installEv = null; toast('Gymora is on your home screen'); });
+  const standalone = () => !!((window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone);
+  const install = {
+    can: () => !!installEv,
+    installed: standalone,
+    ios: () => /iphone|ipad|ipod/i.test(navigator.userAgent || '') && !standalone(),
+    run() {
+      if (!installEv) return Promise.resolve(false);
+      const e = installEv;
+      installEv = null;
+      try { e.prompt(); } catch (err) { return Promise.resolve(false); }
+      return e.userChoice.then((c) => c && c.outcome === 'accepted').catch(() => false);
+    },
+  };
 
   const waHref = (num, text) => 'https://wa.me/' + (num || '') + '?text=' + encodeURIComponent(text);
   /* WhatsApp: the message can be edited, then WhatsApp opens with it written.
@@ -314,9 +351,9 @@
   const burstAt = (el) => { if (!el) return; const r = el.getBoundingClientRect(); confetti(r.left + r.width / 2, r.top + r.height / 2); };
 
   /* QR code as crisp SVG (qrcode-generator, MIT). */
-  function qrSvg(text, label) {
+  function qrSvg(text, label, level) {
     if (typeof window.qrcode !== 'function') return '<svg class="qr" viewBox="0 0 10 10"><rect width="10" height="10" fill="#fff"/></svg>';
-    const q = window.qrcode(0, 'M');
+    const q = window.qrcode(0, level || 'M');
     q.addData(text);
     q.make();
     const n = q.getModuleCount();
@@ -327,7 +364,7 @@
 
   CB.ui = {
     $, $$, esc, money, moneyShort, date, dateY, time, hm, rel, ago, initials, first, plural, reduced, pref, setPref,
-    icon, CAT_ICON, toast, modal, modalOpen, closeModal, confirm, copy, canDownload, download, pickFile, waHref, msgModal, spark,
+    icon, CAT_ICON, toast, modal, modalOpen, closeModal, confirm, copy, canDownload, download, downloadBlob, pickFile, waHref, msgModal, spark, install,
     tween, reveal, resetReveal, tilt, confetti, burstAt, qrSvg,
   };
 })();

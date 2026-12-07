@@ -42,8 +42,17 @@
     enquiry: 'Hi {name}, thanks for asking about {gym}. Come for a free trial workout any day this week. Plans start at {price}. What time suits you?',
     trial: 'Hi {name}, your free trial at {gym} is booked for {time}. Wear sports shoes and bring a water bottle. See you!',
     refer: 'Thank you, {name}! Your friend {friend} just joined {gym}. We’ve added {free} free days to your plan. It’s now valid till {date}. Your updated pass: {link}',
+    due: 'Hi {name}, {due} is still to pay for {item} at {gym}. You can pay at the desk, or by UPI in your app: {link}',
+    winback: 'Hi {name}, we miss you at {gym}! It’s been a while since your plan ended. Come for a free workout this week, on us, and restart from {price}. Shall we keep a spot for you?',
+    review: 'Hi {name}, thank you for training with us at {gym}! If you like the gym, could you leave us a quick Google review? It really helps: {review}',
+    ptnew: 'Hi {name}, you’ve finished your {sessions} training sessions with {coach}. Great work! Shall we book your next pack so you keep going?',
   };
   const CATS = { training: 'Training', nutrition: 'Nutrition', recovery: 'Recovery', other: 'Other' };
+  // What the gym spends money on.
+  const EXP_CATS = { rent: 'Rent', salary: 'Salaries', trainer: 'Trainer pay', power: 'Electricity and water', equipment: 'Equipment', repair: 'Repairs and cleaning', marketing: 'Marketing', other: 'Other' };
+  // Days of the week as JavaScript counts them (0 is Sunday), listed from Monday.
+  const WEEK = [1, 2, 3, 4, 5, 6, 0];
+  const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const UNITS = { month: '/month', session: '/session', once: '' };
   const METHODS = { cash: 'Cash', upi: 'UPI', card: 'Card', bank: 'Bank transfer' };
   const SOURCES = ['Walk-in', 'Phone call', 'Instagram', 'Google', 'Friend', 'Other'];
@@ -90,15 +99,28 @@
     if (b.g === 'fit' || b.t == null) b.t = b.w;
     return b;
   }
+  // A pack of personal training sessions: n sessions with a coach for a price; share is the coach's % of it.
+  function cleanPT(k) {
+    if (!k || typeof k !== 'object') return null;
+    const n = Math.min(100, Math.max(1, int(k.n) || 0));
+    if (!(int(k.n) >= 1)) return null;
+    return { n, used: (Array.isArray(k.used) ? k.used : []).filter((t) => isFinite(t) && t > 0).slice(0, n), coach: String(k.coach || '').trim().slice(0, 30), price: Math.max(0, int(k.price) || 0), share: Math.min(100, Math.max(0, int(k.share) || 0)), t: +k.t || Date.now(), seen: !!k.seen };
+  }
+  function cleanClass(c) {
+    if (!c || typeof c !== 'object' || !String(c.name || '').trim()) return null;
+    const days = (Array.isArray(c.days) ? c.days : []).map(Number).filter((d, i, a) => d >= 0 && d <= 6 && a.indexOf(d) === i);
+    const time = /^\d{1,2}:\d{2}$/.test(c.time || '') ? c.time.padStart(5, '0') : '07:00';
+    return { id: String(c.id || ''), name: String(c.name).trim().slice(0, 30), days, time, mins: Math.min(240, Math.max(10, int(c.mins) || 60)), coach: String(c.coach || '').trim().slice(0, 30) };
+  }
 
   /* ---------- state ---------- */
   function blank() {
     return {
       v: 1, setup: false, example: false, created: Date.now(), pin: '', backupAt: null,
-      gym: { name: '', area: '', phone: '', upi: '', open: '06:00', close: '22:00', code: '' },
+      gym: { name: '', area: '', phone: '', upi: '', open: '06:00', close: '22:00', code: '', review: '' },
       plans: clone(DEFAULT_PLANS), addons: clone(DEFAULT_ADDONS), rules: clone(DEFAULT_RULES), msgs: {},
-      members: [], payments: [], leads: [],
-      seq: { m: 1001, r: 1, e: 1, p: 5, a: 7 },
+      members: [], payments: [], leads: [], expenses: [], classes: [],
+      seq: { m: 1001, r: 1, e: 1, p: 5, a: 7, x: 1, c: 1 },
     };
   }
 
@@ -108,17 +130,24 @@
     s.gym = Object.assign(b.gym, s.gym || {});
     s.rules = Object.assign(b.rules, s.rules || {});
     s.msgs = s.msgs && typeof s.msgs === 'object' ? s.msgs : {};
-    ['plans', 'addons', 'members', 'payments', 'leads'].forEach((k) => { if (!Array.isArray(s[k])) s[k] = k === 'plans' || k === 'addons' ? b[k] : []; });
+    ['plans', 'addons', 'members', 'payments', 'leads', 'expenses', 'classes'].forEach((k) => { if (!Array.isArray(s[k])) s[k] = k === 'plans' || k === 'addons' ? b[k] : []; });
     s.members.forEach((m) => {
       ['visits', 'addons'].forEach((k) => { if (!Array.isArray(m[k])) m[k] = []; });
       if (m.added == null) m.added = m.joined || m.start || Date.now();
       if (!m.planName) { const p = s.plans.find((x) => x.id === m.plan); m.planName = p ? p.name : 'Plan'; }
-      ['dob', 'goal', 'notes', 'phone', 'ref'].forEach((k) => { if (m[k] == null) m[k] = ''; });
+      ['dob', 'goal', 'notes', 'phone', 'ref', 'wo'].forEach((k) => { if (m[k] == null) m[k] = ''; });
       if (!Array.isArray(m.refs)) m.refs = [];
       m.bonus = +m.bonus || 0;
       m.body = cleanBody(m.body);
+      // Money still to collect, oldest first: { t, amt, kind: 'plan' | 'addon', label }.
+      m.dues = (Array.isArray(m.dues) ? m.dues : []).filter((d) => d && int(d.amt) > 0).map((d) => ({ t: +d.t || Date.now(), amt: int(d.amt), kind: d.kind === 'addon' ? 'addon' : 'plan', label: String(d.label || 'Plan') }));
+      m.pt = cleanPT(m.pt);
+      m.ptLog = (Array.isArray(m.ptLog) ? m.ptLog : []).map(cleanPT).filter(Boolean);
+      ['wb', 'asked', 'dueAsked'].forEach((k) => { if (m[k] == null) m[k] = null; });
     });
     s.leads.forEach((l) => { if (l.ref == null) l.ref = ''; l.body = cleanBody(l.body); });
+    s.expenses = s.expenses.filter((x) => x && x.id && isFinite(x.t)).map((x) => ({ id: x.id, t: +x.t, cat: EXP_CATS[x.cat] ? x.cat : 'other', amount: Math.max(0, int(x.amount) || 0), method: METHODS[x.method] ? x.method : 'cash', note: String(x.note || '') }));
+    s.classes = s.classes.map(cleanClass).filter((c) => c && c.id);
     const num = (arr, re) => arr.reduce((mx, x) => { const n = +(re.exec(x.id || '') || [])[1]; return n > mx ? n : mx; }, 0);
     s.seq = Object.assign({}, b.seq, s.seq || {});
     s.seq.m = Math.max(s.seq.m, num(s.members, /^M(\d+)$/) + 1);
@@ -126,6 +155,8 @@
     s.seq.e = Math.max(s.seq.e, num(s.leads, /^E(\d+)$/) + 1);
     s.seq.p = Math.max(s.seq.p, num(s.plans, /^p(\d+)$/) + 1);
     s.seq.a = Math.max(s.seq.a, num(s.addons, /^a(\d+)$/) + 1);
+    s.seq.x = Math.max(s.seq.x, num(s.expenses, /^X(\d+)$/) + 1);
+    s.seq.c = Math.max(s.seq.c, num(s.classes, /^c(\d+)$/) + 1);
     if (s.setup && !s.gym.code) s.gym.code = makeCode(s.gym.name);
     s.v = 1;
     return s;
@@ -224,7 +255,14 @@
       return n;
     },
     visitsSince: (m, days) => { const from = addDays(sod(Date.now()), -days + 1); return m.visits.filter((t) => t >= from).length; },
+    visitsThisMonth: (m) => { const d = new Date(), from = new Date(d.getFullYear(), d.getMonth(), 1).getTime(); return m.visits.filter((t) => t >= from).length; },
     renewStart: (m) => (fx.left(m) >= 0 ? addDays(m.expiry, 1) : sod(Date.now())),
+    // Money still to collect, and what it's for ("Quarterly plan, Personal training").
+    due: (m) => m.dues.reduce((n, d) => n + d.amt, 0),
+    dueFor: (m) => m.dues.map((d) => d.label).filter((l, i, a) => a.indexOf(l) === i).join(', '),
+    askedDueRecently: (m) => !!(m.dueAsked && diffDays(m.dueAsked, Date.now()) < 3),
+    ptLeft: (m) => (m.pt ? Math.max(0, m.pt.n - m.pt.used.length) : 0),
+    ptToday: (m) => !!(m.pt && m.pt.used.some((t) => sod(t) === sod(Date.now()))),
   };
 
   /* ---------- the day's numbers and lists ---------- */
@@ -250,12 +288,25 @@
     const counts = { all: ms.length, active: 0, ending: 0, expired: 0, away: 0, paused: 0 };
     ms.forEach((m) => { counts[fx.status(m)]++; });
     const d = new Date(today);
+    // Money to collect, biggest first.
+    const dues = ms.filter((m) => fx.due(m) > 0).sort((a, b) => fx.due(b) - fx.due(a));
+    // Members whose plan ended 1 to 6 months ago: worth inviting back.
+    const winback = ms.filter((m) => { const l = fx.left(m); return l < -30 && l >= -180 && !(m.wb && diffDays(m.wb, now) < 60); }).sort((a, b) => b.expiry - a.expiry);
+    // Training packs used up in the last month, so the next pack can be offered.
+    const ptDone = ms.filter((m) => m.pt && m.pt.used.length && fx.ptLeft(m) === 0 && !m.pt.seen && diffDays(m.pt.used[m.pt.used.length - 1], now) <= 30);
+    // Happy regulars to ask for a Google review: here 8+ times in 30 days, members for a month or more.
+    const toReview = st.gym.review ? live.filter((m) => !m.asked && !fx.paused(m) && fx.visitsSince(m, 30) >= 8 && diffDays(m.joined, now) >= 30)
+      .sort((a, b) => fx.visitsSince(b, 30) - fx.visitsSince(a, 30)) : [];
+    // The most regular members over the last 30 days.
+    const top = ms.map((m) => ({ m, n: fx.visitsSince(m, 30) })).filter((x) => x.n >= 4).sort((a, b) => b.n - a.n || a.m.name.localeCompare(b.m.name)).slice(0, 5);
     return {
       now, today, live, paused, away, ending, todayLog, total30, newLeads, trialsToday, bdays, counts,
       toCall: away.filter((m) => !fx.calledRecently(m)),
       toRemind: ending.filter((m) => !fx.remindedRecently(m)),
       toReply: newLeads.filter((l) => !l.contacted || diffDays(l.contacted, now) >= 2),
       toWish: bdays.filter((x) => x.m.wished !== new Date(x.t).getFullYear()),
+      dues, dueTotal: dues.reduce((n, m) => n + fx.due(m), 0), toCollect: dues.filter((m) => !fx.askedDueRecently(m)),
+      winback, ptDone, toReview, top,
       month: moneyFor(st, d.getFullYear(), d.getMonth()),
     };
   }
@@ -268,21 +319,46 @@
     const by = { cash: 0, upi: 0, card: 0, bank: 0 }, kinds = { plan: 0, addon: 0, other: 0 };
     let total = 0;
     list.forEach((p) => { total += p.amount; by[p.method] = (by[p.method] || 0) + p.amount; kinds[p.kind] = (kinds[p.kind] || 0) + p.amount; });
-    return { y, m: mo, from, total, count: list.length, by, kinds, list };
+    // What the gym spent, and what's left: money in minus expenses.
+    const exList = (st.expenses || []).filter((x) => x.t >= from && x.t < to).sort((a, b) => b.t - a.t);
+    const cats = {};
+    let spent = 0;
+    exList.forEach((x) => { spent += x.amount; cats[x.cat] = (cats[x.cat] || 0) + x.amount; });
+    return { y, m: mo, from, total, count: list.length, by, kinds, list, spent, cats, exList, profit: total - spent, pt: ptShare(st, from, to) };
+  }
+  // Each coach's share of the training sessions done between two times: { Ravi: { n: 14, amt: 2800 } }.
+  function ptShare(st, from, to) {
+    const out = {};
+    st.members.forEach((m) => [m.pt].concat(m.ptLog || []).forEach((k) => {
+      if (!k || !k.n || !k.used) return;
+      const per = k.price / k.n * (k.share || 0) / 100;
+      k.used.forEach((t) => {
+        if (t < from || t >= to) return;
+        const c = k.coach || 'Trainer', o = out[c] || (out[c] = { n: 0, amt: 0 });
+        o.n++; o.amt += per;
+      });
+    }));
+    Object.keys(out).forEach((c) => { out[c].amt = Math.round(out[c].amt); });
+    return out;
   }
   function monthsBack(st, y, mo, n) {
     const out = [];
     for (let i = n - 1; i >= 0; i--) {
       const d = new Date(y, mo - i, 1), x = moneyFor(st, d.getFullYear(), d.getMonth());
-      out.push({ y: d.getFullYear(), m: d.getMonth(), label: d.toLocaleDateString('en-IN', { month: 'short' }), total: x.total, plan: x.kinds.plan, addon: x.kinds.addon + x.kinds.other });
+      out.push({ y: d.getFullYear(), m: d.getMonth(), label: d.toLocaleDateString('en-IN', { month: 'short' }), total: x.total, plan: x.kinds.plan, addon: x.kinds.addon + x.kinds.other, spent: x.spent });
     }
     return out;
   }
+  // A month as a cash book: money in and money out, oldest first.
   function csv(y, mo) {
     const d = moneyFor(S, y, mo);
     const q = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
-    const rows = [['Date', 'Time', 'Member', 'Member ID', 'For', 'Paid by', 'Amount (Rs)', 'Note']];
-    d.list.slice().reverse().forEach((p) => rows.push([iso(p.t), hhmm(p.t), p.name, p.mid, p.label, METHODS[p.method] || p.method, p.amount, p.note]));
+    const rows = [['Date', 'Time', 'Name', 'Member ID', 'For', 'Paid by', 'Money in (Rs)', 'Money out (Rs)', 'Note']];
+    const all = d.list.map((p) => ({ t: p.t, r: [iso(p.t), hhmm(p.t), p.name, p.mid, p.label, METHODS[p.method] || p.method, p.amount, '', p.note] }))
+      .concat(d.exList.map((x) => ({ t: x.t, r: [iso(x.t), hhmm(x.t), '', '', EXP_CATS[x.cat] || x.cat, METHODS[x.method] || x.method, '', x.amount, x.note] })))
+      .sort((a, b) => a.t - b.t);
+    all.forEach((x) => rows.push(x.r));
+    rows.push([], ['', '', '', '', 'Total', '', d.total, d.spent, ''], ['', '', '', '', 'Left after expenses', '', d.profit, '', '']);
     return rows.map((r) => r.map(q).join(',')).join('\r\n');
   }
 
@@ -299,6 +375,13 @@
   }
   // A payment dated today keeps the time; an earlier date is filed at noon that day.
   const payTime = (day) => (day == null || sod(day) === sod(Date.now()) ? Date.now() : sod(day) + 12 * 36e5);
+  // Part of a price left to pay later.
+  function addDue(m, amt, kind, label) {
+    amt = Math.max(0, int(amt) || 0);
+    if (!amt) return;
+    m.dues.push({ t: Date.now(), amt, kind: kind === 'addon' ? 'addon' : 'plan', label: String(label || 'Plan') });
+    m.dueAsked = null;
+  }
 
   // o.ref: the member who referred them. With the reward on, both get free days (Settings → Refer a friend).
   function addMember(o) {
@@ -313,11 +396,15 @@
       dob: o.dob || '', goal: o.goal || '', notes: String(o.notes || '').trim(),
       contacted: null, reminded: null, wished: null, frozen: null, pauseUsed: 0, pauseYear: 0, addons: [],
       ref: by ? by.id : '', refs: [], bonus: 0, body: cleanBody(o.body) || (l && l.body) || null,
+      dues: [], pt: null, ptLog: [], wo: '', wb: null, asked: null, dueAsked: null,
     };
     if (by && R.friendDays > 0) { m.bonus = R.friendDays; m.expiry = addDays(m.expiry, R.friendDays); }
     S.members.push(m);
     let pay = null, reward = null;
-    if (o.pay) pay = addPayment({ mid: m.id, kind: 'plan', item: p.id, label: p.name + ' plan', amount: o.amount, method: o.method, note: o.note, t: payTime(o.payDay) });
+    if (o.pay) {
+      pay = addPayment({ mid: m.id, kind: 'plan', item: p.id, label: p.name + ' plan', amount: o.amount, method: o.method, note: o.note, t: payTime(o.payDay) });
+      if (o.due > 0) addDue(m, o.due, 'plan', p.name + ' plan');
+    }
     if (l) { l.stage = 'joined'; l.mid = m.id; }
     if (by) {
       const days = Math.max(0, R.referDays);
@@ -382,14 +469,15 @@
     return true;
   }
 
-  // o: { planId, start, amount, method, note, day }
+  // o: { planId, start, amount, method, note, day, due }
   function renew(id, o) {
     const m = member(id), p = plan(o.planId);
     if (!m || !p) return null;
     const start = o.start != null ? sod(o.start) : fx.renewStart(m);
     m.plan = p.id; m.planName = p.name; m.start = start; m.expiry = endFor(start, p.months);
-    m.reminded = null;
+    m.reminded = null; m.wb = null;
     const pay = addPayment({ mid: m.id, kind: 'plan', item: p.id, label: p.name + ' plan', amount: o.amount, method: o.method, note: o.note, t: payTime(o.day) });
+    if (o.due > 0) addDue(m, o.due, 'plan', p.name + ' plan');
     save();
     return pay;
   }
@@ -398,9 +486,119 @@
     if (!m || !a) return null;
     if (!m.addons.includes(a.id)) m.addons.push(a.id);
     const pay = addPayment({ mid: m.id, kind: 'addon', item: a.id, label: a.name, amount: o.amount, method: o.method, note: o.note, t: payTime(o.day) });
+    if (o.due > 0) addDue(m, o.due, 'addon', a.name);
     save();
     return pay;
   }
+  /* Collecting money still to pay. It clears the oldest amounts first, and each part is saved as a payment
+     for what it was owed on ("Balance: Quarterly plan"), so Money shows it under the right type. */
+  function collectDue(id, o) {
+    const m = member(id);
+    if (!m) return null;
+    let left = Math.min(fx.due(m), Math.max(0, int(o.amount) || 0));
+    const t = payTime(o.day), pays = [];
+    while (left > 0 && m.dues.length) {
+      const d = m.dues[0], take = Math.min(left, d.amt);
+      pays.push(addPayment({ mid: id, kind: d.kind, label: 'Balance: ' + d.label, amount: take, method: o.method, note: o.note, t }));
+      d.amt -= take; left -= take;
+      if (d.amt <= 0) m.dues.shift();
+    }
+    m.dueAsked = null;
+    save();
+    return { pays, total: pays.reduce((n, p) => n + p.amount, 0), left: fx.due(m) };
+  }
+  function clearDue(id) { const m = member(id); if (m) { m.dues = []; m.dueAsked = null; save(); } }
+  function setDueAsked(id, on) { const m = member(id); if (m) { m.dueAsked = on === false ? null : Date.now(); save(); } }
+
+  /* ---------- personal training packs ----------
+     o: { n, coach, price, share, pay, amount, method, note, day, due }. A new pack moves the old one to the history,
+     where its sessions still count towards the coach's share. */
+  function startPT(id, o) {
+    const m = member(id);
+    if (!m) return null;
+    if (m.pt) { m.ptLog.unshift(m.pt); m.ptLog = m.ptLog.slice(0, 12); }
+    m.pt = cleanPT({ n: o.n, coach: o.coach, price: o.price, share: o.share, used: [], t: Date.now() });
+    let pay = null;
+    if (o.pay) {
+      const a = S.addons.find((x) => x.cat === 'training' && /personal|pt\b/i.test(x.name));
+      pay = addPayment({ mid: id, kind: 'addon', item: a ? a.id : '', label: 'Personal training, ' + m.pt.n + ' sessions', amount: o.amount, method: o.method, note: o.note, t: payTime(o.day) });
+      if (o.due > 0) addDue(m, o.due, 'addon', 'Personal training');
+    }
+    save(); keep();
+    return { m, pay };
+  }
+  // A session done today. Returns the sessions left, or null.
+  function ptSession(id) {
+    const m = member(id);
+    if (!m || !m.pt || fx.ptLeft(m) <= 0) return null;
+    m.pt.used.push(Date.now());
+    save();
+    return fx.ptLeft(m);
+  }
+  function undoPtSession(id) {
+    const m = member(id);
+    if (!m || !m.pt || !m.pt.used.length) return false;
+    m.pt.used.pop(); m.pt.seen = false;
+    save();
+    return true;
+  }
+  function ptSeen(id, on) { const m = member(id); if (m && m.pt) { m.pt.seen = on !== false; save(); } }
+  // Stop a pack early: what's done stays in the history.
+  function endPT(id) {
+    const m = member(id);
+    if (!m || !m.pt) return;
+    if (m.pt.used.length) { m.ptLog.unshift(m.pt); m.ptLog = m.ptLog.slice(0, 12); }
+    m.pt = null;
+    save();
+  }
+  // Coach names used before, for suggestions.
+  function coaches() {
+    const n = {};
+    S.members.forEach((m) => [m.pt].concat(m.ptLog).forEach((k) => { if (k && k.coach) n[k.coach] = (n[k.coach] || 0) + 1; }));
+    S.classes.forEach((c) => { if (c.coach) n[c.coach] = (n[c.coach] || 0) + 1; });
+    return Object.keys(n).sort((a, b) => n[b] - n[a] || a.localeCompare(b));
+  }
+  // The trainer's usual share and price, from their last pack.
+  function lastPT(coach) {
+    let best = null;
+    S.members.forEach((m) => [m.pt].concat(m.ptLog).forEach((k) => { if (k && (!coach || k.coach === coach) && (!best || k.t > best.t)) best = k; }));
+    return best;
+  }
+
+  /* ---------- workout plans, win-back and reviews ---------- */
+  function setWorkout(id, wo) { const m = member(id); if (m) { m.wo = String(wo || ''); save(); } }
+  function setWinback(id, on) { const m = member(id); if (m) { m.wb = on === false ? null : Date.now(); save(); } }
+  function setAsked(id, on) { const m = member(id); if (m) { m.asked = on === false ? null : Date.now(); save(); } }
+
+  /* ---------- expenses ---------- */
+  const expense = (id) => S.expenses.find((x) => x.id === id);
+  // o: { id, cat, amount, method, note, day }
+  function saveExpense(o) {
+    let x = o.id && expense(o.id);
+    if (!x) { x = { id: 'X' + S.seq.x++, t: payTime(o.day) }; S.expenses.push(x); }
+    else if (o.day != null && sod(o.day) !== sod(x.t)) x.t = payTime(o.day);
+    x.cat = EXP_CATS[o.cat] ? o.cat : 'other';
+    x.amount = Math.max(0, int(o.amount) || 0);
+    x.method = METHODS[o.method] ? o.method : 'cash';
+    x.note = String(o.note || '').trim();
+    save(); keep();
+    return x;
+  }
+  function deleteExpense(id) { S.expenses = S.expenses.filter((x) => x.id !== id); save(); }
+
+  /* ---------- class timetable ---------- */
+  const klass = (id) => S.classes.find((c) => c.id === id);
+  const byTime = (a, b) => a.time.localeCompare(b.time) || a.name.localeCompare(b.name);
+  const classesOn = (day, list) => (list || S.classes).filter((c) => c.days.includes(day)).sort(byTime);
+  function saveClass(o) {
+    const c = cleanClass(Object.assign({}, o, { id: o.id || 'c' + S.seq.c }));
+    if (!c) return null;
+    const i = S.classes.findIndex((x) => x.id === c.id);
+    if (i >= 0) S.classes[i] = c; else { S.classes.push(c); S.seq.c++; }
+    save();
+    return c;
+  }
+  function deleteClass(id) { S.classes = S.classes.filter((c) => c.id !== id); save(); }
   function otherPayment(id, o) {
     const pay = addPayment({ mid: id, kind: 'other', label: o.label, amount: o.amount, method: o.method, note: o.note, t: payTime(o.day) });
     save();
@@ -487,7 +685,7 @@
     save(); keep();
   }
   function saveGym(o) {
-    ['name', 'area', 'phone', 'upi', 'open', 'close'].forEach((k) => { if (o[k] != null) S.gym[k] = String(o[k]).trim(); });
+    ['name', 'area', 'phone', 'upi', 'open', 'close', 'review'].forEach((k) => { if (o[k] != null) S.gym[k] = String(o[k]).trim(); });
     if (!S.gym.code) S.gym.code = makeCode(S.gym.name);
     save();
   }
@@ -563,6 +761,8 @@
      gym details, prices and their own plan dates, packed into the part of the address after #.
      The gym sends a fresh link (for example with the receipt) whenever the plan changes. */
   const appUrl = () => String(location.href).split('#')[0];
+  // Classes in a short form: [name, days as bits (1 is Sunday, 2 Monday…), 'HH:MM', minutes, coach].
+  const packClasses = () => S.classes.slice().sort(byTime).map((c) => [c.name, c.days.reduce((b, x) => b | (1 << x), 0), c.time, c.mins, c.coach]);
   function passData(id) {
     const m = member(id);
     if (!m) return null;
@@ -574,30 +774,96 @@
       p: plans().filter((p) => p.price > 0).map((p) => [p.name, p.months, p.price]),
       a: addons().map((a) => [a.name, a.price, a.unit, a.cat, a.blurb || '']),
       z: S.rules.memberPause ? fx.pauseLeft(m) : 0,
+      // Visits this month and in all.
+      vt: [fx.visitsThisMonth(m), m.visits.length],
     };
     // The goal plan the gym made for them, and the refer-a-friend reward with their own referrals so far.
     if (m.body) d.q = m.body;
     const R = S.rules;
     if (R.referDays > 0 || R.friendDays > 0) d.r = [R.referDays, R.friendDays, m.refs.length, m.refs.reduce((n, x) => n + (x.d || 0), 0)];
-    // Keep the link a sensible length: drop the extras' descriptions if there are many.
-    if (encode(d).length > 1500) d.a.forEach((a) => { a[4] = ''; });
+    // Money still to pay, training sessions left, the workout plan their trainer chose, classes and the review link.
+    const due = fx.due(m);
+    if (due > 0) d.du = [due, fx.dueFor(m).slice(0, 40)];
+    if (m.pt) d.pt = [fx.ptLeft(m), m.pt.n, m.pt.coach];
+    if (m.wo) d.wo = m.wo;
+    if (S.classes.length) d.cl = packClasses();
+    if (g.review) d.rv = g.review;
+    // Keep the link a sensible length: drop the extras' descriptions, then the class coaches, then the classes.
+    if (encode(d).length > 1800) d.a.forEach((a) => { a[4] = ''; });
+    if (d.cl && encode(d).length > 1800) d.cl.forEach((c) => { c[4] = ''; });
+    if (d.cl && encode(d).length > 2000) delete d.cl;
     return d;
   }
+  // The gym's own page (#gym=…): prices, timings, classes and a free-trial button, for anyone.
+  function pageData() {
+    const g = S.gym;
+    const d = {
+      v: 1, x: S.example ? 1 : 0, t: iso(Date.now()),
+      g: { n: g.name, a: g.area, p: waNum(g.phone), o: g.open, c: g.close, k: g.code },
+      p: plans().filter((p) => p.price > 0).map((p) => [p.name, p.months, p.price]),
+      a: addons().map((a) => [a.name, a.price, a.unit, a.cat, a.blurb || '']),
+      cl: packClasses(),
+      f: S.rules.friendDays,
+    };
+    if (encode(d).length > 1400) d.a.forEach((a) => { a[4] = ''; });
+    return d;
+  }
+  const pageLink = () => appUrl() + '#gym=' + encode(pageData());
   function encode(o) {
     const bytes = new TextEncoder().encode(JSON.stringify(o));
     let bin = '';
     bytes.forEach((b) => { bin += String.fromCharCode(b); });
     return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   }
-  function decode(str) {
+  function unpack(str) {
     try {
       let b = String(str || '').replace(/-/g, '+').replace(/_/g, '/');
       while (b.length % 4) b += '=';
       const bin = atob(b), bytes = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      const o = JSON.parse(new TextDecoder().decode(bytes));
-      return o && o.v === 1 && o.g && o.m && Array.isArray(o.p) ? o : null;
+      return JSON.parse(new TextDecoder().decode(bytes));
     } catch (e) { return null; }
+  }
+  /* Anyone can edit a link, so everything read from one is turned back into the expected kind of value:
+     text stays text, numbers become numbers and web links must start with http. */
+  const lstr = (v, n) => (v == null || typeof v === 'object' ? '' : String(v)).slice(0, n || 120);
+  const lnum = (v, lo, hi) => { const x = Math.round(Number(v)); return isFinite(x) ? Math.min(hi, Math.max(lo, x)) : lo; };
+  const larr = (v, n) => (Array.isArray(v) ? v.filter(Array.isArray).slice(0, n) : []);
+  const lhm = (v) => (/^\d{1,2}:\d{2}$/.test(String(v || '')) ? String(v) : '');
+  function tidyLink(o) {
+    const g = o.g && typeof o.g === 'object' ? o.g : {};
+    const d = {
+      v: 1, x: o.x ? 1 : 0, t: lstr(o.t, 10),
+      g: { n: lstr(g.n, 60) || 'Your gym', a: lstr(g.a, 80), p: lstr(g.p, 16).replace(/\D/g, ''), u: lstr(g.u, 60), o: lhm(g.o), c: lhm(g.c), k: lstr(g.k, 24) },
+      p: larr(o.p, 12).map((p) => [lstr(p[0], 40), lnum(p[1], 1, 60), lnum(p[2], 0, 1e7)]),
+      a: larr(o.a, 30).map((a) => [lstr(a[0], 40), lnum(a[1], 0, 1e7), lstr(a[2], 12), lstr(a[3], 12), lstr(a[4], 120)]),
+    };
+    if (o.cl != null) d.cl = larr(o.cl, 40).map((c) => [lstr(c[0], 40), lnum(c[1], 0, 127), lhm(c[2]) || '00:00', lnum(c[3], 5, 300), lstr(c[4], 40)]).filter((c) => c[0] && c[1]);
+    if (o.f != null) d.f = lnum(o.f, 0, 365);
+    if (o.m && typeof o.m === 'object') {
+      const m = o.m;
+      d.m = { i: lstr(m.i, 16), n: lstr(m.n, 60), p: lstr(m.p, 40), s: lstr(m.s, 10), e: lstr(m.e, 10), z: lstr(m.z, 10) };
+      d.z = lnum(o.z, 0, 365);
+      d.vt = Array.isArray(o.vt) ? [lnum(o.vt[0], 0, 1e5), lnum(o.vt[1], 0, 1e5)] : [0, 0];
+      if (o.q) d.q = o.q;
+      if (Array.isArray(o.r)) d.r = [0, 1, 2, 3].map((i) => lnum(o.r[i], 0, 1e4));
+      if (Array.isArray(o.du) && lnum(o.du[0], 0, 1e7) > 0) d.du = [lnum(o.du[0], 0, 1e7), lstr(o.du[1], 40)];
+      if (Array.isArray(o.pt) && lnum(o.pt[1], 0, 100) > 0) d.pt = [lnum(o.pt[0], 0, 100), lnum(o.pt[1], 0, 100), lstr(o.pt[2], 40)];
+      if (o.wo) d.wo = lstr(o.wo, 8);
+      const rv = lstr(o.rv, 300);
+      if (/^https?:\/\/[^\s"'<>]+$/i.test(rv)) d.rv = rv;
+    }
+    return d;
+  }
+  // A member's link, or null if it's broken.
+  function decode(str) {
+    const o = unpack(str);
+    return o && o.v === 1 && o.g && o.m && Array.isArray(o.p) ? tidyLink(o) : null;
+  }
+  // A gym page link, or null.
+  function decodePage(str) {
+    const o = unpack(str);
+    return o && o.v === 1 && o.g && !o.m && Array.isArray(o.p) ? tidyLink(o) : null;
   }
   const passLink = (id) => { const d = passData(id); return d ? appUrl() + '#pass=' + encode(d) : ''; };
   // What the member's QR pass holds: opening it on the gym's device checks them in.
@@ -642,7 +908,7 @@
     const members = [], payments = [], used = new Set();
     let rid = 1;
     const pay = (m, kind, item, label, amount, t) => payments.push({ id: 'R' + rid++, t: Math.min(t, now - MIN), mid: m.id, name: m.name, kind, item, label, amount, method: how(), note: '' });
-    const mk = (id, name, p, joined, start, expiry) => ({ id, name, phone: phone(), plan: p.id, planName: p.name, joined, added: joined, start, expiry, visits: [], dob: '', goal: pick(GOALS), notes: '', contacted: null, reminded: null, wished: null, frozen: null, pauseUsed: 0, pauseYear: 0, addons: [], ref: '', refs: [], bonus: 0, body: null });
+    const mk = (id, name, p, joined, start, expiry) => ({ id, name, phone: phone(), plan: p.id, planName: p.name, joined, added: joined, start, expiry, visits: [], dob: '', goal: pick(GOALS), notes: '', contacted: null, reminded: null, wished: null, frozen: null, pauseUsed: 0, pauseYear: 0, addons: [], ref: '', refs: [], bonus: 0, body: null, dues: [], pt: null, ptLog: [], wo: '', wb: null, asked: null, dueAsked: null });
 
     const groups = [].concat(Array(60).fill('regular'), Array(18).fill('away'), Array(10).fill('ending'), Array(8).fill('expired'));
     for (let i = groups.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); const x = groups[i]; groups[i] = groups[j]; groups[j] = x; }
@@ -759,8 +1025,75 @@
     });
     leads.sort((a, b) => b.t - a.t);
 
-    st.members = members; st.payments = payments.sort((a, b) => a.t - b.t); st.leads = leads;
-    st.seq = { m: 1001 + members.length, r: rid, e: eid, p: 5, a: 7 };
+    /* Added later: a class timetable, a review link, members who left months ago, money still to collect,
+       personal training packs, workout plans and the gym's expenses. These use their own random numbers,
+       so everything above stays the same. */
+    const r2 = rng(4242), rn2 = (a, b) => a + Math.floor(r2() * (b - a + 1)), pick2 = (arr) => arr[Math.floor(r2() * arr.length)];
+    st.gym.review = 'https://g.page/r/iron-temple-example/review';
+    st.classes = [
+      { id: 'c1', name: 'HIIT', days: [1, 3, 5], time: '07:00', mins: 45, coach: 'Ravi' },
+      { id: 'c2', name: 'Yoga', days: [2, 4, 6], time: '06:30', mins: 60, coach: 'Neha' },
+      { id: 'c3', name: 'Zumba', days: [1, 3, 5], time: '19:00', mins: 45, coach: 'Neha' },
+      { id: 'c4', name: 'Functional training', days: [6, 0], time: '08:00', mins: 60, coach: 'Ravi' },
+    ];
+    // Six members whose plans ended one to six months ago.
+    [36, 52, 75, 98, 130, 165].forEach((ago, k) => {
+      const p = P[k % 3 === 2 ? 1 : 0], expiry = addDays(today, -ago), start = addMonths(addDays(expiry, 1), -p.months);
+      const joined = addMonths(start, -rn2(2, 14)), stop = addDays(expiry, -rn2(2, 9));
+      const m = mk('M' + (1001 + members.length), newName(), p, joined, start, expiry);
+      m.dob = iso(new Date(new Date(today).getFullYear() - rn2(20, 40), rn2(0, 11), rn2(1, 28)).getTime());
+      for (let d = Math.max(joined, addDays(today, -400)); d < stop; d = addDays(d, 1)) if (r2() < 0.45) m.visits.push(slot(d));
+      for (let s = start, q = 0; s >= joined && q < 8; s = addMonths(s, -p.months), q++) pay(m, 'plan', p.id, p.name + ' plan', p.price, s + rn2(7, 20) * 36e5);
+      members.push(m);
+    });
+    // Training sessions happen on days the member came in.
+    const after = (m, from, n) => m.visits.filter((t) => t >= from && t + 50 * MIN < now).slice(0, n).map((t) => t + 50 * MIN);
+    const busy = members.filter((m) => m.id !== 'M1001' && !m.frozen && diffDays(today, m.expiry) > 25 && fx.visitsSince(m, 30) >= 10);
+    // Aarav: a pack of 12 with Ravi, 7 done, and an earlier pack he finished.
+    const pt = (m, n, coach, price, startAgo, done) => {
+      const from = addDays(today, -startAgo);
+      const used = after(m, from, done);
+      pay(m, 'addon', 'a1', 'Personal training, ' + n + ' sessions', price, from + 11 * 36e5);
+      return { n, used, coach, price, share: 40, t: from + 11 * 36e5, seen: false };
+    };
+    aarav.ptLog = [pt(aarav, 12, 'Ravi', 6000, 70, 12)];
+    aarav.pt = pt(aarav, 12, 'Ravi', 6000, 26, 7);
+    aarav.wo = 'f4';
+    const ptA = busy[3], ptB = busy[9], ptC = busy[15];
+    if (ptA) { ptA.pt = pt(ptA, 8, 'Neha', 3600, 30, 8); ptA.wo = 'fit3'; }
+    if (ptB) { ptB.pt = pt(ptB, 16, 'Ravi', 7200, 17, 6); ptB.wo = 'm4'; }
+    if (ptC) { ptC.pt = pt(ptC, 12, 'Neha', 5400, 34, 10); }
+    // Money still to collect: two part payments on plans, and one on a training pack.
+    const owe = (m, kind, label, amt) => {
+      const p = payments.filter((x) => x.mid === m.id && x.kind === kind && (kind === 'plan' || x.label.startsWith('Personal training'))).sort((a, b) => b.t - a.t)[0];
+      if (!p || p.amount <= amt) return;
+      p.amount -= amt; p.note = 'Part payment';
+      m.dues.push({ t: p.t, amt, kind, label });
+    };
+    owe(fresh[0], 'plan', fresh[0].planName + ' plan', 600);
+    fresh[0].wo = 'b3';
+    const late = busy.find((m) => m.plan === 'p2' && m !== ptA && m !== ptB && m !== ptC);
+    if (late) owe(late, 'plan', 'Quarterly plan', 1000);
+    if (ptB) owe(ptB, 'addon', 'Personal training', 1500);
+    // Expenses for this month and the six before it. Trainers are paid their share of last month's sessions.
+    const exps = [];
+    let xid = 1;
+    const spend = (t, cat, amount, note) => { if (t <= now) exps.push({ id: 'X' + xid++, t: Math.min(t, now - 30 * MIN), cat, amount, method: cat === 'rent' || cat === 'salary' ? 'bank' : r2() < 0.6 ? 'upi' : 'cash', note: note || '' }); };
+    for (let i = 6; i >= 0; i--) {
+      const d0 = new Date(new Date(today).getFullYear(), new Date(today).getMonth() - i, 1).getTime(), at = (day, h) => addDays(d0, day - 1) + (h || 11) * 36e5;
+      spend(at(1), 'rent', 40000, 'Gym hall');
+      spend(at(1, 12), 'salary', 32000, 'Front desk, cleaner and two floor trainers');
+      spend(at(rn2(8, 12)), 'power', 7000 + rn2(0, 30) * 100, 'Electricity bill');
+      spend(at(rn2(14, 20)), 'repair', 1500 + rn2(0, 15) * 100, pick2(['Cleaning supplies', 'AC service', 'Treadmill belt fixed', 'Plumbing']));
+      if (i % 2 === 0) spend(at(rn2(3, 9)), 'marketing', 2000 + rn2(0, 6) * 500, pick2(['Instagram ads', 'Pamphlets', 'Banner at the gate']));
+      if (i === 3) spend(at(16), 'equipment', 18500, 'Two new benches');
+      const prev = new Date(d0); prev.setMonth(prev.getMonth() - 1);
+      const share = ptShare({ members }, prev.getTime(), d0);
+      Object.keys(share).forEach((c) => spend(at(2, 10), 'trainer', share[c].amt, c + ', ' + share[c].n + (share[c].n === 1 ? ' session' : ' sessions')));
+    }
+
+    st.members = members; st.payments = payments.sort((a, b) => a.t - b.t); st.leads = leads; st.expenses = exps;
+    st.seq = { m: 1001 + members.length, r: rid, e: eid, p: 5, a: 7, x: xid, c: 5 };
     return st;
   }
   let exCache = null;
@@ -770,26 +1103,35 @@
     return exCache.st;
   }
   function loadExample() { S = buildExample(); save(); }
-  // The example member's app, shown from the website. Built from the example gym; saved data isn't touched.
+  // The example member's app and the example gym's page, shown from the website. Saved data isn't touched.
   function examplePass() {
     const keep = S;
     S = example();
     try { return passData('M1001'); } finally { S = keep; }
   }
+  function examplePage() {
+    const keep = S;
+    S = example();
+    try { return pageData(); } finally { S = keep; }
+  }
 
   CB.store = {
     get state() { return S; },
     get storageOk() { return storageOk; },
-    DEFAULT_MSGS, CATS, UNITS, METHODS, SOURCES, GOALS,
+    DEFAULT_MSGS, CATS, UNITS, METHODS, SOURCES, GOALS, EXP_CATS, WEEK, DAY_NAMES,
     plan, plans, addon, addons, member, lead, payment, msg, saving, perMonthBase, lowestPrice, search,
     fx, stats, moneyFor: (y, m) => moneyFor(S, y, m), monthsBack: (y, m, n) => monthsBack(S, y, m, n), csv,
     addMember, updateMember, deleteMember, checkIn, undoCheckIn, renew, sell, otherPayment, updatePayment, deletePayment,
+    collectDue, clearDue, setDueAsked,
+    startPT, ptSession, undoPtSession, ptSeen, endPT, coaches, lastPT,
+    setWorkout, setWinback, setAsked,
+    expense, saveExpense, deleteExpense, klass, classesOn, saveClass, deleteClass,
     setContacted, setReminded, setWished, pause, resume,
     addLead, updateLead, leadContacted, bookTrial, setLeadStage, deleteLead,
     setup, saveGym, savePlan, deletePlan, setPlanActive, saveAddon, deleteAddon, setAddonActive, saveRules, saveMsg, setPin,
     cleanBody, setBody, setLeadBody,
-    exportData, markBackup, importData, wipe, example, loadExample, examplePass, subscribe,
-    passData, passLink, encode, decode, checkinUrl, upiLink, fill, appUrl,
+    exportData, markBackup, importData, wipe, example, loadExample, examplePass, examplePage, subscribe,
+    passData, passLink, pageData, pageLink, encode, decode, decodePage, checkinUrl, upiLink, fill, appUrl,
     sod, addDays, addMonths, endFor, diffDays, iso, fromIso, digits, waNum, validPhone, int,
   };
 })();

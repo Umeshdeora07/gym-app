@@ -1,9 +1,10 @@
 /* Gymora — router. #home is the website, #owner the gym's app, #member the member's app.
-   #pass=… is a member's personal link; #in=… is a member's QR pass, scanned with the gym's phone. */
+   #pass=… is a member's personal link; #in=… is a member's QR pass, scanned with the gym's phone;
+   #gym=… is a gym's own page; #start is where the installed app opens. */
 (function () {
   'use strict';
   const CB = window.CB, U = CB.ui, $ = U.$;
-  const VIEWS = { home: CB.home, owner: CB.owner, member: CB.member };
+  const VIEWS = { home: CB.home, owner: CB.owner, member: CB.member, page: CB.page };
   const root = $('#app'), nav = $('#nav'), prog = $('#prog');
   let current = null, cleanup = null;
 
@@ -21,6 +22,16 @@
   function route() {
     const raw = location.hash.slice(1);
     if (raw.startsWith('pass=')) { CB.member.open(raw.slice(5)); show('member'); return; }
+    if (raw.startsWith('gym=')) { CB.page.open(raw.slice(4)); show('page'); return; }
+    // The installed app opens the gym's app if this device has a gym, else the member's app if a pass is saved here.
+    if (raw === 'start') {
+      let pass = '';
+      try { pass = (JSON.parse(localStorage.getItem('gymora-me-v1')) || {}).pass || ''; } catch (e) { /* ignore */ }
+      const to = CB.store.state.setup ? 'owner' : pass ? 'member' : 'home';
+      history.replaceState(null, '', '#' + to);
+      show(to);
+      return;
+    }
     if (raw.startsWith('in=')) {
       CB.owner.queueCheckin(decodeURIComponent(raw.slice(3)));
       history.replaceState(null, '', '#owner');
@@ -28,7 +39,7 @@
       return;
     }
     const h = decodeURIComponent(raw);
-    if (VIEWS[h]) {
+    if (VIEWS[h] && h !== 'page') {
       if (h !== current) show(h);
       else window.scrollTo({ top: 0, behavior: 'instant' });
       return;
@@ -57,4 +68,11 @@
   window.addEventListener('scroll', onScroll, { passive: true });
   window.addEventListener('hashchange', route);
   route();
+
+  // Keep the app's files on the phone, so it opens without internet. Only on a web address.
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    window.addEventListener('load', () => {
+      try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) { /* not allowed here */ }
+    });
+  }
 })();
