@@ -1,4 +1,4 @@
-/* Gymora — Gymora online: carries members' QR check-ins to their gym's phone.
+/* Gymzaro — Gymzaro online: carries members' QR check-ins to their gym's phone.
    It talks to Firebase (Google's database for apps) with plain web requests, so no extra code is loaded.
    Only a little is kept online:
      gyms/{gym ID}                     the gym's name, the key printed in its QR and which account owns it
@@ -9,10 +9,10 @@
 (function () {
   'use strict';
   const CB = window.CB, C = CB.config;
-  const AUTH_KEY = 'gymora-auth-v1';
+  const AUTH_KEY = 'gymzaro-auth-v1';
 
   const fb = () => C.firebase || {};
-  // Is Gymora online set up (js/config.js filled in)?
+  // Is Gymzaro online set up (js/config.js filled in)?
   const ready = () => !!(fb().apiKey && fb().projectId);
   const key = () => encodeURIComponent(fb().apiKey);
   const root = () => 'projects/' + fb().projectId + '/databases/(default)/documents';
@@ -153,7 +153,7 @@
   async function dropMembers(gid, ids) {
     for (let i = 0; i < ids.length; i += 200) await commit(ids.slice(i, i + 200).map((id) => ({ delete: docName('gyms/' + gid + '/members/' + id) })), true);
   }
-  // Check-ins waiting for the gym: [{ m, s, c, t, name }], where t is when each reached Gymora online.
+  // Check-ins waiting for the gym: [{ m, s, c, t, name }], where t is when each reached Gymzaro online.
   async function inbox(gid) {
     const r = await db('GET', docUrl('gyms/' + gid + '/checkins') + '?pageSize=300', null, true);
     return ((r && r.documents) || []).map((d) => Object.assign(plain(d), { name: d.name }));
@@ -165,7 +165,7 @@
   /* ---------- the member's side ----------
      o: { gid, key (from the gym's QR), m (member ID), s (their secret code), day ('YYYYMMDD'), c }.
      c is when they scanned, for a check-in that waited on the phone for a signal; 0 means now.
-     Resolves to the time Gymora online took it. One check-in per member per day. */
+     Resolves to the time Gymzaro online took it. One check-in per member per day. */
   async function checkIn(o) {
     const r = await commit([writeNew('gyms/' + o.gid + '/checkins/' + o.m + '_' + o.day, { m: o.m, s: o.s, k: o.key, day: o.day, c: Math.max(0, Math.round(o.c || 0)) }, 't')], false);
     return when(r && r.commitTime) || Date.now();

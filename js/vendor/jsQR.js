@@ -1,5 +1,5 @@
 /* jsQR 1.4.0 (https://github.com/cozmo/jsQR), by Cosmo Wolfe and contributors. Licensed under the Apache License 2.0:
- see jsQR-LICENSE.txt next to this file. Gymora loads it only when the member app reads a QR code on a phone that has
+ see jsQR-LICENSE.txt next to this file. Gymzaro loads it only when the member app reads a QR code on a phone that has
  no QR reader of its own. */
 (function webpackUniversalModuleDefinition(root, factory) {
 	if(typeof exports === 'object' && typeof module === 'object')

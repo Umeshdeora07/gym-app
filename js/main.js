@@ -1,4 +1,4 @@
-/* Gymora — router. #home is the website, #owner the gym's app, #member the member's app.
+/* Gymzaro — router. #home is the website, #owner the gym's app, #member the member's app.
    #pass=… is a member's personal link; #in=… is a member's QR pass, scanned with the gym's phone;
    #ci=… is a gym's check-in QR, scanned with a member's phone;
    #gym=… is a gym's own page; #start is where the installed app opens. */
@@ -27,7 +27,7 @@
     // The installed app opens the gym's app if this device has a gym, else the member's app if a pass is saved here.
     if (raw === 'start') {
       let pass = '';
-      try { pass = (JSON.parse(localStorage.getItem('gymora-me-v1')) || {}).pass || ''; } catch (e) { /* ignore */ }
+      try { pass = (JSON.parse(localStorage.getItem('gymzaro-me-v1')) || {}).pass || ''; } catch (e) { /* ignore */ }
       const to = CB.store.state.setup ? 'owner' : pass ? 'member' : 'home';
       history.replaceState(null, '', '#' + to);
       show(to);

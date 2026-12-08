@@ -1,6 +1,6 @@
 {
-  "name": "Gymora",
-  "short_name": "Gymora",
+  "name": "Gymzaro",
+  "short_name": "Gymzaro",
   "description": "Gym app for owners and members: check-ins, renewals, UPI payments, workouts and goals.",
   "id": "./",
   "start_url": "./#start",

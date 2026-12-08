@@ -1,8 +1,8 @@
-/* Gymora — keeps the app's files on the phone, so it opens even without internet.
+/* Gymzaro — keeps the app's files on the phone, so it opens even without internet.
    Files come from the internet when it's there, so changes show at once, and from the saved copy when it isn't.
-   The gym's data never passes through here: it's kept in the browser's own storage, and Gymora online
+   The gym's data never passes through here: it's kept in the browser's own storage, and Gymzaro online
    (check-ins sent with the gym's QR) is always asked directly. */
-const CACHE = 'gymora-v1';
+const CACHE = 'gymzaro-v1';
 const FILES = ['./', './index.html', './css/style.css', './js/vendor/qrcode.js', './js/vendor/jsQR.js', './js/store.js', './js/ui.js', './js/config.js',
   './js/cloud.js', './js/scan.js', './js/goal.js', './js/train.js', './js/home.js', './js/owner.js', './js/member.js', './js/page.js', './js/main.js',
   './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'];

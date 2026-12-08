@@ -1,16 +1,37 @@
-/* Gymora — the gym's data, kept on this device.
+/* Gymzaro — the gym's data, kept on this device.
    Gym details, plans and prices, members, check-ins, payments and enquiries are saved in this
    browser's storage. Settings → Backup writes them to a file that can be restored on another device.
    One shared copy for several devices needs an online database: see README, "Going live". */
 (function () {
   'use strict';
   const CB = (window.CB = window.CB || {});
+
+  /* Gymzaro was called Gymora until December 2026. Anything this browser saved under the old name (the gym, the
+     member's app and photos, the online sign-in, screen settings) moves to the new name here, before anything reads
+     it. The old copy is removed only once the new one is saved; if both exist, the old one is left alone. */
+  ['localStorage', 'sessionStorage'].forEach((name) => {
+    try {
+      const st = window[name], old = [];
+      for (let i = 0; i < st.length; i++) { const k = st.key(i); if (k && k.indexOf('gymora-') === 0) old.push(k); }
+      old.forEach((k) => {
+        const nk = 'gymzaro-' + k.slice(7), v = st.getItem(k);
+        if (v == null || st.getItem(nk) != null) return;
+        try { st.setItem(nk, v); } catch (e) {
+          // A full phone may not fit two copies: free the old one, and put it back if the new one still won't fit.
+          st.removeItem(k);
+          try { st.setItem(nk, v); } catch (e2) { try { st.setItem(k, v); } catch (e3) { /* nothing more to try */ } return; }
+        }
+        st.removeItem(k);
+      });
+    } catch (e) { /* this browser blocks storage: nothing to move */ }
+  });
+
   CB.brand = {
-    name: 'Gymora',
+    name: 'Gymzaro',
     mark: '<svg class="logo-mark" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="10" fill="#ff4136"/><path d="M6 18h6l3-7 4 13 3-6h6" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   };
 
-  const KEY = 'gymora-v1';
+  const KEY = 'gymzaro-v1';
   const DAY = 864e5, MIN = 6e4;
 
   /* ---------- what a new gym starts with; every value can be changed in Settings ---------- */
@@ -36,7 +57,7 @@
   const DEFAULT_MSGS = {
     missed: 'Hi {name}, this is {gym}. We haven’t seen you for {days} days. All okay? Your plan is active till {date}. See you at the gym soon!',
     renew: 'Hi {name}, your {plan} plan at {gym} ends on {date}. Renew to keep training without a break. See prices and pay here: {link}',
-    welcome: 'Hi {name}, welcome to {gym}! Your {plan} plan is active till {date}. Open your Gymora app to check in and see your plan: {link}',
+    welcome: 'Hi {name}, welcome to {gym}! Your {plan} plan is active till {date}. Open your Gymzaro app to check in and see your plan: {link}',
     pass: 'Hi {name}, here’s your {gym} member app, to check in and see your plan dates and prices: {link}',
     receipt: 'Hi {name}, we received {amount} for {item} at {gym}. Your plan is active till {date}. Thank you! Open your updated app: {link}',
     bday: 'Happy birthday, {name}! Everyone at {gym} wishes you a great year ahead. Bring a friend for a free workout this week, on us.',
@@ -197,6 +218,8 @@
     if (!['same', 'am', 'off'].includes(s.gym.sun)) s.gym.sun = 'same';
     s.rules = Object.assign(b.rules, s.rules || {});
     s.msgs = s.msgs && typeof s.msgs === 'object' ? s.msgs : {};
+    // Messages the owner changed may still name the app by its old name.
+    Object.keys(s.msgs).forEach((k) => { if (typeof s.msgs[k] === 'string') s.msgs[k] = s.msgs[k].replace(/\bGymora\b/g, 'Gymzaro'); });
     ['plans', 'addons', 'members', 'payments', 'leads', 'expenses', 'classes'].forEach((k) => { if (!Array.isArray(s[k])) s[k] = k === 'plans' || k === 'addons' ? b[k] : []; });
     s.members.forEach((m) => {
       ['visits', 'addons'].forEach((k) => { if (!Array.isArray(m[k])) m[k] = []; });
@@ -516,7 +539,7 @@
   function deleteMember(id) {
     const m = member(id);
     S.members = S.members.filter((x) => x.id !== id);
-    // Their secret code is removed from Gymora online too, so they can't check in any more.
+    // Their secret code is removed from Gymzaro online too, so they can't check in any more.
     if (m && m.so && S.online && !S.online.del.includes(id)) S.online.del.push(id);
     save();
   }
@@ -838,13 +861,13 @@
   /* ---------- backup ---------- */
   function markBackup() { S.backupAt = Date.now(); save(); }
   function exportData() {
-    return JSON.stringify({ app: 'Gymora', saved: new Date().toISOString(), data: S });
+    return JSON.stringify({ app: 'Gymzaro', saved: new Date().toISOString(), data: S });
   }
   function importData(text) {
     let o;
-    try { o = JSON.parse(text); } catch (e) { return { ok: false, why: 'This file isn’t a Gymora backup.' }; }
+    try { o = JSON.parse(text); } catch (e) { return { ok: false, why: 'This file isn’t a Gymzaro backup.' }; }
     const s = o && o.data ? o.data : o;
-    if (!looksLikeState(s)) return { ok: false, why: 'This file isn’t a Gymora backup.' };
+    if (!looksLikeState(s)) return { ok: false, why: 'This file isn’t a Gymzaro backup.' };
     S = upgrade(s);
     S.setup = true;
     if (!S.gym.code) S.gym.code = makeCode(S.gym.name);
@@ -1016,7 +1039,7 @@
 
   /* ---------- QR check-in ----------
      Each gym has its own check-in QR, made at setup. It holds a web address ending in #ci=CODE.ID.KEY: the gym's
-     code, its QR ID and a key. Members scan it with their app, which sends the check-in to Gymora online with
+     code, its QR ID and a key. Members scan it with their app, which sends the check-in to Gymzaro online with
      their own secret code, and the gym's phone picks it up (see js/cloud.js). */
   const ciLink = (st) => { st = st || S; return st.qr ? appUrl() + '#ci=' + st.gym.code + '.' + st.qr.id + '.' + st.qr.key : ''; };
   // What a scanned code says: { code, gid, key } for a gym's check-in QR, else null.
@@ -1024,7 +1047,7 @@
     const x = /(?:^|[#?&])ci=([A-Z0-9]{2,24})\.([A-Za-z0-9]{12,40})\.([A-Za-z0-9]{8,40})(?![A-Za-z0-9])/.exec(String(text || '').trim());
     return x ? { code: x[1], gid: x[2], key: x[3] } : null;
   }
-  // QR check-in is turned on with the gym owner's Gymora online account.
+  // QR check-in is turned on with the gym owner's Gymzaro online account.
   function qrOn(o) {
     S.online = { email: String(o.email || ''), uid: String(o.uid || ''), since: Date.now(), last: 0, kp: 0, del: [] };
     save();
@@ -1042,8 +1065,8 @@
   function qrUploaded(ids, gid) { S.members.forEach((m) => { if (ids.includes(m.id)) m.so = gid; }); save(); }
   function qrDeleted(ids) { if (S.online) { S.online.del = S.online.del.filter((x) => !ids.includes(x)); save(); } }
   function qrSynced(o) { if (S.online) { Object.assign(S.online, o); save(); } }
-  /* Check-ins picked up from Gymora online: [{ m: member ID, s: their secret code, c: when they scanned if it
-     waited on their phone for a signal, else 0, t: when it reached Gymora online }]. One visit a day counts;
+  /* Check-ins picked up from Gymzaro online: [{ m: member ID, s: their secret code, c: when they scanned if it
+     waited on their phone for a signal, else 0, t: when it reached Gymzaro online }]. One visit a day counts;
      a check-in whose code doesn't match is ignored. Returns the members checked in: [{ m, at }]. */
   function qrCheckins(list) {
     const out = [];

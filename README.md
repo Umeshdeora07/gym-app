@@ -1,24 +1,26 @@
-# Gymora: gym software for India
+# Gymzaro: gym software for India
 
-Gymora helps a gym keep its members. It shows the owner who has stopped coming, whose plan is ending, who still owes money and who asked about joining, and lets them call, send a WhatsApp message, collect or renew in one tap. Every gym gets its own check-in QR: members scan it with their Gymora app to check in, with no one needed at the desk. Each member gets their own app from a link: Scan to check in, their plan dates and prices, UPI payments to the gym, a workout plan with streaks and badges, a goal calculator with a sample Indian diet, and a refer-a-friend reward.
+Gymzaro helps a gym keep its members. It shows the owner who has stopped coming, whose plan is ending, who still owes money and who asked about joining, and lets them call, send a WhatsApp message, collect or renew in one tap. Every gym gets its own check-in QR: members scan it with their Gymzaro app to check in, with no one needed at the desk. Each member gets their own app from a link: Scan to check in, their plan dates and prices, UPI payments to the gym, a workout plan with streaks and badges, a goal calculator with a sample Indian diet, and a refer-a-friend reward.
 
 It is one website with four parts:
 
 | Part | Address | Who uses it |
 | --- | --- | --- |
-| **Website** | `index.html` (or `#home`) | Anyone. Explains Gymora, with a savings calculator, pricing (₹999 a month) and questions. |
+| **Website** | `index.html` (or `#home`) | Anyone. Explains Gymzaro, with a savings calculator, pricing (₹999 a month) and questions. |
 | **Gym app** | `#owner` | The gym owner or front desk, on a phone or laptop. |
 | **Member app** | the member's personal link (`#pass=…`) | Each member, on their own phone. Nothing to install. |
 | **Gym page** | the gym's page link (`#gym=…`) | Anyone the gym shares it with: plans, prices, timings, classes and a form to ask about joining (or to book a free trial, if the gym offers them). |
 
 Everything is in simple English, and every part works on a phone.
 
+Gymzaro was called Gymora until December 2026. A phone or laptop that used it under the old name keeps everything: the first time Gymzaro opens there, the gym's data, the member's app and photos, the online sign-in and screen settings move to the new name. Backups made before the change still restore.
+
 ## How it works, step by step
 
-1. **The owner sets up the gym** (about two minutes): gym name, area, the gym's WhatsApp number, opening hours, plans and prices, and optionally a UPI ID and a 4-digit PIN. Opening hours can be one timing for the whole day, separate **morning and evening** timings (for example 5:30 to 11 am and 4 to 10:30 pm), or **open 24 hours**. On Sunday the gym can keep the same timings, open only in the morning, or stay closed. At the end, Gymora shows **the gym's own check-in QR**, made for it there and then. No two gyms get the same one.
-2. **The owner adds members**: name, mobile number, plan and start date, and the payment if they paid. If they paid only part, Gymora remembers the rest as **money to collect**.
+1. **The owner sets up the gym** (about two minutes): gym name, area, the gym's WhatsApp number, opening hours, plans and prices, and optionally a UPI ID and a 4-digit PIN. Opening hours can be one timing for the whole day, separate **morning and evening** timings (for example 5:30 to 11 am and 4 to 10:30 pm), or **open 24 hours**. On Sunday the gym can keep the same timings, open only in the morning, or stay closed. At the end, Gymzaro shows **the gym's own check-in QR**, made for it there and then. No two gyms get the same one.
+2. **The owner adds members**: name, mobile number, plan and start date, and the payment if they paid. If they paid only part, Gymzaro remembers the rest as **money to collect**.
 3. **Each member gets a personal link** on WhatsApp ("Send app link"). The link opens their member app. They can add it to their home screen like an app.
-4. **Check-in with the gym's QR**: every gym gets its own check-in QR when it is set up, different from every other gym's. The owner prints the QR poster (Settings → Check-in QR) and puts it up at the entrance. A member opens their Gymora app, taps **Scan to check in** and points the camera at the poster. The visit shows on the gym's phone within a minute, with a message like "Rahul checked in with the QR". No one needs to be at the desk. (This needs Gymora online, below. It's free to start.)
+4. **Check-in with the gym's QR**: every gym gets its own check-in QR when it is set up, different from every other gym's. The owner prints the QR poster (Settings → Check-in QR) and puts it up at the entrance. A member opens their Gymzaro app, taps **Scan to check in** and points the camera at the poster. The visit shows on the gym's phone within a minute, with a message like "Rahul checked in with the QR". No one needs to be at the desk. (This needs Gymzaro online, below. It's free to start.)
    - No internet on the member's phone? The check-in is saved and sent as soon as it's back online.
    - Camera blocked? The member can take a photo of the QR instead.
    - The desk can still check people in: scan the member's pass with the gym phone, or type the name, phone or member ID on the Today screen. If the member owes money or has personal training sessions, the desk sees it at check-in.
@@ -31,7 +33,7 @@ Everything is in simple English, and every part works on a phone.
    - **When you have time**: invite old members back, ask regulars for a Google review, and thank the most regular members.
 
    Each row has Call, WhatsApp (with the message already written) and Done.
-6. **Getting paid**: the owner records cash, UPI, card or bank payments. For UPI, Gymora shows a QR with the amount filled in. Members can also pay from their app with GPay, PhonePe, Paytm or any UPI app. The money goes straight to the gym's own UPI account; Gymora never touches it.
+6. **Getting paid**: the owner records cash, UPI, card or bank payments. For UPI, Gymzaro shows a QR with the amount filled in. Members can also pay from their app with GPay, PhonePe, Paytm or any UPI app. The money goes straight to the gym's own UPI account; Gymzaro never touches it.
 7. **Money** shows what came in each month, what went out (rent, salaries, bills and other expenses), what's left, the money still to collect, and each trainer's share of personal training. Any month downloads as a spreadsheet.
 
 ## What the owner can change (Settings)
@@ -44,7 +46,7 @@ Everything important is editable from **Settings**, with no code:
 - **Classes**: the class timetable (name, days, time, length and trainer). It shows on the gym page and in members' apps.
 - **Check-in QR**: the gym's own check-in QR and its poster to print. Turn QR check-in on with an email and password (on a new phone, sign in with the same ones). **Check now** looks for new check-ins straight away. **New QR code** makes a new one if the poster was misused: the old one stops working, so print the new poster. **Sign out** stops check-ins coming to this phone.
 - **Your gym's page**: open, copy or share the gym's own page, and print a QR poster for the door.
-- **Free trials**: one switch, off to start with. Turn it on if the gym gives new people a free trial workout: the gym page, QR poster, enquiries and messages then offer one. When it's off, nothing in Gymora mentions a free trial or a free workout, and the gym page asks people to join instead. Setup asks the same question.
+- **Free trials**: one switch, off to start with. Turn it on if the gym gives new people a free trial workout: the gym page, QR poster, enquiries and messages then offer one. When it's off, nothing in Gymzaro mentions a free trial or a free workout, and the gym page asks people to join instead. Setup asks the same question.
 - **Reminders and rules**: after how many days without a visit to call someone, how many days before the end of a plan to remind them, and how many pause days a member gets each year.
 - **Refer a friend**: how many free days the member who referred gets, and how many the friend who joins gets. Both are 7 days to start with. Set 0 to give none.
 - **WhatsApp messages**: change every message (missed visits, renewal, money to collect, welcome, receipt, trial, birthday, invite back, Google review, referral thank-you…) to your own words, with a live preview.
@@ -70,7 +72,7 @@ Everything important is editable from **Settings**, with no code:
 - **Checks that stop mistakes** in every form:
   - Phone boxes take only numbers. A number must be a real 10-digit mobile number that starts with 6, 7, 8 or 9 (+91 or 0 in front is fine, and a number from another country needs + and its country code). Numbers are saved in one tidy format, like 98765 43210.
   - Names can't have numbers in them, and are saved with capital letters (rohan verma → Rohan Verma).
-  - If a number already belongs to another member or enquiry, Gymora says who, and asks before saving.
+  - If a number already belongs to another member or enquiry, Gymzaro says who, and asks before saving.
   - Dates must make sense: no payment or bill dated in the future, no birthday that makes someone younger than 5 or older than 100, and plan dates in a sensible range.
   - Prices and amounts must be sensible, and two plans or extras can't have the same name.
   - Classes and free trials must be inside the gym's opening hours.
@@ -90,18 +92,18 @@ The goal calculator uses the Mifflin-St Jeor formula for calories, and the BMI r
 
 **Installable, and works without internet**
 
-On a web address (not a file opened from a computer), Gymora can be added to the home screen and opens like an app. Once opened, it opens again with no internet: check-ins and payments are saved on the device. Sending WhatsApp messages and paying by UPI still need internet.
+On a web address (not a file opened from a computer), Gymzaro can be added to the home screen and opens like an app. Once opened, it opens again with no internet: check-ins and payments are saved on the device. Sending WhatsApp messages and paying by UPI still need internet.
 
 **Example gym**: "See an example gym" on the website opens a gym full of sample members, and there are example member apps and an example gym page, so anyone can try every screen. It never replaces a real gym's data.
 
 ## How each person gets to it once it's live
 
-Put these files on any web host (see below). Say the address is `https://gymora.in`.
+Put these files on any web host (see below). Say the address is `https://gymzaro.in`.
 
 | Person | What they open | What they need |
 | --- | --- | --- |
-| **Anyone** | `https://gymora.in` | Nothing. It's the website. |
-| **Gym owner** | `https://gymora.in/#owner` on the gym's phone or laptop | Set up once. Then add it to the home screen (Settings → Use it like an app). Use the PIN if staff can see the device. |
+| **Anyone** | `https://gymzaro.in` | Nothing. It's the website. |
+| **Gym owner** | `https://gymzaro.in/#owner` on the gym's phone or laptop | Set up once. Then add it to the home screen (Settings → Use it like an app). Use the PIN if staff can see the device. |
 | **Member** | Their personal link, sent by the gym on WhatsApp | Nothing to install or sign up for. |
 | **New customers** | The gym's page link, from Settings → Your gym's page | Nothing. |
 
@@ -114,7 +116,7 @@ Put these files on any web host (see below). Say the address is `https://gymora.
 - WhatsApp buttons that open the chat with the message written. The owner presses Send.
 - Member links, installing the app and opening it without internet.
 - The gym's check-in QR and poster, and checking in at the desk with the member's pass.
-- Members checking themselves in with the gym's QR, once Gymora online is set up (below). It was tested end to end with a stand-in for Firebase and a test camera; try it with your own Firebase project before the gym uses it.
+- Members checking themselves in with the gym's QR, once Gymzaro online is set up (below). It was tested end to end with a stand-in for Firebase and a test camera; try it with your own Firebase project before the gym uses it.
 
 **Limits of this version (no server yet):**
 - **Data lives in one browser on one device.** The gym's data is saved in the browser of the phone or laptop that set it up. Another device won't see it. Download a backup every week (Settings → Backup); restore it to move to a new device.
@@ -122,7 +124,7 @@ Put these files on any web host (see below). Say the address is `https://gymora.
 - **Payments are confirmed by people.** When a member pays by UPI, they tap "I've paid, tell the gym". The owner checks the money arrived and records it.
 - **Messages are sent by hand.** WhatsApp opens with the message ready; nothing is sent automatically.
 - **What members log stays on their phone.** Their own goal, weigh-ins, workouts, measurements and progress photos are not sent to the gym. A goal plan or workout plan the gym makes is sent in the member's link.
-- **QR check-in needs Gymora online.** Until it is set up, the QR shows in Settings, but members' apps show the pass for the desk instead of Scan to check in.
+- **QR check-in needs Gymzaro online.** Until it is set up, the QR shows in Settings, but members' apps show the pass for the desk instead of Scan to check in.
 - **Members with an older app link** don't get the Scan to check in button. Send them their app link again (open the member, then Send app link).
 - **The ₹999 fee isn't collected yet.** The website shows one plan, ₹999 a month for one gym with every feature, but there is no sign-up payment or monthly billing in the app.
 
@@ -132,18 +134,18 @@ These need an online database and server, so they are not built yet:
 - **Payments that confirm themselves**, and UPI AutoPay renewals (for example Razorpay).
 - **Busy hours**: when the gym is most crowded, shown to members.
 
-## Turn on Gymora online (for QR check-in)
+## Turn on Gymzaro online (for QR check-in)
 
-Gymora online is a free Firebase project that carries members' QR check-ins to their gym's phone. It takes about 5 minutes, once, for all gyms:
+Gymzaro online is a free Firebase project that carries members' QR check-ins to their gym's phone. It takes about 5 minutes, once, for all gyms:
 
-1. Go to **console.firebase.google.com** and sign in with a Google account. Press **Create a project**, name it `gymora`, and turn Google Analytics off.
+1. Go to **console.firebase.google.com** and sign in with a Google account. Press **Create a project**, name it `gymzaro`, and turn Google Analytics off.
 2. In the menu on the left, open **Firestore Database** and press **Create database**. If it asks, choose the **Standard** edition and keep the database ID as `(default)`. Choose the location **asia-south1 (Mumbai)** and **production mode**.
 3. In the menu, open **Authentication** → **Get started** → **Email/Password**. Turn it on and press Save.
 4. **Firestore Database → Rules**: delete what's there, paste the whole of `firestore.rules` from this folder, and press **Publish**.
 5. **Project settings** (the gear icon) → **Your apps** → the web icon `</>` → give it any name → **Register app**. It shows `firebaseConfig`. Copy `apiKey` and `projectId` into `js/config.js`:
 
    ```js
-   firebase: Object.assign({ apiKey: 'AIza…', projectId: 'gymora-12345' }, own.firebase || {}),
+   firebase: Object.assign({ apiKey: 'AIza…', projectId: 'gymzaro-12345' }, own.firebase || {}),
    ```
 
    These two values are safe to put in the website: they only say which project to use. Never put a service account key or a password there.
@@ -151,12 +153,12 @@ Gymora online is a free Firebase project that carries members' QR check-ins to t
 
 **How each gym's data stays separate.** All gyms share one Firebase project, but each gym's check-ins are kept under its own QR ID. The rules in `firestore.rules` let only the account that turned on that gym's QR read its check-ins. A check-in is accepted only with the gym's current QR key and the member's own secret code from their app link, so a photo of the poster alone can't check anyone in, and a deleted member can't check in. Members don't need an account. The gym's phone deletes each check-in from Firebase once it has it; the gym's other data (members, payments, money) stays on the gym's own device as before.
 
-**Cost.** Firebase's free plan (Spark) is enough for roughly 40 gyms that keep Gymora open all day (each open gym phone looks for check-ins once a minute). Past that, switch to the pay-as-you-go plan (Blaze); it still costs very little, a few US cents per 100,000 reads.
+**Cost.** Firebase's free plan (Spark) is enough for roughly 40 gyms that keep Gymzaro open all day (each open gym phone looks for check-ins once a minute). Past that, switch to the pay-as-you-go plan (Blaze); it still costs very little, a few US cents per 100,000 reads.
 
 ### Later
 
 - **Live sync** of all the gym's data between the owner's phone, the desk and members.
-- A domain like `gymora.in` (a few hundred rupees a year) on free hosting such as GitHub Pages, Netlify or Vercel.
+- A domain like `gymzaro.in` (a few hundred rupees a year) on free hosting such as GitHub Pages, Netlify or Vercel.
 - **Razorpay** for automatic payment confirmation and UPI AutoPay renewals, and to charge gyms the ₹999 monthly fee.
 - **WhatsApp Business API** for automatic reminders.
 - **GST invoices** and multi-branch support.
@@ -197,12 +199,12 @@ js/owner.js             the gym app (Today, Members, Enquiries, Money, Settings)
 js/member.js            the member app
 js/page.js              the gym's own page
 js/main.js              opens the right part for the address (#home, #owner, #member, #pass=…, #in=…, #ci=…, #gym=…, #start)
-js/config.js            the two Firebase values for Gymora online (empty until you fill them in)
-js/cloud.js             talks to Gymora online: the gym's account, members' codes and check-ins
+js/config.js            the two Firebase values for Gymzaro online (empty until you fill them in)
+js/cloud.js             talks to Gymzaro online: the gym's account, members' codes and check-ins
 js/scan.js              the QR scanner: camera or photo
 js/vendor/qrcode.js     QR code library (MIT license)
 js/vendor/jsQR.js       QR reader for phones without their own (Apache 2.0 license, see jsQR-LICENSE.txt)
-firestore.rules         who may read or write what in Gymora online (paste into Firebase)
+firestore.rules         who may read or write what in Gymzaro online (paste into Firebase)
 ```
 
 Default plans, extras and rules for a new gym are at the top of `js/store.js` (`DEFAULT_PLANS`, `DEFAULT_ADDONS`, `DEFAULT_RULES`). Each gym changes its own in Settings. Workout plans and the foods in the sample diet are at the top of `js/train.js`.

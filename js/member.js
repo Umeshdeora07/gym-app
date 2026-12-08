@@ -1,4 +1,4 @@
-/* Gymora — the member's app (the #member view).
+/* Gymzaro — the member's app (the #member view).
    It opens from the personal link the gym sends on WhatsApp (#pass=…). Everything it shows, from the
    check-in pass to the prices, comes from that link, and the last link is kept on the member's phone.
    What members add themselves (workouts, weigh-ins, measurements, photos) stays on their own phone. */
@@ -6,7 +6,7 @@
   'use strict';
   const CB = window.CB, S = CB.store, U = CB.ui, T = CB.train;
   const { $, $$, esc, icon, money, date, dateY, time, plural, first } = U;
-  const ME_KEY = 'gymora-me-v1', PIC_KEY = 'gymora-photos-v1';
+  const ME_KEY = 'gymzaro-me-v1', PIC_KEY = 'gymzaro-photos-v1';
 
   // mode: 'link' (opened from a link), 'saved' (last link on this phone), 'preview' (the gym looking), 'none'
   let host = null, data = null, mode = 'none', back = '#owner', bad = false;
@@ -115,13 +115,13 @@
     if (ciOpen) {
       const own = S.state.setup && !S.state.example;
       return '<div class="m-empty"><span class="m-empty-ic">' + icon('scan') + '</span><h1>' + (own ? 'This is your gym’s check-in QR' : 'Open your gym app first') + '</h1>' +
-        '<p>' + (own ? 'Members scan it with their Gymora app to check in. You see them on Today in your gym app.' : 'To check in, open the app link your gym sent you on WhatsApp, then tap Scan to check in. If you’ve added the app to your home screen, open it from there.') + '</p>' +
-        '<div class="m-empty-acts">' + (own ? '<a class="btn primary" href="#owner">Open gym app</a>' : '<a class="btn ghost" href="#home">What is Gymora?</a>') + '</div></div>';
+        '<p>' + (own ? 'Members scan it with their Gymzaro app to check in. You see them on Today in your gym app.' : 'To check in, open the app link your gym sent you on WhatsApp, then tap Scan to check in. If you’ve added the app to your home screen, open it from there.') + '</p>' +
+        '<div class="m-empty-acts">' + (own ? '<a class="btn primary" href="#owner">Open gym app</a>' : '<a class="btn ghost" href="#home">What is Gymzaro?</a>') + '</div></div>';
     }
     return '<div class="m-empty"><span class="m-empty-ic">' + icon(bad ? 'alert' : 'qr') + '</span>' +
       '<h1>' + (bad ? 'This link isn’t complete' : 'Your gym app') + '</h1>' +
       '<p>' + (bad ? 'Part of the link is missing. Ask your gym to send it again, and open it straight from WhatsApp.' : 'Open the link your gym sent you on WhatsApp. It has your check-in pass, your plan dates and the gym’s prices, and you can pay the gym by UPI from it.') + '</p>' +
-      '<div class="m-empty-acts"><a class="btn ghost" href="#home">What is Gymora?</a><a class="link" href="#owner">I run a gym</a></div></div>';
+      '<div class="m-empty-acts"><a class="btn ghost" href="#home">What is Gymzaro?</a><a class="link" href="#owner">I run a gym</a></div></div>';
   }
 
   function app(anim) {
@@ -178,7 +178,7 @@
   }
 
   /* ---------- checking in with the gym's QR ----------
-     The member scans the QR on the gym's wall. The app sends the check-in to Gymora online with their own secret
+     The member scans the QR on the gym's wall. The app sends the check-in to Gymzaro online with their own secret
      code from their app link, and the gym's phone picks it up. Without a signal it's kept on the phone and sent
      as soon as it can be, the same day. */
   const canScan = (d) => CB.cloud.ready() && !!d.m.k;
@@ -205,7 +205,7 @@
     if (!q) {
       if (/[#?&]gym=/.test(text)) return 'That’s the QR for the gym’s page. Scan the one that says “Scan to check in”.';
       if (/[#?&](in|pass)=/.test(text)) return 'That’s a member pass. Scan the gym’s check-in QR instead.';
-      return 'That isn’t a Gymora check-in QR. Scan the one that says “Scan to check in”.';
+      return 'That isn’t a Gymzaro check-in QR. Scan the one that says “Scan to check in”.';
     }
     if (q.code !== d.g.k) return 'This QR is for a different gym.';
     return q;
@@ -266,8 +266,8 @@
   }
   function failedModal(d, q, e) {
     const no = e && e.code === 'PERMISSION_DENIED';
-    U.modal('Couldn’t check you in', '<p class="muted">' + (no ? 'Gymora online didn’t accept this check-in. If you joined the gym just now, wait a minute and try again. If it still doesn’t work, ask the gym to send your app link again, or show your pass at the desk.' :
-      'Couldn’t reach Gymora online. Please try again in a minute.') + '</p>' +
+    U.modal('Couldn’t check you in', '<p class="muted">' + (no ? 'Gymzaro online didn’t accept this check-in. If you joined the gym just now, wait a minute and try again. If it still doesn’t work, ask the gym to send your app link again, or show your pass at the desk.' :
+      'Couldn’t reach Gymzaro online. Please try again in a minute.') + '</p>' +
       '<div class="modal-actions"><button class="btn ghost" type="button" id="ciPass">' + icon('qr') + ' Show my pass</button><button class="btn primary" type="button" id="ciAgain">Try again</button></div>',
       (card) => {
         $('#ciPass', card).addEventListener('click', () => passModal(d));
@@ -861,7 +861,7 @@
       x.fontStretch && (x.fontStretch = 'normal');
       x.fillStyle = '#9b9ba4'; x.font = '500 30px ' + FB; x.fillText(s[1], l + 34, t + 138);
     });
-    // Footer: the date, and the Gymora mark
+    // Footer: the date, and the Gymzaro mark
     x.fillStyle = '#6e6e78'; x.font = '500 28px ' + FB; x.fillText(dateY(Date.now()), P, H - 66);
     const m = 44, ml = W - P - m, mt = H - 66 - 32;
     rr(x, ml, mt, m, m, 13); x.fillStyle = '#ff4136'; x.fill();
@@ -1152,7 +1152,7 @@
     host.addEventListener('change', onChange);
     host.addEventListener('submit', onSubmit);
     const onInstallable = () => { if (tab === 'home' && !preview()) draw(false); };
-    document.addEventListener('gymora-installable', onInstallable);
+    document.addEventListener('gymzaro-installable', onInstallable);
     const onBack = () => { if (!document.hidden) sendSaved(); };
     window.addEventListener('online', onBack);
     document.addEventListener('visibilitychange', onBack);
@@ -1164,7 +1164,7 @@
     sendSaved();
     if (data && canScan(data) && !preview()) setTimeout(() => CB.scan.warm(), ciOpen ? 0 : 600);
     return () => {
-      document.removeEventListener('gymora-installable', onInstallable);
+      document.removeEventListener('gymzaro-installable', onInstallable);
       window.removeEventListener('online', onBack);
       document.removeEventListener('visibilitychange', onBack);
       ciOpen = '';

@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Gymora online: who may read or write what.
+// Gymzaro online: who may read or write what.
 // Paste this whole file into Firebase console → Firestore Database → Rules, then press Publish.
 // Each gym can only see its own data, and a member can only add a check-in for themselves,
 // with the key from the gym's QR and the secret code from their own app link.

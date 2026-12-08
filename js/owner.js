@@ -1,4 +1,4 @@
-/* Gymora — the owner's app: first-time setup, today's work, members, enquiries, money and settings.
+/* Gymzaro — the owner's app: first-time setup, today's work, members, enquiries, money and settings.
    On a phone the menu sits at the bottom; on a laptop it's on the left. */
 (function () {
   'use strict';
@@ -112,11 +112,11 @@
   /* ---------- locking ---------- */
   function isUnlocked() {
     if (!S.state.pin || unlocked) return true;
-    try { return sessionStorage.getItem('gymora-open') === '1'; } catch (e) { return false; }
+    try { return sessionStorage.getItem('gymzaro-open') === '1'; } catch (e) { return false; }
   }
   function setUnlocked(on) {
     unlocked = on;
-    try { if (on) sessionStorage.setItem('gymora-open', '1'); else sessionStorage.removeItem('gymora-open'); } catch (e) { /* ignore */ }
+    try { if (on) sessionStorage.setItem('gymzaro-open', '1'); else sessionStorage.removeItem('gymzaro-open'); } catch (e) { /* ignore */ }
   }
 
   /* ---------- drawing ---------- */
@@ -141,8 +141,8 @@
         '<div class="o-gym"><b>' + esc(g.name) + '</b><small>' + esc(g.area || 'Your gym') + '</small></div>' +
         '<nav class="o-tabs" aria-label="Sections">' + tabs('o-tab') + '</nav>' +
         '<div class="o-side-foot">' + (S.state.pin ? '<button class="o-tab sm" type="button" data-act="lock">' + icon('lock') + '<span>Lock now</span></button>' : '') +
-        '<a class="o-tab sm" href="#home">' + icon('out') + '<span>Gymora website</span></a></div></aside>' +
-      '<div class="o-wrap"><header class="o-top"><a class="o-brand" href="#home" aria-label="Gymora website">' + CB.brand.mark + '</a><b>' + esc(g.name) + '</b>' +
+        '<a class="o-tab sm" href="#home">' + icon('out') + '<span>Gymzaro website</span></a></div></aside>' +
+      '<div class="o-wrap"><header class="o-top"><a class="o-brand" href="#home" aria-label="Gymzaro website">' + CB.brand.mark + '</a><b>' + esc(g.name) + '</b>' +
         (S.state.pin ? '<button class="icon-btn" type="button" data-act="lock" aria-label="Lock the app">' + icon('lock') + '</button>' : '') + '</header>' +
         (ex() ? '<div class="ex-bar">' + icon('alert') + '<span><b>Example gym.</b> Try anything. None of these people are real.</span><button class="btn sm primary" type="button" data-act="leaveExample">Set up my own gym</button></div>' : '') +
         '<main class="o-main" id="oMain"></main></div>' +
@@ -515,7 +515,7 @@
       [st.members.length > 0, 'Add your members', 'Already have members? Add them with the date their current plan started.', btn('add', 'Add member', 'userPlus', 'primary')],
       qrReady() ? [qrLive(), 'Turn on QR check-in', 'Members check in by scanning your gym’s QR with their app. Print the poster and put it up.', btn('go', 'Turn on', 'qr', 'ghost', ' data-to="settings:set-qr"')] : null,
       [!!st.gym.upi, 'Add your UPI ID', 'So members can pay you from their app.', btn('go', 'Add UPI ID', 'wallet', 'ghost', ' data-to="settings:set-gym"')],
-      [!!st.gym.review, 'Add your Google review link', 'Gymora then tells you which happy members to ask for a review.', btn('go', 'Add link', 'star', 'ghost', ' data-to="settings:set-gym"')],
+      [!!st.gym.review, 'Add your Google review link', 'Gymzaro then tells you which happy members to ask for a review.', btn('go', 'Add link', 'star', 'ghost', ' data-to="settings:set-gym"')],
       [st.addons.some((a) => a.active), 'Switch on the extras you sell', 'Personal training, diet plans, protein. Optional.', btn('go', 'Choose extras', 'bag', 'ghost', ' data-to="settings:set-addons"')],
       [!!st.backupAt, 'Download a backup', 'Your data lives on this device. Keep a copy safe.', btn('backup', 'Download backup', 'download', 'ghost')],
     ].filter(Boolean);
@@ -1204,7 +1204,7 @@
     const n0 = last ? last.n : 12, sizes = PT_SIZES.concat(PT_SIZES.includes(n0) ? [] : [n0]).sort((a, b) => a - b);
     const coach0 = last ? last.coach : names[0] || '';
     U.modal((m.pt ? 'New training pack for ' : 'Personal training for ') + first(m.name),
-      '<form class="form" id="fPt" novalidate><p class="muted">One-on-one sessions with a trainer. Mark each session when it’s done. Gymora counts what’s left and works out the trainer’s share.</p>' +
+      '<form class="form" id="fPt" novalidate><p class="muted">One-on-one sessions with a trainer. Mark each session when it’s done. Gymzaro counts what’s left and works out the trainer’s share.</p>' +
         '<div class="fld"><span>Sessions in the pack</span><div class="picks" role="radiogroup" aria-label="Sessions">' + sizes.map((n) => '<label class="pick"><input type="radio" name="n" value="' + n + '"' + (n === n0 ? ' checked' : '') + '><span>' + n + '</span></label>').join('') + '</div></div>' +
         '<label class="fld"><span>Trainer</span><input name="coach" maxlength="30" list="ptCoaches" value="' + esc(coach0) + '" placeholder="Trainer’s name" autocomplete="off" autocapitalize="words"><datalist id="ptCoaches">' + names.map((c) => '<option value="' + esc(c) + '">').join('') + '</datalist></label>' +
         '<div class="two"><label class="fld"><span>Price of the pack (₹)</span><input name="price" inputmode="numeric" maxlength="9" autocomplete="off"></label><label class="fld"><span>Trainer’s share (%)</span><input name="share" type="number" inputmode="numeric" min="0" max="100" value="' + (last ? last.share : 50) + '"></label></div>' +
@@ -1421,7 +1421,7 @@
     U.modal('QR poster for your gym',
       '<p class="muted">Print it and put it up at the desk or the door. People scan it to see your plans' + (trialsOn() ? ' and book a free trial' : ', prices and timings') + '. If you change prices, print a new one.</p>' +
       '<div class="poster" id="poster"><div class="poster-in">' + (g.area ? '<small>' + esc(g.area) + '</small>' : '') + '<h2>' + esc(g.name) + '</h2><p>' + (trialsOn() ? 'Scan to see our plans and prices<br>and book a free trial' : 'Scan to see our plans,<br>prices and timings') + '</p>' + U.qrSvg(link, 'QR code for ' + g.name + '’s page', 'L') +
-        (trialsOn() ? '<b>' + icon('check') + ' Free trial workout</b>' : g.phone ? '<b>' + icon('chat') + ' WhatsApp ' + esc(g.phone) + '</b>' : '') + (U.hoursRows(S.gymHours()).length ? '<span class="poster-t">' + U.hoursRows(S.gymHours()).map((r) => esc(r[0] + ': ' + r[1])).join('<br>') + '</span>' : '') + '<span class="poster-by">Made with Gymora</span></div></div>' +
+        (trialsOn() ? '<b>' + icon('check') + ' Free trial workout</b>' : g.phone ? '<b>' + icon('chat') + ' WhatsApp ' + esc(g.phone) + '</b>' : '') + (U.hoursRows(S.gymHours()).length ? '<span class="poster-t">' + U.hoursRows(S.gymHours()).map((r) => esc(r[0] + ': ' + r[1])).join('<br>') + '</span>' : '') + '<span class="poster-by">Made with Gymzaro</span></div></div>' +
       '<p class="fine">If printing doesn’t open here, take a screenshot of the poster and print that.</p>' +
       '<div class="modal-actions"><button class="btn ghost" type="button" data-close>Close</button><button class="btn primary" type="button" id="psPrint">' + icon('print') + ' Print</button></div>',
       wirePrint, { focus: false, cls: 'sheet' });
@@ -1438,8 +1438,8 @@
   }
 
   /* ---------- QR check-in ----------
-     Every gym has its own check-in QR, made at setup. Members scan it with their Gymora app, and the check-in
-     goes to Gymora online (js/cloud.js), where it waits until this phone picks it up: every minute while the
+     Every gym has its own check-in QR, made at setup. Members scan it with their Gymzaro app, and the check-in
+     goes to Gymzaro online (js/cloud.js), where it waits until this phone picks it up: every minute while the
      app is open, when it's opened again and when the internet comes back. */
   const Q = CB.cloud;
   const qrReady = () => Q.ready() && !ex();
@@ -1451,11 +1451,11 @@
     const c = e && e.code;
     if (c === 'offline') return 'No internet right now. Members’ check-ins wait online and arrive when this phone is back online.';
     if (c === 'signedOut') return 'Signed out. Sign in again to get check-ins on this phone.';
-    if (c === 'PERMISSION_DENIED') return 'Gymora online refused this. Its rules may not be published yet (see firestore.rules).';
-    if (c === 'taken') return 'This QR belongs to a different Gymora account.';
-    if (c === 'BAD_KEY') return 'Gymora online isn’t set up right: check apiKey and projectId in js/config.js.';
-    if (c === 'NO_DATABASE') return 'Gymora online has no database yet. In Firebase, open Firestore Database and press Create database.';
-    return 'Couldn’t reach Gymora online. It tries again every minute.';
+    if (c === 'PERMISSION_DENIED') return 'Gymzaro online refused this. Its rules may not be published yet (see firestore.rules).';
+    if (c === 'taken') return 'This QR belongs to a different Gymzaro account.';
+    if (c === 'BAD_KEY') return 'Gymzaro online isn’t set up right: check apiKey and projectId in js/config.js.';
+    if (c === 'NO_DATABASE') return 'Gymzaro online has no database yet. In Firebase, open Firestore Database and press Create database.';
+    return 'Couldn’t reach Gymzaro online. It tries again every minute.';
   }
   function authText(e, email) {
     switch (e && e.code) {
@@ -1464,8 +1464,8 @@
       case 'WEAK_PASSWORD': return 'The password needs at least 6 letters or numbers.';
       case 'TOO_MANY_ATTEMPTS_TRY_LATER': return 'Too many tries. Wait a few minutes, then try again.';
       case 'USER_DISABLED': return 'This account has been switched off.';
-      case 'OPERATION_NOT_ALLOWED': case 'ADMIN_ONLY_OPERATION': case 'CONFIGURATION_NOT_FOUND': return 'Email sign-in isn’t switched on in Gymora online yet (Firebase → Authentication → Email/Password).';
-      case 'taken': return 'This gym’s QR belongs to a different Gymora account' + (email ? ' (' + email + ')' : '') + '. Sign in with that account, or make a new QR code.';
+      case 'OPERATION_NOT_ALLOWED': case 'ADMIN_ONLY_OPERATION': case 'CONFIGURATION_NOT_FOUND': return 'Email sign-in isn’t switched on in Gymzaro online yet (Firebase → Authentication → Email/Password).';
+      case 'taken': return 'This gym’s QR belongs to a different Gymzaro account' + (email ? ' (' + email + ')' : '') + '. Sign in with that account, or make a new QR code.';
       default: return qrErrText(e);
     }
   }
@@ -1493,7 +1493,7 @@
         else if (loud) U.toast('All up to date. No new check-ins.');
       } catch (e) {
         qrErr = e;
-        if (e.code !== 'offline') console.warn('Gymora online:', e.code);
+        if (e.code !== 'offline') console.warn('Gymzaro online:', e.code);
         if (loud) U.toast(qrErrText(e), 'warn');
       } finally {
         qrBusy = null;
@@ -1535,7 +1535,7 @@
   function qrStatus() {
     const on = S.state.online;
     if (ex()) return ['off', 'The example gym can’t turn this on. Set up your own gym to use it.'];
-    if (!Q.ready()) return ['off', '<b>Not connected yet.</b> QR check-in starts working once Gymora online is connected. Until then, members check in at the desk.'];
+    if (!Q.ready()) return ['off', '<b>Not connected yet.</b> QR check-in starts working once Gymzaro online is connected. Until then, members check in at the desk.'];
     if (!on) return ['off', '<b>Off.</b> Turn it on, then print your QR poster and put it up at the entrance.'];
     if (!Q.session()) return ['warn', '<b>Signed out on this phone.</b> Sign in to get members’ check-ins here. Until then they wait online.'];
     if (qrErr) return ['warn', '<b>On.</b> ' + esc(qrErrText(qrErr))];
@@ -1550,7 +1550,7 @@
     else if (!on) acts = btn('qrOn', 'Turn on QR check-in', 'check', 'primary') + btn('qrPoster', 'See the QR poster', 'qr');
     else if (!live) acts = btn('qrOn', 'Sign in', 'lock', 'primary') + btn('qrPoster', 'QR poster', 'qr');
     else acts = btn('qrPoster', 'Print QR poster', 'print', 'primary') + btn('qrNow', 'Check now', 'refresh') + btn('qrNew', 'New QR code', 'qr') + btn('qrOut', 'Sign out', 'out');
-    return setCard('set-qr', 'Check-in QR', 'Your gym’s own QR code. Members scan it with their Gymora app to check in, so no one needs to be at the desk.',
+    return setCard('set-qr', 'Check-in QR', 'Your gym’s own QR code. Members scan it with their Gymzaro app to check in, so no one needs to be at the desk.',
       '<div class="qr-set"><div class="qr-mini">' + U.qrSvg(S.ciLink(), 'Your gym’s check-in QR', 'L') + '</div><div>' + qrStatHtml() +
         (on && live ? '<p class="fine">Account: ' + esc(on.email) + '. If a member’s app has no “Scan to check in” button, send them their app link again: open the member and tap Send app link.</p>' : '') + '</div></div>' +
       '<div class="row-btns">' + acts + '</div>');
@@ -1562,7 +1562,7 @@
     U.modal(g.name + ' is ready',
       '<div class="ok-wrap"><div class="qr-ready">' + U.qrSvg(S.ciLink(), 'Check-in QR for ' + g.name, 'L') + '</div>' +
         '<b class="ok-t">Your own check-in QR</b>' +
-        '<p class="muted">Gymora made this QR for ' + esc(g.name) + ' just now. No other gym has the same one. Members scan it with their Gymora app to check in' + (can ? '.' : ', once Gymora online is connected.') + '</p>' +
+        '<p class="muted">Gymzaro made this QR for ' + esc(g.name) + ' just now. No other gym has the same one. Members scan it with their Gymzaro app to check in' + (can ? '.' : ', once Gymzaro online is connected.') + '</p>' +
         '<div class="ok-acts">' + (can ? '<button class="btn ghost" type="button" data-close>Later</button><button class="btn primary" type="button" id="rdOn">' + icon('check') + ' Turn on QR check-in</button>'
           : '<button class="btn ghost" type="button" data-close>OK</button><button class="btn primary" type="button" id="rdPoster">' + icon('qr') + ' See the QR poster</button>') + '</div>' +
         '<p class="fine">It’s always in Settings → Check-in QR.</p></div>',
@@ -1580,19 +1580,19 @@
       '<p class="muted">' + (live ? 'Print it and put it up at the entrance, where members can scan it as they come in.' : qrReady() && !ex() ? 'Turn on QR check-in in Settings before you put this up, so members’ check-ins reach you.' : 'Members can scan this once QR check-in is turned on.') + '</p>' +
       '<div class="poster ci-poster" id="poster"><div class="poster-in">' + (g.area ? '<small>' + esc(g.area) + '</small>' : '') + '<h2>' + esc(g.name) + '</h2>' +
         '<b class="ci-go">' + icon('scan') + ' Scan to check in</b>' + U.qrSvg(S.ciLink(), 'Check-in QR for ' + g.name, 'L') +
-        '<ol class="ci-steps"><li>Open your <b>Gymora</b> app</li><li>Tap <b>Scan to check in</b></li><li>Point your camera at this QR</li></ol>' +
+        '<ol class="ci-steps"><li>Open your <b>Gymzaro</b> app</li><li>Tap <b>Scan to check in</b></li><li>Point your camera at this QR</li></ol>' +
         '<span class="poster-by">No app yet? Ask at the desk for your app link.</span></div></div>' +
       '<p class="fine">If printing doesn’t open here, take a screenshot of the poster and print that.</p>' +
       '<div class="modal-actions"><button class="btn ghost" type="button" data-close>Close</button><button class="btn primary" type="button" id="psPrint">' + icon('print') + ' Print</button></div>',
       wirePrint, { focus: false, cls: 'sheet' });
   }
 
-  // Turn on QR check-in with a Gymora online account, or sign in again on this phone.
+  // Turn on QR check-in with a Gymzaro online account, or sign in again on this phone.
   function qrOnModal() {
     const on = S.state.online;
-    U.modal(on ? 'Sign in to Gymora online' : 'Turn on QR check-in',
+    U.modal(on ? 'Sign in to Gymzaro online' : 'Turn on QR check-in',
       '<p class="muted">' + (on ? 'QR check-in is on for this gym with <b>' + esc(on.email) + '</b>. Sign in to get members’ check-ins on this phone.' :
-        'Members will check in by scanning your gym’s QR with their Gymora app. Make an account for your gym, and their check-ins come to this phone. On a new phone, sign in with the same email and password.') + '</p>' +
+        'Members will check in by scanning your gym’s QR with their Gymzaro app. Make an account for your gym, and their check-ins come to this phone. On a new phone, sign in with the same email and password.') + '</p>' +
       '<form class="form" id="fQr" novalidate>' +
         '<label class="fld"><span>Email</span><input name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="120" value="' + esc(on ? on.email : '') + '" placeholder="e.g. irontemple@gmail.com"></label>' +
         '<label class="fld"><span>Password</span><input name="pass" type="password" autocomplete="' + (on ? 'current-password' : 'new-password') + '" maxlength="100" placeholder="At least 6 letters or numbers"></label>' +
@@ -1642,7 +1642,7 @@
       }, { focus: true });
   }
   function qrDoneModal() {
-    U.modal('QR check-in is on', '<div class="ok-wrap">' + OK + '<b class="ok-t">Members can check in with the QR</b><p class="muted">They open their Gymora app, tap Scan to check in and point the camera at your gym’s QR. You see them on Today.</p>' +
+    U.modal('QR check-in is on', '<div class="ok-wrap">' + OK + '<b class="ok-t">Members can check in with the QR</b><p class="muted">They open their Gymzaro app, tap Scan to check in and point the camera at your gym’s QR. You see them on Today.</p>' +
       '<ol class="steps-l"><li>Print your QR poster and put it up at the entrance.</li><li>If a member’s app has no “Scan to check in” button, send them their app link again.</li></ol>' +
       '<div class="ok-acts"><button class="btn ghost" type="button" data-close>Done</button><button class="btn primary" type="button" id="qdPoster">' + icon('print') + ' Print QR poster</button></div></div>',
       (card) => $('#qdPoster', card).addEventListener('click', qrPosterModal), { focus: false });
@@ -1836,7 +1836,7 @@
         '<div class="two"><label class="fld"><span>WhatsApp number</span><input name="phone" type="tel" inputmode="tel" maxlength="16" value="' + esc(g.phone) + '" placeholder="e.g. 98765 43210" autocomplete="tel"></label><label class="fld"><span>UPI ID for payments</span><input name="upi" maxlength="60" value="' + esc(g.upi) + '" placeholder="e.g. irontemple@okaxis" autocapitalize="off" spellcheck="false"></label></div>' +
         hoursFields(g) +
         '<label class="fld"><span>Google review link (optional)</span><input name="review" type="url" maxlength="300" value="' + esc(g.review || '') + '" placeholder="https://g.page/r/…/review" autocapitalize="off" spellcheck="false"></label>' +
-        '<p class="fine fld-note">In Google Maps, open your gym’s listing and tap “Ask for reviews” to copy this link. Gymora then tells you which happy members to ask.</p>' +
+        '<p class="fine fld-note">In Google Maps, open your gym’s listing and tap “Ask for reviews” to copy this link. Gymzaro then tells you which happy members to ask.</p>' +
         '<p class="err" id="gymErr" role="alert"></p><div class="form-foot"><button class="btn primary" type="submit">Save gym details</button></div></form>') +
       qrCard() +
       setCard('set-plans', 'Plans and prices', 'Switch a plan off to stop offering it. Members already on it keep their dates.',
@@ -1852,7 +1852,7 @@
         '<div class="set-list"><div class="set-row' + (R.trials ? '' : ' off') + '"><span class="set-main"><b>Offer a free trial workout</b><small>' + (R.trials ? 'On' : 'Off') + '</small></span>' +
         '<label class="toggle"><input type="checkbox" data-act="trialsOn"' + (R.trials ? ' checked' : '') + ' aria-label="Offer a free trial workout"><span></span></label></div></div>' +
         '<p class="fine">After you change this, share your gym’s page link again and print a new QR poster.</p>') +
-      setCard('set-rules', 'Reminders and rules', 'When Gymora asks you to follow up.',
+      setCard('set-rules', 'Reminders and rules', 'When Gymzaro asks you to follow up.',
         '<form class="form" id="fRules" novalidate>' +
         '<label class="rule"><span>Ask me to call a member after</span>' + num('awayDays', R.awayDays, 3, 60) + '<span>days without a visit</span></label>' +
         '<label class="rule"><span>Remind members</span>' + num('renewDays', R.renewDays, 1, 30) + '<span>days before their plan ends</span></label>' +
@@ -1864,7 +1864,7 @@
         '<label class="rule"><span>The member who referred gets</span>' + num('referDays', R.referDays, 0, 60) + '<span>free days on their plan</span></label>' +
         '<label class="rule"><span>The friend who joins gets</span>' + num('friendDays', R.friendDays, 0, 60) + '<span>free days on their first plan</span></label>' +
         '<p class="err" id="rfErr" role="alert"></p><div class="form-foot"><button class="btn primary" type="submit">Save referral rewards</button></div></form>') +
-      setCard('set-msgs', 'WhatsApp messages', 'The messages Gymora writes for you. Change them to your own words.',
+      setCard('set-msgs', 'WhatsApp messages', 'The messages Gymzaro writes for you. Change them to your own words.',
         '<div class="set-list">' + MSG_INFO.filter((x) => x[0] !== 'trial' || R.trials).map((x) => '<button class="set-row btn-row" type="button" data-act="msgEdit" data-k="' + x[0] + '"><span class="set-main"><b>' + x[1] + (st.msgs[x[0]] ? ' <em class="tag active">Edited</em>' : '') + '</b><small>' + esc(S.msg(x[0])) + '</small></span>' + icon('chev') + '</button>').join('') + '</div>') +
       setCard('set-pin', 'PIN lock', st.pin ? 'On. The app asks for the PIN when it’s opened in a new tab or window.' : 'Off. Set a PIN if staff or members can see this device.',
         '<div class="row-btns">' + (st.pin ? btn('pinSet', 'Change PIN', 'lock') + btn('pinOff', 'Turn off', 'x') + btn('lock', 'Lock now', 'lock') : btn('pinSet', 'Set a PIN', 'lock', 'primary')) + '</div>') +
@@ -1875,14 +1875,14 @@
       setCard('set-danger', ex() ? 'Leave the example gym' : 'Start again', ex() ? 'Remove the example gym and set up your own.' : 'Delete every member, payment and setting on this device. Download a backup first if you might need it.',
         '<div class="row-btns">' + (ex() ? btn('leaveExample', 'Set up my own gym', 'arrow', 'primary') : btn('wipe', 'Delete all data on this device', 'trash', 'danger')) + '</div>');
   }
-  // Installing Gymora on this phone or laptop.
+  // Installing Gymzaro on this phone or laptop.
   function appCard() {
     const I = U.install, off = 'serviceWorker' in navigator && navigator.serviceWorker.controller ? ' and works without internet' : '';
-    if (I.installed()) return setCard('set-app', 'Use it like an app', 'Gymora is open as an app on this device' + (off ? off.replace(' and', ', and it') : '') + '.', '');
-    const how = I.can() ? 'Install Gymora on this device. It opens from your home screen like an app' + off + '.' :
+    if (I.installed()) return setCard('set-app', 'Use it like an app', 'Gymzaro is open as an app on this device' + (off ? off.replace(' and', ', and it') : '') + '.', '');
+    const how = I.can() ? 'Install Gymzaro on this device. It opens from your home screen like an app' + off + '.' :
       I.ios() ? 'On an iPhone or iPad, tap the Share button in Safari, then “Add to Home Screen”. It then opens like an app' + off + '.' :
       'In Chrome, tap the ⋮ menu and choose “Install app” or “Add to Home screen”. It then opens like an app' + off + '.';
-    return setCard('set-app', 'Use it like an app', how, I.can() ? '<div class="row-btns">' + btn('install', 'Install Gymora', 'download', 'primary') + '</div>' : '');
+    return setCard('set-app', 'Use it like an app', how, I.can() ? '<div class="row-btns">' + btn('install', 'Install Gymzaro', 'download', 'primary') + '</div>' : '');
   }
   const setCard = (id, title, sub, body) => '<section class="card set" id="' + id + '"><div class="set-h"><h3>' + title + '</h3><p>' + sub + '</p></div>' + body + '</section>';
   function setRow(name, sub, kind, id, on) {
@@ -1969,7 +1969,7 @@
   }
   function pinModal() {
     U.modal(S.state.pin ? 'Change your PIN' : 'Set a PIN',
-      '<p class="muted">Gymora will ask for this 4-digit PIN when it’s opened. Keep it somewhere safe: it can’t be recovered.</p>' +
+      '<p class="muted">Gymzaro will ask for this 4-digit PIN when it’s opened. Keep it somewhere safe: it can’t be recovered.</p>' +
       '<form class="form" id="fPin" novalidate><div class="two"><label class="fld"><span>New PIN</span><input name="a" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></label>' +
       '<label class="fld"><span>Type it again</span><input name="b" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></label></div>' +
       '<p class="err" id="pnErr" role="alert"></p><div class="modal-actions"><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn primary" type="submit">Save PIN</button></div></form>',
@@ -1984,9 +1984,9 @@
         });
       }, { focus: true });
   }
-  const NO_DL = 'Downloads are blocked in this window. Open Gymora in its own browser tab to download.';
+  const NO_DL = 'Downloads are blocked in this window. Open Gymzaro in its own browser tab to download.';
   function backup() {
-    const name = 'gymora-backup-' + S.iso(Date.now()) + '.json';
+    const name = 'gymzaro-backup-' + S.iso(Date.now()) + '.json';
     if (U.download(name, S.exportData(), 'application/json')) { S.markBackup(); U.toast('Backup downloaded: ' + name); }
     else U.toast(NO_DL, 'warn');
     refresh();
@@ -2080,7 +2080,7 @@
       case 'monSel': vs.mon = +b.dataset.k; paint(false); break;
       case 'csv': {
         const y = Math.floor(vs.mon / 12), mo = vs.mon % 12;
-        const ok = U.download('gymora-payments-' + y + '-' + String(mo + 1).padStart(2, '0') + '.csv', '﻿' + S.csv(y, mo), 'text/csv');
+        const ok = U.download('gymzaro-payments-' + y + '-' + String(mo + 1).padStart(2, '0') + '.csv', '﻿' + S.csv(y, mo), 'text/csv');
         U.toast(ok ? 'Spreadsheet downloaded' : NO_DL, ok ? 'ok' : 'warn');
         break;
       }
@@ -2097,7 +2097,7 @@
       case 'qrOn': qrOnModal(); break;
       case 'qrNow': qrSync(true); break;
       case 'qrNew': U.confirm({ title: 'Make a new QR code?', text: 'The QR you printed stops working, so print the new poster and put it up in place of the old one. Do this if someone is checking in from outside the gym with a photo of your QR.', ok: 'Make a new QR', onOk: () => { S.newQrKey(); qrSync(); paint(false); qrPosterModal(); } }); break;
-      case 'qrOut': U.confirm({ title: 'Sign out on this phone?', text: 'Members can still check in with the QR. Their check-ins wait online until you sign in again, on this phone or another one.', ok: 'Sign out', onOk: () => { Q.signOut(); qrErr = null; paint(false); U.toast('Signed out of Gymora online'); } }); break;
+      case 'qrOut': U.confirm({ title: 'Sign out on this phone?', text: 'Members can still check in with the QR. Their check-ins wait online until you sign in again, on this phone or another one.', ok: 'Sign out', onOk: () => { Q.signOut(); qrErr = null; paint(false); U.toast('Signed out of Gymzaro online'); } }); break;
       case 'install': U.install.run().then((ok) => { if (!ok) U.toast('Not installed. You can do it later from Settings.', 'warn'); paint(false); }); break;
       case 'pinSet': pinModal(); break;
       case 'pinOff': U.confirm({ title: 'Turn off the PIN?', text: 'Anyone with this device can then open the app.', ok: 'Turn off', onOk: () => { S.setPin(''); U.toast('PIN turned off'); draw(); } }); break;
@@ -2200,9 +2200,9 @@
     // Another tab changed the data: redraw, unless a form is open here.
     const off = S.subscribe(() => { if (!U.modalOpen()) draw(); });
     const onInstall = () => { if (host && sec === 'settings' && !U.modalOpen()) paint(false); };
-    document.addEventListener('gymora-installable', onInstall);
+    document.addEventListener('gymzaro-installable', onInstall);
     qrStart();
-    return () => { off(); qrStop(); document.removeEventListener('gymora-installable', onInstall); host = null; };
+    return () => { off(); qrStop(); document.removeEventListener('gymzaro-installable', onInstall); host = null; };
   }
 
   CB.owner = { render, queueCheckin };

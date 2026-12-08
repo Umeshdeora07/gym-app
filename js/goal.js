@@ -1,4 +1,4 @@
-/* Gymora — the goal calculator, shared by the member's app and the gym's app.
+/* Gymzaro — the goal calculator, shared by the member's app and the gym's app.
    From age, height, weight and how much someone exercises, it estimates what they need each day for
    their goal (calories, protein, carbs, fat, water and steps), their BMI, and when they can reach their
    target weight at a pace they can keep. Calories use the Mifflin-St Jeor formula. */

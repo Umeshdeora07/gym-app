@@ -1,4 +1,4 @@
-/* Gymora — reads QR codes with the phone's camera, or from a photo.
+/* Gymzaro — reads QR codes with the phone's camera, or from a photo.
    It uses the phone's own QR reader when it has one (most Android phones), else jsQR, a reader that is loaded
    the first time it's needed and then kept on the phone, so it also works without internet. */
 (function () {
@@ -55,7 +55,7 @@
   function why(err) {
     const n = err && err.name;
     if (err && err.message === 'no reader') return 'The QR reader couldn’t load. Connect to the internet once, then try again.';
-    if (!hasCamera()) return window.isSecureContext === false ? 'The camera only works when Gymora is opened from its web address (https://…). Use a photo instead.' : 'This browser can’t use the camera. Use a photo instead, or try Chrome or Safari.';
+    if (!hasCamera()) return window.isSecureContext === false ? 'The camera only works when Gymzaro is opened from its web address (https://…). Use a photo instead.' : 'This browser can’t use the camera. Use a photo instead, or try Chrome or Safari.';
     if (n === 'NotAllowedError' || n === 'SecurityError') return 'Camera access is blocked. Allow the camera for this site in your browser’s settings, or use a photo instead.';
     if (n === 'NotFoundError' || n === 'OverconstrainedError') return 'No camera was found. Use a photo instead.';
     if (n === 'NotReadableError' || n === 'AbortError') return 'The camera is in use by another app. Close it and try again.';

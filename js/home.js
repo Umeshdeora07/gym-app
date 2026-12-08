@@ -1,4 +1,4 @@
-/* Gymora — the website (the #home view). The phones and numbers on it come from the example gym. */
+/* Gymzaro — the website (the #home view). The phones and numbers on it come from the example gym. */
 (function () {
   'use strict';
   const CB = window.CB, S = CB.store, U = CB.ui, fx = S.fx;
@@ -45,7 +45,7 @@
       '<div class="wrap hero-in"><div class="hero-copy">' +
         '<span class="kicker"><b>' + CB.brand.name + '</b> Gym software for India</span>' +
         '<h1><span class="line"><span>Keep your</span></span><span class="line"><span>members</span></span><span class="line"><span>coming</span></span><span class="line"><span>back.</span></span></h1>' +
-        '<p class="lead">Gymora shows you who stopped coming, whose plan is ending and who asked about joining. Call, renew or reply in one tap. Your members get their own app on a WhatsApp link.</p>' +
+        '<p class="lead">Gymzaro shows you who stopped coming, whose plan is ending and who asked about joining. Call, renew or reply in one tap. Your members get their own app on a WhatsApp link.</p>' +
         '<div class="cta-row"><a class="btn primary lg" href="#owner">Set up your gym ' + icon('arrow') + '</a><button class="btn ghost lg" type="button" data-act="example">See an example gym</button></div>' +
         '<div class="ticks"><span>' + icon('check') + 'Works on any phone or laptop</span><span>' + icon('check') + 'UPI payments go straight to you</span><span>' + icon('check') + 'Your plans, your prices</span></div>' +
       '</div>' +
@@ -73,19 +73,19 @@
       ['inbox', 'Enquiries go cold', 'Someone asks about fees at the desk or on Instagram. Nobody follows up, and they join another gym.'],
     ];
     return '<section class="band" id="problem"><div class="wrap">' +
-      '<div class="sec-h rv"><span class="eyebrow">Where gyms lose money</span><h2>Members don’t leave at the door. They fade out.</h2><p>Gymora puts everyone who needs a call, a reminder or a reply into one list, every morning.</p></div>' +
+      '<div class="sec-h rv"><span class="eyebrow">Where gyms lose money</span><h2>Members don’t leave at the door. They fade out.</h2><p>Gymzaro puts everyone who needs a call, a reminder or a reply into one list, every morning.</p></div>' +
       '<div class="leaks">' + items.map((it, i) => '<article class="card glow leak rv" style="--d:' + i + '"><span class="leak-ic">' + icon(it[0]) + '</span><h3>' + it[1] + '</h3><p>' + it[2] + '</p></article>').join('') + '</div>' +
       '</div></section>';
   }
 
   function how() {
     const steps = [
-      ['gear', 'You set up your gym', 'Open Gymora on your phone or laptop. Add your gym’s name, plans, prices and UPI ID. It takes about two minutes, and you can change anything later in Settings.', ['Your own plans and prices', 'Extras like PT and diet plans', 'PIN lock for the front desk'], ''],
+      ['gear', 'You set up your gym', 'Open Gymzaro on your phone or laptop. Add your gym’s name, plans, prices and UPI ID. It takes about two minutes, and you can change anything later in Settings.', ['Your own plans and prices', 'Extras like PT and diet plans', 'PIN lock for the front desk'], ''],
       ['scan', 'Your desk runs the day', 'Members check themselves in by scanning your gym’s QR, or you check them in by name. Record payments by cash or UPI. Each morning, Today shows who to call, who to renew and who to reply to.', ['QR check-in, no one needed at the desk', 'WhatsApp messages written for you', 'Money for every month'], ''],
       ['user', 'Members get their own app', 'Send each member their link on WhatsApp. They scan your gym’s QR to check in, see their plan dates and your prices, pay you by UPI, and follow a workout and diet plan for their goal. No download, no password.', ['Scan to check in', 'Renew and pay by UPI', 'Workouts, diet and badges'], '<button class="more-go" type="button" data-act="memberEx">See a member’s app ' + icon('arrow') + '</button>'],
     ];
     return '<section class="band how-band" id="how"><div class="wrap">' +
-      '<div class="sec-h rv"><span class="eyebrow">How it works</span><h2>One link for you, your desk and your members</h2><p>Everyone opens the same Gymora website. You and your staff see the gym’s app; each member sees only their own.</p></div>' +
+      '<div class="sec-h rv"><span class="eyebrow">How it works</span><h2>One link for you, your desk and your members</h2><p>Everyone opens the same Gymzaro website. You and your staff see the gym’s app; each member sees only their own.</p></div>' +
       '<div class="how">' + steps.map((s, i) => '<article class="card glow how-c rv" style="--d:' + i + '"><div class="how-top"><span class="leak-ic">' + icon(s[0]) + '</span><b class="how-n">' + (i + 1) + '</b></div><h3>' + s[1] + '</h3><p>' + s[2] + '</p><ul>' + s[3].map((p) => '<li>' + icon('check') + p + '</li>').join('') + '</ul>' + s[4] + '</article>').join('') + '</div>' +
       '</div></section>';
   }
@@ -93,7 +93,7 @@
   function story(ex, st, me) {
     const steps = [
       { icon: 'home', tag: 'Today', title: 'Every morning, know who to call', body: 'Members who haven’t come in 10 days, plans ending this week, money still to collect, enquiries waiting for a reply and birthdays. Tap Call or WhatsApp, then mark it done.', pts: ['You choose after how many days', 'Messages already written', 'Leaves the list when they’re back'], scr: scrToday(st) },
-      { icon: 'qr', tag: 'Check-in', title: 'Members check themselves in', body: 'Every gym gets its own check-in QR. Members scan it with their Gymora app as they walk in, and the visit shows on your phone. No one needs to stand at the desk, and you can still check people in by name.', pts: ['Your own QR, made when you set up', 'Ended plans can’t check in', 'Saved even with no internet'], scr: scrPass(ex, me) },
+      { icon: 'qr', tag: 'Check-in', title: 'Members check themselves in', body: 'Every gym gets its own check-in QR. Members scan it with their Gymzaro app as they walk in, and the visit shows on your phone. No one needs to stand at the desk, and you can still check people in by name.', pts: ['Your own QR, made when you set up', 'Ended plans can’t check in', 'Saved even with no internet'], scr: scrPass(ex, me) },
       { icon: 'calendar', tag: 'Renewals', title: 'Renewals paid before the plan ends', body: 'Members see when their plan ends and what longer plans save them, and pay you by UPI from their app. You record it and send the receipt in one tap.', pts: ['Money goes straight to your UPI', 'Longer plans shown with savings', 'Receipt on WhatsApp'], scr: scrRenew(ex, me) },
       { icon: 'bag', tag: 'Extras', title: 'Earn more from members you already have', body: 'Personal training, diet plans, protein, physio. Switch on what you sell, set your price, and members see it in their app.', pts: ['Your extras, your prices', 'Members pay or ask from the app', 'Sales show up in Money'], scr: scrShop(ex) },
     ];
@@ -129,7 +129,7 @@
     const pOut = (ex.expenses || []).filter((x) => x.t >= la && x.t < lb).reduce((n, x) => n + x.amount, 0);
     const monName = lm.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
     return '<section class="band" id="more"><div class="wrap">' +
-      '<div class="sec-h rv"><span class="eyebrow">Also in Gymora</span><h2>The small jobs that keep a gym full</h2></div>' +
+      '<div class="sec-h rv"><span class="eyebrow">Also in Gymzaro</span><h2>The small jobs that keep a gym full</h2></div>' +
       '<div class="bento">' +
         '<article class="card glow b-wide rv"><span class="leak-ic">' + icon('chat') + '</span><h3>WhatsApp messages, written for you</h3><p>Reminders, receipts and replies are ready to send. Change any message to your own words in Settings.</p>' +
           '<div class="chat"><div class="typing"><i></i><i></i><i></i></div><div class="bubble">' + esc(text) + '<time>7:02 pm</time></div></div></article>' +
@@ -181,7 +181,7 @@
     const pts = ['Unlimited members', 'QR check-in with your own gym QR', 'Renewal and missed-visit reminders', 'UPI payments and receipts', 'Money to collect and expenses', 'Personal training packs', 'Enquiries, with free trials if you offer them', 'A member app for everyone', 'Workouts, diet and badges', 'Goal calculator for members', 'Refer a friend rewards', 'Class timetable and your gym’s page', 'Your own plans, prices and extras', 'Money by month and backups'];
     return '<section class="band" id="pricing"><div class="wrap">' +
       '<div class="sec-h rv"><span class="eyebrow">Pricing</span><h2>One plan. Everything included.</h2><p>One simple monthly price for your whole gym, with every feature.</p></div>' +
-      '<article class="card price price-one hot rv"><div class="po-l"><h3>Gymora</h3><p class="muted">For one gym, with all its members</p>' +
+      '<article class="card price price-one hot rv"><div class="po-l"><h3>Gymzaro</h3><p class="muted">For one gym, with all its members</p>' +
         '<div class="amt">₹999<small>/month</small></div><a class="btn primary lg" href="#owner">Set up your gym ' + icon('arrow') + '</a></div>' +
         '<ul class="po-r">' + pts.map((p) => '<li>' + icon('check') + p + '</li>').join('') + '</ul></article>' +
       '</div></section>';
@@ -190,15 +190,15 @@
   function faq() {
     const qs = [
       ['Do my members need to download an app?', 'No. You send each member their own link on WhatsApp. It opens in any phone browser. They scan your gym’s QR with it to check in, and see their plan dates and your prices. They can add it to their home screen to open it like an app.'],
-      ['Where is my gym’s data kept?', 'On the phone or laptop where you set up Gymora, inside its browser. Nobody else can see it. Only members’ QR check-ins pass through Gymora online, on their way to your phone. Download a backup from Settings every week and keep it somewhere safe, like Google Drive or your email.'],
-      ['Can I use it on two phones?', 'For now, Gymora keeps your gym on one device at a time. To move to a new phone or laptop, download a backup and restore it there. Using it on several devices at once is coming later.'],
-      ['How much does Gymora cost?', '₹999 a month for one gym. Every feature is included: unlimited members, check-ins, reminders, UPI payments, money to collect and expenses, personal training packs, the member app with workouts and diet, and your gym’s own page.'],
-      ['How do members pay?', 'With any UPI app, straight to your own UPI ID. Gymora never touches the money. When it reaches you, record the payment in one tap and send the receipt on WhatsApp.'],
+      ['Where is my gym’s data kept?', 'On the phone or laptop where you set up Gymzaro, inside its browser. Nobody else can see it. Only members’ QR check-ins pass through Gymzaro online, on their way to your phone. Download a backup from Settings every week and keep it somewhere safe, like Google Drive or your email.'],
+      ['Can I use it on two phones?', 'For now, Gymzaro keeps your gym on one device at a time. To move to a new phone or laptop, download a backup and restore it there. Using it on several devices at once is coming later.'],
+      ['How much does Gymzaro cost?', '₹999 a month for one gym. Every feature is included: unlimited members, check-ins, reminders, UPI payments, money to collect and expenses, personal training packs, the member app with workouts and diet, and your gym’s own page.'],
+      ['How do members pay?', 'With any UPI app, straight to your own UPI ID. Gymzaro never touches the money. When it reaches you, record the payment in one tap and send the receipt on WhatsApp.'],
       ['What do members get in their app?', 'Scan to check in, their plan dates and your prices, and UPI payments to you. They also get a workout plan with exercises to tick off, a weekly streak and badges, a goal calculator, a sample day of Indian food for their goal, and places to log their weight, measurements and progress photos. What they log stays on their own phone.'],
       ['Can a trainer choose a member’s workout?', 'Yes. Open the member’s profile and pick a plan under Training. It shows in their app the next time you send them their link. You can also sell personal training packs and mark each session done.'],
       ['How does refer a friend work?', 'Members invite friends from their app. When a friend joins, choose who referred them in the add-member form. The member gets 7 free days on their plan and the friend gets 7 free days on their first plan. You can change the days, or set them to 0, in Settings.'],
       ['Can I change my prices and plans?', 'Yes. In Settings you can change plan names, lengths and prices, switch extras on or off, and choose when reminders appear. Members see new prices the next time you send them their link.'],
-      ['How does check-in work?', 'Every gym gets its own check-in QR when it’s set up. Print the poster from Settings and put it up at the entrance. Members open their Gymora app, tap Scan to check in and point the camera at it, and the visit shows on your phone. At the desk, you can also type a member’s name and tap Check in.'],
+      ['How does check-in work?', 'Every gym gets its own check-in QR when it’s set up. Print the poster from Settings and put it up at the entrance. Members open their Gymzaro app, tap Scan to check in and point the camera at it, and the visit shows on your phone. At the desk, you can also type a member’s name and tap Check in.'],
       ['Does it work without internet?', 'Yes, once it has been opened on a phone or laptop. Add it to your home screen and it opens like an app, even with no internet. Check-ins and payments are saved on the device. A member’s QR check-in waits on their phone and is sent when it’s back online. Sending WhatsApp messages and paying by UPI need internet.'],
       ['What if I forget my PIN?', 'The PIN can’t be recovered. You can clear the data on that device and restore your latest backup, so keep your backups up to date.'],
     ];
@@ -219,9 +219,9 @@
   function footer() {
     return '<footer class="foot"><div class="wrap foot-in">' +
       '<div><a class="logo" href="#home">' + CB.brand.mark + '<span>' + CB.brand.name + '</span></a><p class="muted">Simple gym software for India: check-ins, renewals, enquiries, UPI payments and a member app, all from one link.</p></div>' +
-      '<nav aria-label="Website"><b>Gymora</b><a href="#how">How it works</a><a href="#features">Features</a><a href="#pricing">Pricing</a><a href="#faq">Questions</a></nav>' +
+      '<nav aria-label="Website"><b>Gymzaro</b><a href="#how">How it works</a><a href="#features">Features</a><a href="#pricing">Pricing</a><a href="#faq">Questions</a></nav>' +
       '<nav aria-label="Apps"><b>Apps</b><a href="#owner">Gym app</a><a href="#member">Member app</a><a href="#home" data-act="example">Example gym</a><a href="#home" data-act="pageEx">Example gym page</a></nav>' +
-      '</div><div class="wrap foot-base"><span>© ' + new Date().getFullYear() + ' Gymora</span><span>Made for gyms in India</span></div></footer>';
+      '</div><div class="wrap foot-base"><span>© ' + new Date().getFullYear() + ' Gymzaro</span><span>Made for gyms in India</span></div></footer>';
   }
 
   /* ---------- behaviour ---------- */

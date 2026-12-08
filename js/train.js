@@ -1,4 +1,4 @@
-/* Gymora — workout plans, badges and a sample Indian diet, used by the member's app and the gym's app.
+/* Gymzaro — workout plans, badges and a sample Indian diet, used by the member's app and the gym's app.
    Workout plans are ready-made: a trainer picks one for a member, or members pick one themselves.
    The diet is a sample day of common Indian food, sized to the calories and protein from the goal calculator. */
 (function () {

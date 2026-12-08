@@ -1,4 +1,4 @@
-/* Gymora — shared UI helpers: formatting, icons, toasts, dialogs, QR codes, motion. */
+/* Gymzaro — shared UI helpers: formatting, icons, toasts, dialogs, QR codes, motion. */
 (function () {
   'use strict';
   const CB = window.CB;
@@ -62,8 +62,8 @@
     return rel(t);
   }
 
-  const pref = (k, d) => { try { const v = localStorage.getItem('gymora-pref-' + k); return v == null ? d : v; } catch (e) { return d; } };
-  const setPref = (k, v) => { try { localStorage.setItem('gymora-pref-' + k, v); } catch (e) { /* ignore */ } };
+  const pref = (k, d) => { try { const v = localStorage.getItem('gymzaro-pref-' + k); return v == null ? d : v; } catch (e) { return d; } };
+  const setPref = (k, v) => { try { localStorage.setItem('gymzaro-pref-' + k, v); } catch (e) { /* ignore */ } };
 
   /* Icons: 24px stroke paths, drawn with currentColor. */
   const P = {
@@ -249,11 +249,11 @@
     } catch (e) { return false; }
   }
 
-  /* Installing Gymora like an app. Chrome and Edge offer it through a prompt the app can open; on an iPhone it's
-     Share, then Add to Home Screen. Screens that offer it listen for 'gymora-installable'. */
+  /* Installing Gymzaro like an app. Chrome and Edge offer it through a prompt the app can open; on an iPhone it's
+     Share, then Add to Home Screen. Screens that offer it listen for 'gymzaro-installable'. */
   let installEv = null;
-  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEv = e; document.dispatchEvent(new CustomEvent('gymora-installable')); });
-  window.addEventListener('appinstalled', () => { installEv = null; toast('Gymora is on your home screen'); });
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEv = e; document.dispatchEvent(new CustomEvent('gymzaro-installable')); });
+  window.addEventListener('appinstalled', () => { installEv = null; toast('Gymzaro is on your home screen'); });
   const standalone = () => !!((window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone);
   const install = {
     can: () => !!installEv,

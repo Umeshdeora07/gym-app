@@ -1,4 +1,4 @@
-/* Gymora — a gym's own web page (#gym=…): plans, prices, timings, classes, extras and a form to ask
+/* Gymzaro — a gym's own web page (#gym=…): plans, prices, timings, classes, extras and a form to ask
    about joining on WhatsApp, or to book a free trial when the gym offers one. Like the member's link,
    everything on the page comes from the link itself, so the gym shares a new link after changing prices. */
 (function () {
@@ -32,7 +32,7 @@
   function draw() {
     if (!host) return;
     if (!d) {
-      host.innerHTML = '<div class="pg-wrap"><section class="pg-bad">' + icon('alert') + '<h1>This link is incomplete</h1><p>Part of the gym’s page link is missing. Ask the gym to send it again.</p><a class="btn primary" href="#home">Go to Gymora</a></section></div>';
+      host.innerHTML = '<div class="pg-wrap"><section class="pg-bad">' + icon('alert') + '<h1>This link is incomplete</h1><p>Part of the gym’s page link is missing. Ask the gym to send it again.</p><a class="btn primary" href="#home">Go to Gymzaro</a></section></div>';
       return;
     }
     const g = d.g, ot = U.openText(g), num = g.p;
