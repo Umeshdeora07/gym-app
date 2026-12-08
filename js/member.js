@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const CB = window.CB, S = CB.store, U = CB.ui, T = CB.train;
-  const { $, $$, esc, icon, money, date, dateY, plural, first } = U;
+  const { $, $$, esc, icon, money, date, dateY, time, plural, first } = U;
   const ME_KEY = 'gymora-me-v1', PIC_KEY = 'gymora-photos-v1';
 
   // mode: 'link' (opened from a link), 'saved' (last link on this phone), 'preview' (the gym looking), 'none'
@@ -15,6 +15,9 @@
   let goalEdit = false, tmpGoal = null;
   // In a preview nothing is saved on the phone: workouts and the rest are kept here until it closes.
   let mem = null, memPics = null;
+  // The gym's check-in QR, scanned with the phone's own camera app (#ci=…): pendingCi waits for the app to
+  // open; ciOpen is the one it opened with.
+  let pendingCi = '', ciOpen = '';
 
   const readMe = () => { try { return JSON.parse(localStorage.getItem(ME_KEY)) || {}; } catch (e) { return {}; } };
   const writeMe = (o) => { try { localStorage.setItem(ME_KEY, JSON.stringify(o)); return true; } catch (e) { return false; } };
@@ -109,6 +112,12 @@
   }
 
   function nopass() {
+    if (ciOpen) {
+      const own = S.state.setup && !S.state.example;
+      return '<div class="m-empty"><span class="m-empty-ic">' + icon('scan') + '</span><h1>' + (own ? 'This is your gym’s check-in QR' : 'Open your gym app first') + '</h1>' +
+        '<p>' + (own ? 'Members scan it with their Gymora app to check in. You see them on Today in your gym app.' : 'To check in, open the app link your gym sent you on WhatsApp, then tap Scan to check in. If you’ve added the app to your home screen, open it from there.') + '</p>' +
+        '<div class="m-empty-acts">' + (own ? '<a class="btn primary" href="#owner">Open gym app</a>' : '<a class="btn ghost" href="#home">What is Gymora?</a>') + '</div></div>';
+    }
     return '<div class="m-empty"><span class="m-empty-ic">' + icon(bad ? 'alert' : 'qr') + '</span>' +
       '<h1>' + (bad ? 'This link isn’t complete' : 'Your gym app') + '</h1>' +
       '<p>' + (bad ? 'Part of the link is missing. Ask your gym to send it again, and open it straight from WhatsApp.' : 'Open the link your gym sent you on WhatsApp. It has your check-in pass, your plan dates and the gym’s prices, and you can pay the gym by UPI from it.') + '</p>' +
@@ -138,10 +147,7 @@
     else if (I.paused) out += alertCard('blue', 'pause', 'Paused till ' + date(I.till), 'Your end date has moved forward. Checking in ends the pause early.', '');
     if (d.du) out += alertCard('violet', 'rupee', money(d.du[0]) + ' left to pay', 'For ' + esc(d.du[1] || 'your plan') + '. Pay by UPI here, or at the desk.', '<button class="btn sm primary" type="button" data-act="payDue">Pay</button>');
 
-    out += '<section class="m-card pass' + (I.status === 'expired' ? ' off' : '') + '"><div class="pass-qr">' + U.qrSvg(S.checkinUrl(d.g.k, d.m.i), 'Check-in pass for ' + d.m.n) + '</div>' +
-      '<div class="pass-who"><div><small>Member</small><b>' + esc(d.m.n) + '</b></div><div class="r"><small>ID</small><b class="mono">' + esc(d.m.i) + '</b></div></div>' +
-      '<div class="pass-who"><div><small>Plan</small><b>' + esc(d.m.p) + '</b></div><div class="r"><small>Valid till</small><b>' + dateY(I.end) + '</b></div></div>' +
-      '<p class="pass-tip">' + icon('scan') + ' Show this at the desk to check in</p></section>';
+    out += canScan(d) ? ciCard(d, I) + passCard(d, I, true) : passCard(d, I, false);
 
     out += trainHome(d) + classesToday(d) + goalHome(d);
 
@@ -157,6 +163,158 @@
 
     out += '<p class="m-foot">Plan dates and prices as of ' + dateY(S.fromIso(d.t) || Date.now()) + '. ' + esc(d.g.n) + ' sends you a new link when they change.</p><p class="m-pow">Gym app by <b>' + CB.brand.name + '</b></p>';
     return out;
+  }
+
+  // The member's pass. slim: without the QR, which then opens from a button (QR check-in does the rest).
+  function passCard(d, I, slim) {
+    return '<section class="m-card pass' + (slim ? ' slim' : '') + (I.status === 'expired' ? ' off' : '') + '">' + (slim ? '' : '<div class="pass-qr">' + U.qrSvg(S.checkinUrl(d.g.k, d.m.i), 'Check-in pass for ' + d.m.n) + '</div>') +
+      '<div class="pass-who"><div><small>Member</small><b>' + esc(d.m.n) + '</b></div><div class="r"><small>ID</small><b class="mono">' + esc(d.m.i) + '</b></div></div>' +
+      '<div class="pass-who"><div><small>Plan</small><b>' + esc(d.m.p) + '</b></div><div class="r"><small>Valid till</small><b>' + dateY(I.end) + '</b></div></div>' +
+      (slim ? '<button class="pass-tip link" type="button" data-act="showPass">' + icon('qr') + ' No signal? Show your pass at the desk</button>' : '<p class="pass-tip">' + icon('scan') + ' Show this at the desk to check in</p>') + '</section>';
+  }
+  function passModal(d) {
+    U.modal('Your member pass', '<div class="pass-big"><div class="pass-qr">' + U.qrSvg(S.checkinUrl(d.g.k, d.m.i), 'Check-in pass for ' + d.m.n) + '</div><b>' + esc(d.m.n) + '</b><small class="mono">' + esc(d.m.i) + '</small></div>' +
+      '<p class="muted">Show this at the desk. The gym scans it to check you in.</p><div class="modal-actions"><button class="btn primary" type="button" data-close>Done</button></div>', null, { focus: false });
+  }
+
+  /* ---------- checking in with the gym's QR ----------
+     The member scans the QR on the gym's wall. The app sends the check-in to Gymora online with their own secret
+     code from their app link, and the gym's phone picks it up. Without a signal it's kept on the phone and sent
+     as soon as it can be, the same day. */
+  const canScan = (d) => CB.cloud.ready() && !!d.m.k;
+  // Today's check-in from this phone: { day, t, q }. q (the scanned QR) is there while it still has to be sent.
+  function ciToday(d) {
+    const x = ((me().ci || {})[gkey(d)]) || null;
+    return x && x.day === S.dayKey(Date.now()) ? x : null;
+  }
+  function setCi(d, x) {
+    const o = me();
+    o.ci = o.ci && typeof o.ci === 'object' ? o.ci : {};
+    if (x) o.ci[gkey(d)] = x; else delete o.ci[gkey(d)];
+    keep(o);
+  }
+  function ciCard(d, I) {
+    const x = ciToday(d);
+    if (x && !x.q) return '<section class="m-card ci-in"><span class="m-ic lime">' + icon('check') + '</span><div><b>Checked in today</b><small>At ' + time(x.t) + '. Have a great workout!</small></div></section>';
+    if (x) return '<section class="m-card ci-in wait"><span class="m-ic amber">' + icon('clock') + '</span><div><b>Check-in saved on your phone</b><small>It goes to ' + esc(d.g.n) + ' as soon as you’re online.</small></div><button class="btn sm" type="button" data-act="ciSend">Send now</button></section>';
+    return '<button class="m-card ci-scan' + (I.status === 'expired' ? ' off' : '') + '" type="button" data-act="scanIn"><span class="ci-scan-ic">' + icon('scan') + '</span><span><b>Scan to check in</b><small>Point your camera at the QR code at the gym</small></span>' + icon('chev') + '</button>';
+  }
+  // What a scanned code means for this member: words to show, or a check-in QR for their gym.
+  function readCode(d, text) {
+    const q = S.parseCi(text);
+    if (!q) {
+      if (/[#?&]gym=/.test(text)) return 'That’s the QR for the gym’s page. Scan the one that says “Scan to check in”.';
+      if (/[#?&](in|pass)=/.test(text)) return 'That’s a member pass. Scan the gym’s check-in QR instead.';
+      return 'That isn’t a Gymora check-in QR. Scan the one that says “Scan to check in”.';
+    }
+    if (q.code !== d.g.k) return 'This QR is for a different gym.';
+    return q;
+  }
+  function scanIn(d) {
+    if (preview()) { U.toast('In the member’s app, this opens the camera to scan the gym’s QR'); return; }
+    if (info(d).status === 'expired') { endedModal(d); return; }
+    if (ciToday(d)) { draw(false); return; }
+    CB.scan.open({
+      title: 'Scan to check in',
+      tip: 'Point your camera at the QR code at ' + d.g.n + '.',
+      onText: (text) => {
+        const q = readCode(d, text);
+        if (typeof q === 'string') return q;
+        setTimeout(() => sendIn(d, q), 0);
+        return '';
+      },
+    });
+  }
+  function endedModal(d) {
+    U.modal('Your plan has ended', '<p class="muted">Your ' + esc(d.m.p) + ' plan ended on ' + dateY(info(d).end) + '. Renew it to check in. If you’ve renewed already, open the new link ' + esc(d.g.n) + ' sent you.</p>' +
+      '<div class="modal-actions"><button class="btn ghost" type="button" data-close>Close</button><button class="btn primary" type="button" id="ciRenew">Renew</button></div>',
+      (card, close) => $('#ciRenew', card).addEventListener('click', () => { close(); goTab('plan'); }), { focus: false });
+  }
+  // q: the gym's QR. o.anyway: the member said they're at the gym although the timings say it's closed.
+  async function sendIn(d, q, o) {
+    o = o || {};
+    const now = Date.now(), day = S.dayKey(now), ot = U.openText(d.g);
+    if (ot && !ot.on && !o.anyway) {
+      U.modal('Is the gym open?', '<p class="muted">By the timings in your app, ' + esc(d.g.n) + ' is closed now' + (ot.text.indexOf('·') > 0 ? ' and ' + esc(ot.text.split('·')[1].trim()) : '') + '. If you’re at the gym, check in anyway.</p>' +
+        '<div class="modal-actions"><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn primary" type="button" id="ciAny">Check in anyway</button></div>',
+        (card) => $('#ciAny', card).addEventListener('click', () => sendIn(d, q, { anyway: true })), { focus: false });
+      return;
+    }
+    U.modal('Checking you in', '<div class="ci-busy"><span class="spinner"></span><p class="muted">Sending your check-in to ' + esc(d.g.n) + '…</p></div>', null, { focus: false });
+    try {
+      await CB.cloud.checkIn({ gid: q.gid, key: q.key, m: d.m.i, s: d.m.k, day, c: 0 });
+      setCi(d, { day, t: now });
+      doneModal(d, now);
+    } catch (e) {
+      if (e.code === 'offline') { setCi(d, { day, t: now, q: q.gid + '.' + q.key }); savedModal(d); }
+      else failedModal(d, q, e);
+    }
+    if (host && tab === 'home') draw(false);
+  }
+  function doneModal(d, t) {
+    U.modal('You’re checked in', '<div class="ok-wrap">' + U.okMark + '<b class="ok-t">Have a great workout, ' + esc(first(d.m.n)) + '!</b><p class="muted">' + esc(d.g.n) + ' · ' + time(t) + '</p>' +
+      '<div class="ok-acts"><button class="btn ghost" type="button" data-close>Done</button><button class="btn primary" type="button" id="ciTrain">' + icon('dumbbell') + ' Today’s workout</button></div></div>',
+      (card, close) => {
+        $('#ciTrain', card).addEventListener('click', () => { close(); goTab('train'); });
+        setTimeout(() => U.burstAt($('.ok-big', card)), 250);
+        try { if (navigator.vibrate) navigator.vibrate(60); } catch (e) { /* ignore */ }
+      }, { focus: false });
+  }
+  function savedModal(d) {
+    U.modal('Saved on your phone', '<div class="ok-wrap"><span class="ci-wait-ic">' + icon('clock') + '</span><b class="ok-t">No internet right now</b><p class="muted">Your check-in is saved. It goes to ' + esc(d.g.n) + ' as soon as your phone is online again. Open this app again later today if it hasn’t gone.</p>' +
+      '<div class="ok-acts"><button class="btn primary" type="button" data-close>OK</button></div></div>', null, { focus: false });
+  }
+  function failedModal(d, q, e) {
+    const no = e && e.code === 'PERMISSION_DENIED';
+    U.modal('Couldn’t check you in', '<p class="muted">' + (no ? 'Gymora online didn’t accept this check-in. If you joined the gym just now, wait a minute and try again. If it still doesn’t work, ask the gym to send your app link again, or show your pass at the desk.' :
+      'Couldn’t reach Gymora online. Please try again in a minute.') + '</p>' +
+      '<div class="modal-actions"><button class="btn ghost" type="button" id="ciPass">' + icon('qr') + ' Show my pass</button><button class="btn primary" type="button" id="ciAgain">Try again</button></div>',
+      (card) => {
+        $('#ciPass', card).addEventListener('click', () => passModal(d));
+        $('#ciAgain', card).addEventListener('click', () => sendIn(d, q, { anyway: true }));
+      }, { focus: false });
+  }
+  // Sends a check-in that was saved without a signal. One from an earlier day is too late, and is dropped.
+  let sending = false;
+  async function sendSaved(loud) {
+    if (sending || preview() || !data || !canScan(data)) return;
+    const d = data, all = me().ci || {}, x = all[gkey(d)];
+    if (!x || !x.q) return;
+    if (x.day !== S.dayKey(Date.now())) { setCi(d, null); if (host && tab === 'home') draw(false); return; }
+    const p = String(x.q).split('.');
+    sending = true;
+    try {
+      await CB.cloud.checkIn({ gid: p[0], key: p[1], m: d.m.i, s: d.m.k, day: x.day, c: x.t });
+      setCi(d, { day: x.day, t: x.t });
+      U.toast('Your check-in from ' + time(x.t) + ' reached ' + d.g.n);
+    } catch (e) {
+      if (e.code !== 'offline') { setCi(d, null); U.toast('Your saved check-in couldn’t be sent. Scan the QR again.', 'warn'); }
+      else if (loud) U.toast('Still no internet. It goes as soon as you’re online.', 'warn');
+    } finally { sending = false; }
+    if (host && tab === 'home') draw(false);
+  }
+  // The gym's QR was scanned with the phone's own camera app.
+  function runScanned(v) {
+    if (!v || !data || preview()) return;
+    const d = data;
+    const q = readCode(d, 'ci=' + v);
+    if (typeof q === 'string') { U.toast(q, 'warn'); return; }
+    if (!canScan(d)) {
+      U.modal('Check in at the desk', '<p class="muted">Your app can’t check in with the QR yet. Ask ' + esc(d.g.n) + ' to send your app link again, and show your pass at the desk for now.</p><div class="modal-actions"><button class="btn primary" type="button" id="ciPass">' + icon('qr') + ' Show my pass</button></div>',
+        (card) => $('#ciPass', card).addEventListener('click', () => passModal(d)), { focus: false });
+      return;
+    }
+    if (info(d).status === 'expired') { endedModal(d); return; }
+    const x = ciToday(d);
+    if (x && !x.q) { U.toast('You’re already checked in today, at ' + time(x.t)); return; }
+    sendIn(d, q);
+  }
+  function goTab(t) {
+    tab = t;
+    goalEdit = false;
+    U.setPref('mtab', tab);
+    draw(true);
+    toTop();
   }
 
   // Today's workout, one tap from home.
@@ -921,6 +1079,9 @@
         break;
       }
       case 'install': U.install.run().then(() => draw(false)); break;
+      case 'scanIn': scanIn(d); break;
+      case 'ciSend': sendSaved(true); break;
+      case 'showPass': passModal(d); break;
     }
   }
   function onChange(e) {
@@ -992,13 +1153,28 @@
     host.addEventListener('submit', onSubmit);
     const onInstallable = () => { if (tab === 'home' && !preview()) draw(false); };
     document.addEventListener('gymora-installable', onInstallable);
+    const onBack = () => { if (!document.hidden) sendSaved(); };
+    window.addEventListener('online', onBack);
+    document.addEventListener('visibilitychange', onBack);
+    ciOpen = pendingCi;
+    pendingCi = '';
+    if (ciOpen && data) tab = 'home';
     draw(true);
+    if (ciOpen && data) { const v = ciOpen; setTimeout(() => runScanned(v), 60); }
+    sendSaved();
+    if (data && canScan(data) && !preview()) setTimeout(() => CB.scan.warm(), ciOpen ? 0 : 600);
     return () => {
       document.removeEventListener('gymora-installable', onInstallable);
+      window.removeEventListener('online', onBack);
+      document.removeEventListener('visibilitychange', onBack);
+      ciOpen = '';
       host = null; tmpGoal = null; goalEdit = false;
       if (mode === 'preview') { mode = 'none'; data = null; mem = null; memPics = null; }
     };
   }
 
-  CB.member = { render, open, preview: showPreview };
+  // Called by the router for #ci=… (the gym's check-in QR, scanned with the phone's camera app).
+  const scanned = (v) => { pendingCi = String(v || ''); };
+
+  CB.member = { render, open, preview: showPreview, scanned };
 })();

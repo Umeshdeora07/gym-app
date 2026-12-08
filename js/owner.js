@@ -35,7 +35,7 @@
   const MSG_VARS = { missed: ['name', 'gym', 'days', 'date'], renew: ['name', 'gym', 'plan', 'date', 'link'], welcome: ['name', 'gym', 'plan', 'date', 'link'], pass: ['name', 'gym', 'link'], receipt: ['name', 'gym', 'amount', 'item', 'date', 'link'], bday: ['name', 'gym'], enquiry: ['name', 'gym', 'price'], trial: ['name', 'gym', 'time'], refer: ['name', 'gym', 'friend', 'free', 'date', 'link'], due: ['name', 'gym', 'due', 'item', 'link'], winback: ['name', 'gym', 'price'], review: ['name', 'gym', 'review'], ptnew: ['name', 'gym', 'sessions', 'coach'] };
   const EXP_OPTS = Object.keys(S.EXP_CATS).map((k) => [k, S.EXP_CATS[k]]);
   const PT_SIZES = [8, 12, 16, 24];
-  const OK = '<div class="ok-big"><svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="25"/><path d="M15 27l7 7 15-16"/></svg></div>';
+  const OK = U.okMark;
 
   let host = null, sec = 'today', unlocked = false, pendingIn = null, wiz = null;
   const vs = { memQ: '', memF: 'all', memN: 50, leadF: 'new', mon: null };
@@ -406,7 +406,7 @@
       sec = 'today'; U.setPref('osec', 'today');
       draw();
       window.scrollTo({ top: 0, behavior: 'instant' });
-      U.toast(S.state.gym.name + ' is ready');
+      readyModal();
       return;
     }
     wiz.step++;
@@ -513,11 +513,12 @@
     const steps = [
       [true, 'Gym details, plans and prices', 'Saved. Change them any time in Settings.', ''],
       [st.members.length > 0, 'Add your members', 'Already have members? Add them with the date their current plan started.', btn('add', 'Add member', 'userPlus', 'primary')],
+      qrReady() ? [qrLive(), 'Turn on QR check-in', 'Members check in by scanning your gym’s QR with their app. Print the poster and put it up.', btn('go', 'Turn on', 'qr', 'ghost', ' data-to="settings:set-qr"')] : null,
       [!!st.gym.upi, 'Add your UPI ID', 'So members can pay you from their app.', btn('go', 'Add UPI ID', 'wallet', 'ghost', ' data-to="settings:set-gym"')],
       [!!st.gym.review, 'Add your Google review link', 'Gymora then tells you which happy members to ask for a review.', btn('go', 'Add link', 'star', 'ghost', ' data-to="settings:set-gym"')],
       [st.addons.some((a) => a.active), 'Switch on the extras you sell', 'Personal training, diet plans, protein. Optional.', btn('go', 'Choose extras', 'bag', 'ghost', ' data-to="settings:set-addons"')],
       [!!st.backupAt, 'Download a backup', 'Your data lives on this device. Keep a copy safe.', btn('backup', 'Download backup', 'download', 'ghost')],
-    ];
+    ].filter(Boolean);
     const left = steps.filter((s) => !s[0]).length;
     if (!left) return '';
     return '<section class="card chk"><div class="todo-h"><h3>Getting started <em>' + (steps.length - left) + ' of ' + steps.length + '</em></h3><button class="link" type="button" data-act="hideChk">Hide</button></div><ol>' +
@@ -691,7 +692,7 @@
           case 'pause': pauseModal(m, back); break;
           case 'resume': { const d = S.resume(id); U.toast('Pause ended' + (d ? '. ' + plural(d, 'unused day') + ' given back' : '')); refresh(); back(); break; }
           case 'edit': editModal(id); break;
-          case 'delete': U.confirm({ title: 'Delete ' + m.name + '?', text: 'Their details and visits are removed from this device. Payments stay in Money so your totals don’t change. This can’t be undone.', ok: 'Delete member', danger: true, onOk: () => { S.deleteMember(id); U.toast(m.name + ' deleted'); refresh(); } }); break;
+          case 'delete': U.confirm({ title: 'Delete ' + m.name + '?', text: 'Their details and visits are removed from this device. Payments stay in Money so your totals don’t change. This can’t be undone.', ok: 'Delete member', danger: true, onOk: () => { S.deleteMember(id); qrSoon(); U.toast(m.name + ' deleted'); refresh(); } }); break;
           case 'payEdit': payEditModal(b.dataset.pid, back); break;
           case 'goal': goalModal('m', id, back); break;
           case 'ref': if (S.member(m.ref)) profile(m.ref); break;
@@ -807,6 +808,7 @@
           const how = ($('input[name=method]:checked', card) || {}).value || 'cash';
           const pl0 = S.plan(el.plan.value), owe = el.pay.checked && el.due.checked ? dueShow($('#adDue', card), pl0 ? pl0.price : 0, el.amount.value, true) : 0;
           const r = S.addMember({ name, phone, planId: el.plan.value, start, pay: el.pay.checked, amount, due: owe, method: how, payDay: day, dob: el.dob.value, goal: el.goal.value, notes: el.notes.value, leadId: pre.leadId, ref: getRef() });
+          qrSoon();
           if (el.pay.checked) U.setPref('paym', how);
           U.setPref('aplan', el.plan.value);
           refresh();
@@ -1422,15 +1424,228 @@
         (trialsOn() ? '<b>' + icon('check') + ' Free trial workout</b>' : g.phone ? '<b>' + icon('chat') + ' WhatsApp ' + esc(g.phone) + '</b>' : '') + (U.hoursRows(S.gymHours()).length ? '<span class="poster-t">' + U.hoursRows(S.gymHours()).map((r) => esc(r[0] + ': ' + r[1])).join('<br>') + '</span>' : '') + '<span class="poster-by">Made with Gymora</span></div></div>' +
       '<p class="fine">If printing doesn’t open here, take a screenshot of the poster and print that.</p>' +
       '<div class="modal-actions"><button class="btn ghost" type="button" data-close>Close</button><button class="btn primary" type="button" id="psPrint">' + icon('print') + ' Print</button></div>',
+      wirePrint, { focus: false, cls: 'sheet' });
+  }
+  // The Print button of a poster: prints only the poster.
+  function wirePrint(card) {
+    $('#psPrint', card).addEventListener('click', () => {
+      const off = () => { document.body.classList.remove('printing'); window.removeEventListener('afterprint', off); };
+      document.body.classList.add('printing');
+      window.addEventListener('afterprint', off);
+      try { window.print(); } catch (e) { off(); U.toast('Printing is blocked here. Take a screenshot instead.', 'warn'); }
+      setTimeout(off, 1500);
+    });
+  }
+
+  /* ---------- QR check-in ----------
+     Every gym has its own check-in QR, made at setup. Members scan it with their Gymora app, and the check-in
+     goes to Gymora online (js/cloud.js), where it waits until this phone picks it up: every minute while the
+     app is open, when it's opened again and when the internet comes back. */
+  const Q = CB.cloud;
+  const qrReady = () => Q.ready() && !ex();
+  const qrLive = () => qrReady() && !!S.state.online && !!Q.session();
+  const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  let qrBusy = null, qrTimer = 0, qrSoonT = 0, qrErr = null;
+
+  function qrErrText(e) {
+    const c = e && e.code;
+    if (c === 'offline') return 'No internet right now. Members’ check-ins wait online and arrive when this phone is back online.';
+    if (c === 'signedOut') return 'Signed out. Sign in again to get check-ins on this phone.';
+    if (c === 'PERMISSION_DENIED') return 'Gymora online refused this. Its rules may not be published yet (see firestore.rules).';
+    if (c === 'taken') return 'This QR belongs to a different Gymora account.';
+    if (c === 'BAD_KEY') return 'Gymora online isn’t set up right: check apiKey and projectId in js/config.js.';
+    if (c === 'NO_DATABASE') return 'Gymora online has no database yet. In Firebase, open Firestore Database and press Create database.';
+    return 'Couldn’t reach Gymora online. It tries again every minute.';
+  }
+  function authText(e, email) {
+    switch (e && e.code) {
+      case 'INVALID_LOGIN_CREDENTIALS': case 'INVALID_PASSWORD': case 'EMAIL_NOT_FOUND': return 'That email and password don’t match. Check them, or tap “Forgot password?”.';
+      case 'INVALID_EMAIL': case 'MISSING_EMAIL': return 'That email address doesn’t look right.';
+      case 'WEAK_PASSWORD': return 'The password needs at least 6 letters or numbers.';
+      case 'TOO_MANY_ATTEMPTS_TRY_LATER': return 'Too many tries. Wait a few minutes, then try again.';
+      case 'USER_DISABLED': return 'This account has been switched off.';
+      case 'OPERATION_NOT_ALLOWED': case 'ADMIN_ONLY_OPERATION': case 'CONFIGURATION_NOT_FOUND': return 'Email sign-in isn’t switched on in Gymora online yet (Firebase → Authentication → Email/Password).';
+      case 'taken': return 'This gym’s QR belongs to a different Gymora account' + (email ? ' (' + email + ')' : '') + '. Sign in with that account, or make a new QR code.';
+      default: return qrErrText(e);
+    }
+  }
+
+  // Sends members' secret codes and picks up their check-ins. loud: say how it went, even when nothing came.
+  function qrSync(loud) {
+    if (!qrLive() || !isUnlocked()) return Promise.resolve();
+    if (qrBusy) return qrBusy;
+    qrBusy = (async () => {
+      const gid = S.state.qr.id;
+      try {
+        if (S.state.online.kp) { await Q.setGym(S.state.qr, S.state.gym.name); S.qrSynced({ kp: 0 }); }
+        const up = S.qrUploads();
+        if (up.length) { await Q.putMembers(gid, up); S.qrUploaded(up.map((x) => x.id), gid); }
+        const del = S.state.online ? S.state.online.del.slice() : [];
+        if (del.length) { await Q.dropMembers(gid, del); S.qrDeleted(del); }
+        const list = await Q.inbox(gid);
+        // The QR or the account changed meanwhile: the next round picks these up.
+        if (!S.state.online || !S.state.qr || S.state.qr.id !== gid) return;
+        const got = S.qrCheckins(list);
+        if (list.length) await Q.clear(list.map((x) => x.name));
+        S.qrSynced({ last: Date.now() });
+        qrErr = null;
+        if (got.length) qrArrived(got);
+        else if (loud) U.toast('All up to date. No new check-ins.');
+      } catch (e) {
+        qrErr = e;
+        if (e.code !== 'offline') console.warn('Gymora online:', e.code);
+        if (loud) U.toast(qrErrText(e), 'warn');
+      } finally {
+        qrBusy = null;
+        qrShowStatus();
+      }
+    })();
+    return qrBusy;
+  }
+  // Soon after a member is added or deleted, so a new member can check in straight away.
+  function qrSoon() { clearTimeout(qrSoonT); if (qrLive()) qrSoonT = setTimeout(() => qrSync(), 1200); }
+  const qrWake = () => { if (!document.hidden) qrSync(); };
+  function qrStart() {
+    qrStop();
+    if (!Q.ready()) return;
+    qrTimer = setInterval(() => { if (!document.hidden) qrSync(); }, 60000);
+    document.addEventListener('visibilitychange', qrWake);
+    window.addEventListener('online', qrWake);
+    qrSync();
+  }
+  function qrStop() {
+    clearInterval(qrTimer); clearTimeout(qrSoonT); qrTimer = 0;
+    document.removeEventListener('visibilitychange', qrWake);
+    window.removeEventListener('online', qrWake);
+  }
+  // Members' check-ins arrived: tell the owner, and show them on Today.
+  function qrArrived(got) {
+    if (!host) return;
+    if (!U.modalOpen() && (sec === 'today' || sec === 'members')) refresh(); else tabs();
+    if (got.length === 1) {
+      const m = got[0].m, owes = fx.due(m), ended = fx.left(m) < 0;
+      U.toast(first(m.name) + ' checked in with the QR at ' + time(got[0].at) + (ended ? ' · plan ended ' + date(m.expiry) : '') + (owes > 0 ? ' · ' + money(owes) + ' to collect' : ''), ended || owes > 0 ? 'warn' : 'ok', { label: 'Open', fn: () => profile(m.id) });
+    } else {
+      const ended = got.filter((x) => fx.left(x.m) < 0).length;
+      U.toast(plural(got.length, 'member') + ' checked in with the QR' + (ended ? ' · ' + ended + ' with an ended plan' : ''), ended ? 'warn' : 'ok', { label: 'See', fn: todayLogModal });
+    }
+  }
+
+  // The status line in Settings → Check-in QR.
+  function qrStatus() {
+    const on = S.state.online;
+    if (ex()) return ['off', 'The example gym can’t turn this on. Set up your own gym to use it.'];
+    if (!Q.ready()) return ['off', '<b>Not connected yet.</b> QR check-in starts working once Gymora online is connected. Until then, members check in at the desk.'];
+    if (!on) return ['off', '<b>Off.</b> Turn it on, then print your QR poster and put it up at the entrance.'];
+    if (!Q.session()) return ['warn', '<b>Signed out on this phone.</b> Sign in to get members’ check-ins here. Until then they wait online.'];
+    if (qrErr) return ['warn', '<b>On.</b> ' + esc(qrErrText(qrErr))];
+    return ['on', '<b>On.</b> ' + (on.last ? 'Checked for new check-ins ' + U.ago(on.last) + '.' : 'Checking for check-ins…')];
+  }
+  const qrStatHtml = () => { const s = qrStatus(); return '<p class="qr-stat ' + s[0] + '" id="qrStat"><i></i><span>' + s[1] + '</span></p>'; };
+  function qrShowStatus() { const el = host && $('#qrStat', host); if (el) el.outerHTML = qrStatHtml(); }
+  function qrCard() {
+    const on = S.state.online, live = qrLive();
+    let acts;
+    if (!qrReady()) acts = btn('qrPoster', 'See the QR poster', 'qr');
+    else if (!on) acts = btn('qrOn', 'Turn on QR check-in', 'check', 'primary') + btn('qrPoster', 'See the QR poster', 'qr');
+    else if (!live) acts = btn('qrOn', 'Sign in', 'lock', 'primary') + btn('qrPoster', 'QR poster', 'qr');
+    else acts = btn('qrPoster', 'Print QR poster', 'print', 'primary') + btn('qrNow', 'Check now', 'refresh') + btn('qrNew', 'New QR code', 'qr') + btn('qrOut', 'Sign out', 'out');
+    return setCard('set-qr', 'Check-in QR', 'Your gym’s own QR code. Members scan it with their Gymora app to check in, so no one needs to be at the desk.',
+      '<div class="qr-set"><div class="qr-mini">' + U.qrSvg(S.ciLink(), 'Your gym’s check-in QR', 'L') + '</div><div>' + qrStatHtml() +
+        (on && live ? '<p class="fine">Account: ' + esc(on.email) + '. If a member’s app has no “Scan to check in” button, send them their app link again: open the member and tap Send app link.</p>' : '') + '</div></div>' +
+      '<div class="row-btns">' + acts + '</div>');
+  }
+
+  // Shown once, when a new gym finishes setup: the gym's own check-in QR, made for it just now.
+  function readyModal() {
+    const g = S.state.gym, can = qrReady();
+    U.modal(g.name + ' is ready',
+      '<div class="ok-wrap"><div class="qr-ready">' + U.qrSvg(S.ciLink(), 'Check-in QR for ' + g.name, 'L') + '</div>' +
+        '<b class="ok-t">Your own check-in QR</b>' +
+        '<p class="muted">Gymora made this QR for ' + esc(g.name) + ' just now. No other gym has the same one. Members scan it with their Gymora app to check in' + (can ? '.' : ', once Gymora online is connected.') + '</p>' +
+        '<div class="ok-acts">' + (can ? '<button class="btn ghost" type="button" data-close>Later</button><button class="btn primary" type="button" id="rdOn">' + icon('check') + ' Turn on QR check-in</button>'
+          : '<button class="btn ghost" type="button" data-close>OK</button><button class="btn primary" type="button" id="rdPoster">' + icon('qr') + ' See the QR poster</button>') + '</div>' +
+        '<p class="fine">It’s always in Settings → Check-in QR.</p></div>',
       (card) => {
-        $('#psPrint', card).addEventListener('click', () => {
-          const off = () => { document.body.classList.remove('printing'); window.removeEventListener('afterprint', off); };
-          document.body.classList.add('printing');
-          window.addEventListener('afterprint', off);
-          try { window.print(); } catch (e) { off(); U.toast('Printing is blocked here. Take a screenshot instead.', 'warn'); }
-          setTimeout(off, 1500);
+        const on = $('#rdOn', card), po = $('#rdPoster', card);
+        if (on) on.addEventListener('click', qrOnModal);
+        if (po) po.addEventListener('click', qrPosterModal);
+      }, { focus: false });
+  }
+
+  // The poster for the gym's wall.
+  function qrPosterModal() {
+    const g = S.state.gym, live = qrLive();
+    U.modal('Check-in QR poster',
+      '<p class="muted">' + (live ? 'Print it and put it up at the entrance, where members can scan it as they come in.' : qrReady() && !ex() ? 'Turn on QR check-in in Settings before you put this up, so members’ check-ins reach you.' : 'Members can scan this once QR check-in is turned on.') + '</p>' +
+      '<div class="poster ci-poster" id="poster"><div class="poster-in">' + (g.area ? '<small>' + esc(g.area) + '</small>' : '') + '<h2>' + esc(g.name) + '</h2>' +
+        '<b class="ci-go">' + icon('scan') + ' Scan to check in</b>' + U.qrSvg(S.ciLink(), 'Check-in QR for ' + g.name, 'L') +
+        '<ol class="ci-steps"><li>Open your <b>Gymora</b> app</li><li>Tap <b>Scan to check in</b></li><li>Point your camera at this QR</li></ol>' +
+        '<span class="poster-by">No app yet? Ask at the desk for your app link.</span></div></div>' +
+      '<p class="fine">If printing doesn’t open here, take a screenshot of the poster and print that.</p>' +
+      '<div class="modal-actions"><button class="btn ghost" type="button" data-close>Close</button><button class="btn primary" type="button" id="psPrint">' + icon('print') + ' Print</button></div>',
+      wirePrint, { focus: false, cls: 'sheet' });
+  }
+
+  // Turn on QR check-in with a Gymora online account, or sign in again on this phone.
+  function qrOnModal() {
+    const on = S.state.online;
+    U.modal(on ? 'Sign in to Gymora online' : 'Turn on QR check-in',
+      '<p class="muted">' + (on ? 'QR check-in is on for this gym with <b>' + esc(on.email) + '</b>. Sign in to get members’ check-ins on this phone.' :
+        'Members will check in by scanning your gym’s QR with their Gymora app. Make an account for your gym, and their check-ins come to this phone. On a new phone, sign in with the same email and password.') + '</p>' +
+      '<form class="form" id="fQr" novalidate>' +
+        '<label class="fld"><span>Email</span><input name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="120" value="' + esc(on ? on.email : '') + '" placeholder="e.g. irontemple@gmail.com"></label>' +
+        '<label class="fld"><span>Password</span><input name="pass" type="password" autocomplete="' + (on ? 'current-password' : 'new-password') + '" maxlength="100" placeholder="At least 6 letters or numbers"></label>' +
+        '<p class="err" id="qrErr" role="alert"></p>' +
+        '<div class="modal-actions"><button class="btn ghost" type="button" id="qrForgot">Forgot password?</button><button class="btn primary" type="submit">' + (on ? 'Sign in' : 'Turn on') + '</button></div></form>',
+      (card, close) => {
+        const f = $('#fQr', card), el = f.elements, go = $('button[type=submit]', f);
+        const err = (t, n) => formErr(f, '#qrErr', t, n);
+        const wait = (yes) => { go.disabled = yes; go.textContent = yes ? 'Please wait…' : on ? 'Sign in' : 'Turn on'; };
+        $('#qrForgot', card).addEventListener('click', () => {
+          const email = el.email.value.trim().toLowerCase();
+          if (!EMAIL_RE.test(email)) { err('Type your email first, then tap “Forgot password?”.', 'email'); return; }
+          Q.resetPassword(email).then(() => U.toast('If this email has an account, a link to set a new password is on its way.'), (e) => err(authText(e)));
         });
-      }, { focus: false, cls: 'sheet' });
+        f.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const email = el.email.value.trim().toLowerCase(), pass = el.pass.value;
+          if (!EMAIL_RE.test(email)) return err('Please type a proper email address, like name@gmail.com.', 'email');
+          if (pass.length < 6) return err('The password needs at least 6 letters or numbers.', 'pass');
+          err('');
+          wait(true);
+          try {
+            let s;
+            if (on) s = await Q.signIn(email, pass, false);
+            else {
+              try { s = await Q.signIn(email, pass, true); } catch (x) { if (x.code !== 'EMAIL_EXISTS') throw x; s = await Q.signIn(email, pass, false); }
+            }
+            try { await Q.claimGym(S.state.qr, S.state.gym.name); } catch (x) {
+              // First time on, and this QR's ID is somehow taken: make a fresh QR and use that.
+              if (x.code !== 'taken' || on) throw x;
+              S.newQrKey(true);
+              await Q.claimGym(S.state.qr, S.state.gym.name);
+            }
+            if (on) S.qrSynced({ email: s.email, uid: s.uid }); else S.qrOn({ email: s.email, uid: s.uid });
+            S.qrSynced({ kp: 0 });
+            qrErr = null;
+            close();
+            qrSync();
+            paint(false);
+            if (!on) qrDoneModal(); else U.toast('Signed in. Members’ check-ins now come to this phone.');
+          } catch (x) {
+            // Signed in, but not with the account that owns this gym's QR.
+            if (x.code === 'taken') Q.signOut();
+            if (card.isConnected) { err(authText(x, on && on.email), /PASSWORD|LOGIN|EMAIL_NOT/.test(x.code || '') ? 'pass' : ''); wait(false); }
+          }
+        });
+      }, { focus: true });
+  }
+  function qrDoneModal() {
+    U.modal('QR check-in is on', '<div class="ok-wrap">' + OK + '<b class="ok-t">Members can check in with the QR</b><p class="muted">They open their Gymora app, tap Scan to check in and point the camera at your gym’s QR. You see them on Today.</p>' +
+      '<ol class="steps-l"><li>Print your QR poster and put it up at the entrance.</li><li>If a member’s app has no “Scan to check in” button, send them their app link again.</li></ol>' +
+      '<div class="ok-acts"><button class="btn ghost" type="button" data-close>Done</button><button class="btn primary" type="button" id="qdPoster">' + icon('print') + ' Print QR poster</button></div></div>',
+      (card) => $('#qdPoster', card).addEventListener('click', qrPosterModal), { focus: false });
   }
 
   /* ---------- Enquiries ---------- */
@@ -1609,7 +1824,7 @@
   /* ---------- Settings ---------- */
   function settingsView() {
     const st = S.state, g = st.gym, R = st.rules;
-    const jump = [['set-gym', 'Gym'], ['set-plans', 'Plans'], ['set-addons', 'Extras'], ['set-classes', 'Classes'], ['set-page', 'Gym page'], ['set-trials', 'Free trials'], ['set-rules', 'Reminders'], ['set-refer', 'Referrals'], ['set-msgs', 'Messages'], ['set-pin', 'PIN'], ['set-backup', 'Backup']];
+    const jump = [['set-gym', 'Gym'], ['set-qr', 'Check-in QR'], ['set-plans', 'Plans'], ['set-addons', 'Extras'], ['set-classes', 'Classes'], ['set-page', 'Gym page'], ['set-trials', 'Free trials'], ['set-rules', 'Reminders'], ['set-refer', 'Referrals'], ['set-msgs', 'Messages'], ['set-pin', 'PIN'], ['set-backup', 'Backup']];
     const planRows = S.plans(true).map((p) => setRow(p.name, plural(p.months, 'month') + ' · ' + money(p.price) + (S.saving(p) ? ' · saves ' + money(S.saving(p)) : ''), 'plan', p.id, p.active)).join('');
     const addonRows = st.addons.map((a) => setRow(a.name, S.CATS[a.cat] + ' · ' + money(a.price) + S.UNITS[a.unit], 'addon', a.id, a.active)).join('');
     const classRows = st.classes.slice().sort((a, b) => a.time.localeCompare(b.time) || a.name.localeCompare(b.name)).map((c) => '<button class="set-row btn-row" type="button" data-act="classEdit" data-id="' + c.id + '"><span class="set-main"><b>' + esc(c.name) + '</b><small>' + esc(classLine(c)) + '</small></span>' + icon('chev') + '</button>').join('');
@@ -1623,6 +1838,7 @@
         '<label class="fld"><span>Google review link (optional)</span><input name="review" type="url" maxlength="300" value="' + esc(g.review || '') + '" placeholder="https://g.page/r/…/review" autocapitalize="off" spellcheck="false"></label>' +
         '<p class="fine fld-note">In Google Maps, open your gym’s listing and tap “Ask for reviews” to copy this link. Gymora then tells you which happy members to ask.</p>' +
         '<p class="err" id="gymErr" role="alert"></p><div class="form-foot"><button class="btn primary" type="submit">Save gym details</button></div></form>') +
+      qrCard() +
       setCard('set-plans', 'Plans and prices', 'Switch a plan off to stop offering it. Members already on it keep their dates.',
         '<div class="set-list">' + (planRows || '<p class="muted">No plans yet.</p>') + '</div><button class="btn ghost sm" type="button" data-act="planEdit">' + icon('plus') + ' Add a plan</button>') +
       setCard('set-addons', 'Extras you sell', 'Personal training, diet plans, supplements and more. Members see the ones switched on in their app.',
@@ -1877,6 +2093,11 @@
       case 'pageCopy': U.copy(S.pageLink(), 'Page link'); break;
       case 'pageWa': U.msgModal({ title: 'Share your gym’s page', text: S.state.gym.name + (S.state.gym.area ? ', ' + S.state.gym.area : '') + ': plans, prices' + (trialsOn() ? ', timings and a free trial' : ' and timings') + '. Have a look: ' + S.pageLink(), note: 'Opens WhatsApp. Choose a chat, a group or your status.' }); break;
       case 'pagePoster': posterModal(); break;
+      case 'qrPoster': qrPosterModal(); break;
+      case 'qrOn': qrOnModal(); break;
+      case 'qrNow': qrSync(true); break;
+      case 'qrNew': U.confirm({ title: 'Make a new QR code?', text: 'The QR you printed stops working, so print the new poster and put it up in place of the old one. Do this if someone is checking in from outside the gym with a photo of your QR.', ok: 'Make a new QR', onOk: () => { S.newQrKey(); qrSync(); paint(false); qrPosterModal(); } }); break;
+      case 'qrOut': U.confirm({ title: 'Sign out on this phone?', text: 'Members can still check in with the QR. Their check-ins wait online until you sign in again, on this phone or another one.', ok: 'Sign out', onOk: () => { Q.signOut(); qrErr = null; paint(false); U.toast('Signed out of Gymora online'); } }); break;
       case 'install': U.install.run().then((ok) => { if (!ok) U.toast('Not installed. You can do it later from Settings.', 'warn'); paint(false); }); break;
       case 'pinSet': pinModal(); break;
       case 'pinOff': U.confirm({ title: 'Turn off the PIN?', text: 'Anyone with this device can then open the app.', ok: 'Turn off', onOk: () => { S.setPin(''); U.toast('PIN turned off'); draw(); } }); break;
@@ -1907,7 +2128,7 @@
     if (t.id === 'pinIn') {
       t.value = t.value.replace(/\D/g, '').slice(0, 4);
       if (t.value.length < 4) { $('#pinErr', host).textContent = ''; return; }
-      if (t.value === S.state.pin) { setUnlocked(true); draw(); return; }
+      if (t.value === S.state.pin) { setUnlocked(true); draw(); qrSync(); return; }
       $('#pinErr', host).textContent = 'That PIN isn’t right. Try again.';
       t.value = '';
       t.classList.remove('shake'); void t.offsetWidth; t.classList.add('shake');
@@ -1980,7 +2201,8 @@
     const off = S.subscribe(() => { if (!U.modalOpen()) draw(); });
     const onInstall = () => { if (host && sec === 'settings' && !U.modalOpen()) paint(false); };
     document.addEventListener('gymora-installable', onInstall);
-    return () => { off(); document.removeEventListener('gymora-installable', onInstall); host = null; };
+    qrStart();
+    return () => { off(); qrStop(); document.removeEventListener('gymora-installable', onInstall); host = null; };
   }
 
   CB.owner = { render, queueCheckin };

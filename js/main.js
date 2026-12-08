@@ -1,5 +1,6 @@
 /* Gymora — router. #home is the website, #owner the gym's app, #member the member's app.
    #pass=… is a member's personal link; #in=… is a member's QR pass, scanned with the gym's phone;
+   #ci=… is a gym's check-in QR, scanned with a member's phone;
    #gym=… is a gym's own page; #start is where the installed app opens. */
 (function () {
   'use strict';
@@ -30,6 +31,13 @@
       const to = CB.store.state.setup ? 'owner' : pass ? 'member' : 'home';
       history.replaceState(null, '', '#' + to);
       show(to);
+      return;
+    }
+    // The gym's check-in QR, scanned with a phone's own camera app: the member's app checks them in.
+    if (raw.startsWith('ci=')) {
+      CB.member.scanned(decodeURIComponent(raw.slice(3)));
+      history.replaceState(null, '', '#member');
+      show('member');
       return;
     }
     if (raw.startsWith('in=')) {

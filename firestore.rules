@@ -1,0 +1,60 @@
+rules_version = '2';
+
+// Gymora online: who may read or write what.
+// Paste this whole file into Firebase console → Firestore Database → Rules, then press Publish.
+// Each gym can only see its own data, and a member can only add a check-in for themselves,
+// with the key from the gym's QR and the secret code from their own app link.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function gymDoc(gid) { return /databases/$(database)/documents/gyms/$(gid); }
+    function owns(gid) { return signedIn() && exists(gymDoc(gid)) && get(gymDoc(gid)).data.owner == request.auth.uid; }
+    function text(v, lo, hi) { return v is string && v.size() >= lo && v.size() <= hi; }
+    function code(v) { return v is string && v.matches('^[A-Za-z0-9]{2,40}$'); }
+
+    match /gyms/{gid} {
+      // A gym's record holds its name and the key that is printed in its QR anyway. Anyone signed in can open
+      // one by its ID (so a gym's phone can tell whether a QR is already theirs), but nobody can list them.
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn() && code(gid) && gid.size() >= 12
+        && request.resource.data.keys().hasOnly(['owner', 'key', 'name', 'made'])
+        && request.resource.data.owner == request.auth.uid
+        && code(request.resource.data.key) && request.resource.data.key.size() >= 8
+        && text(request.resource.data.name, 0, 60)
+        && request.resource.data.made == request.time;
+      allow update: if signedIn() && resource.data.owner == request.auth.uid
+        && request.resource.data.keys().hasOnly(['owner', 'key', 'name', 'made'])
+        && request.resource.data.owner == resource.data.owner
+        && request.resource.data.made == resource.data.made
+        && code(request.resource.data.key) && request.resource.data.key.size() >= 8
+        && text(request.resource.data.name, 0, 60);
+      allow delete: if signedIn() && resource.data.owner == request.auth.uid;
+
+      // Each member's secret code. Only the gym's owner can see or change them.
+      match /members/{mid} {
+        allow read, delete: if owns(gid);
+        allow create, update: if owns(gid) && code(mid)
+          && request.resource.data.keys().hasOnly(['s'])
+          && code(request.resource.data.s) && request.resource.data.s.size() >= 12;
+      }
+
+      // Check-ins. A member adds one a day at most, with the gym's QR key and their own secret code.
+      // Only the gym's owner can read them; the gym's phone deletes each one once it has it.
+      match /checkins/{cid} {
+        allow read, delete: if owns(gid);
+        allow create: if request.resource.data.keys().hasOnly(['m', 's', 'k', 'day', 'c', 't'])
+          && request.resource.data.keys().hasAll(['m', 's', 'k', 'day', 'c', 't'])
+          && code(request.resource.data.m)
+          && request.resource.data.day is string && request.resource.data.day.matches('^[0-9]{8}$')
+          && cid == request.resource.data.m + '_' + request.resource.data.day
+          && request.resource.data.c is int
+          && request.resource.data.t == request.time
+          && exists(gymDoc(gid))
+          && request.resource.data.k == get(gymDoc(gid)).data.key
+          && exists(/databases/$(database)/documents/gyms/$(gid)/members/$(request.resource.data.m))
+          && request.resource.data.s == get(/databases/$(database)/documents/gyms/$(gid)/members/$(request.resource.data.m)).data.s;
+      }
+    }
+  }
+}

@@ -1,6 +1,6 @@
 # Gymora: gym software for India
 
-Gymora helps a gym keep its members. It shows the owner who has stopped coming, whose plan is ending, who still owes money and who asked about joining, and lets them call, send a WhatsApp message, collect or renew in one tap. Each member gets their own app from a link: a QR pass for check-in, their plan dates and prices, UPI payments to the gym, a workout plan with streaks and badges, a goal calculator with a sample Indian diet, and a refer-a-friend reward.
+Gymora helps a gym keep its members. It shows the owner who has stopped coming, whose plan is ending, who still owes money and who asked about joining, and lets them call, send a WhatsApp message, collect or renew in one tap. Every gym gets its own check-in QR: members scan it with their Gymora app to check in, with no one needed at the desk. Each member gets their own app from a link: Scan to check in, their plan dates and prices, UPI payments to the gym, a workout plan with streaks and badges, a goal calculator with a sample Indian diet, and a refer-a-friend reward.
 
 It is one website with four parts:
 
@@ -15,10 +15,13 @@ Everything is in simple English, and every part works on a phone.
 
 ## How it works, step by step
 
-1. **The owner sets up the gym** (about two minutes): gym name, area, the gym's WhatsApp number, opening hours, plans and prices, and optionally a UPI ID and a 4-digit PIN. Opening hours can be one timing for the whole day, separate **morning and evening** timings (for example 5:30 to 11 am and 4 to 10:30 pm), or **open 24 hours**. On Sunday the gym can keep the same timings, open only in the morning, or stay closed.
+1. **The owner sets up the gym** (about two minutes): gym name, area, the gym's WhatsApp number, opening hours, plans and prices, and optionally a UPI ID and a 4-digit PIN. Opening hours can be one timing for the whole day, separate **morning and evening** timings (for example 5:30 to 11 am and 4 to 10:30 pm), or **open 24 hours**. On Sunday the gym can keep the same timings, open only in the morning, or stay closed. At the end, Gymora shows **the gym's own check-in QR**, made for it there and then. No two gyms get the same one.
 2. **The owner adds members**: name, mobile number, plan and start date, and the payment if they paid. If they paid only part, Gymora remembers the rest as **money to collect**.
 3. **Each member gets a personal link** on WhatsApp ("Send app link"). The link opens their member app. They can add it to their home screen like an app.
-4. **Check-in at the desk**: the member shows the QR pass in their app. The owner scans it with the gym phone's camera, and Gymora checks them in. Or the owner types the name, phone or member ID on the Today screen. If the member owes money or has personal training sessions, the desk sees it at check-in.
+4. **Check-in with the gym's QR**: every gym gets its own check-in QR when it is set up, different from every other gym's. The owner prints the QR poster (Settings → Check-in QR) and puts it up at the entrance. A member opens their Gymora app, taps **Scan to check in** and points the camera at the poster. The visit shows on the gym's phone within a minute, with a message like "Rahul checked in with the QR". No one needs to be at the desk. (This needs Gymora online, below. It's free to start.)
+   - No internet on the member's phone? The check-in is saved and sent as soon as it's back online.
+   - Camera blocked? The member can take a photo of the QR instead.
+   - The desk can still check people in: scan the member's pass with the gym phone, or type the name, phone or member ID on the Today screen. If the member owes money or has personal training sessions, the desk sees it at check-in.
 5. **Every morning, Today shows the work** for the day:
    - **Call these members**: no visit for 10+ days.
    - **Renewals due**: plans ending in the next 7 days, or ended in the last 30.
@@ -39,6 +42,7 @@ Everything important is editable from **Settings**, with no code:
 - **Plans and prices**: add, edit, delete, or switch a plan off. Members already on a plan keep their dates. A new price applies from their next renewal.
 - **Extras you sell**: personal training, diet plans, supplements and more, with a price per month, per session or one time. Members see the ones switched on in the Extras tab of their app.
 - **Classes**: the class timetable (name, days, time, length and trainer). It shows on the gym page and in members' apps.
+- **Check-in QR**: the gym's own check-in QR and its poster to print. Turn QR check-in on with an email and password (on a new phone, sign in with the same ones). **Check now** looks for new check-ins straight away. **New QR code** makes a new one if the poster was misused: the old one stops working, so print the new poster. **Sign out** stops check-ins coming to this phone.
 - **Your gym's page**: open, copy or share the gym's own page, and print a QR poster for the door.
 - **Free trials**: one switch, off to start with. Turn it on if the gym gives new people a free trial workout: the gym page, QR poster, enquiries and messages then offer one. When it's off, nothing in Gymora mentions a free trial or a free workout, and the gym page asks people to join instead. Setup asks the same question.
 - **Reminders and rules**: after how many days without a visit to call someone, how many days before the end of a plan to remind them, and how many pause days a member gets each year.
@@ -74,7 +78,7 @@ Everything important is editable from **Settings**, with no code:
 
 **For members (the member app)**
 
-- **Home**: QR check-in pass, plan dates, money left to pay (with a Pay button), today's workout, classes today, their goal, the gym's timings (morning and evening shown separately) with "Open now · closes 11:00 am" or "Closed now · opens at 4:00 pm", and Call or WhatsApp the gym.
+- **Home**: **Scan to check in** (with a green "Checked in today" once done), the member pass for the desk, plan dates, money left to pay (with a Pay button), today's workout, classes today, their goal, the gym's timings (morning and evening shown separately) with "Open now · closes 11:00 am" or "Closed now · opens at 4:00 pm", and Call or WhatsApp the gym.
 - **Train**: today's workout from their plan, with each exercise to tick off and a **Workout done** button. A week view, a streak of weeks with 2 or more workouts, 8 badges to earn, personal training sessions left (with a button to book the next one), the class timetable and every day of their plan. Members can pick their own plan, or follow the one their trainer chose.
 - **My goal**: the goal calculator, weight log and progress, and **What to eat**: a sample day of Indian food (veg, egg or non-veg) sized to their calories and protein. Also **body measurements** (waist, chest, arms, hips and thighs, in cm or inches) and **progress photos** side by side.
 - **Share my progress**: makes a picture with their progress, workouts, streak and badges to post on WhatsApp status or Instagram. Only their first name is on it.
@@ -108,7 +112,9 @@ Put these files on any web host (see below). Say the address is `https://gymora.
 - The gym page, the member app, the goal calculator, the diet, measurements, photos, badges and refer-a-friend rewards.
 - UPI payment links and QR codes that open real UPI apps and pay the gym's real UPI ID.
 - WhatsApp buttons that open the chat with the message written. The owner presses Send.
-- Member links, QR check-in, installing the app and opening it without internet.
+- Member links, installing the app and opening it without internet.
+- The gym's check-in QR and poster, and checking in at the desk with the member's pass.
+- Members checking themselves in with the gym's QR, once Gymora online is set up (below). It was tested end to end with a stand-in for Firebase and a test camera; try it with your own Firebase project before the gym uses it.
 
 **Limits of this version (no server yet):**
 - **Data lives in one browser on one device.** The gym's data is saved in the browser of the phone or laptop that set it up. Another device won't see it. Download a backup every week (Settings → Backup); restore it to move to a new device.
@@ -116,25 +122,44 @@ Put these files on any web host (see below). Say the address is `https://gymora.
 - **Payments are confirmed by people.** When a member pays by UPI, they tap "I've paid, tell the gym". The owner checks the money arrived and records it.
 - **Messages are sent by hand.** WhatsApp opens with the message ready; nothing is sent automatically.
 - **What members log stays on their phone.** Their own goal, weigh-ins, workouts, measurements and progress photos are not sent to the gym. A goal plan or workout plan the gym makes is sent in the member's link.
+- **QR check-in needs Gymora online.** Until it is set up, the QR shows in Settings, but members' apps show the pass for the desk instead of Scan to check in.
+- **Members with an older app link** don't get the Scan to check in button. Send them their app link again (open the member, then Send app link).
 - **The ₹999 fee isn't collected yet.** The website shows one plan, ₹999 a month for one gym with every feature, but there is no sign-up payment or monthly billing in the app.
 
 These need an online database and server, so they are not built yet:
 - **Live sync** between the owner's phone, the desk and members.
 - **Automatic WhatsApp reminders** (the WhatsApp Business API).
 - **Payments that confirm themselves**, and UPI AutoPay renewals (for example Razorpay).
-- **Members checking themselves in** with a QR code at the door.
 - **Busy hours**: when the gym is most crowded, shown to members.
 
-### Next step: an online database
+## Turn on Gymora online (for QR check-in)
 
-To let the owner, staff and members all see the same live data on any device, connect a database such as **Supabase** (free to start):
+Gymora online is a free Firebase project that carries members' QR check-ins to their gym's phone. It takes about 5 minutes, once, for all gyms:
 
-1. **Database and logins** (Supabase): owner and staff sign in with a phone number and OTP; members sign in from their link. Replace the save and load functions in `js/store.js` with Supabase calls.
-2. **Domain and hosting**: a name like `gymora.in` (a few hundred rupees a year) on free hosting such as GitHub Pages, Netlify or Vercel.
-3. **Later**:
-   - **Razorpay** for automatic payment confirmation and UPI AutoPay renewals, and to charge gyms the ₹999 monthly fee.
-   - **WhatsApp Business API** for automatic reminders.
-   - **GST invoices** and multi-branch support.
+1. Go to **console.firebase.google.com** and sign in with a Google account. Press **Create a project**, name it `gymora`, and turn Google Analytics off.
+2. In the menu on the left, open **Firestore Database** and press **Create database**. If it asks, choose the **Standard** edition and keep the database ID as `(default)`. Choose the location **asia-south1 (Mumbai)** and **production mode**.
+3. In the menu, open **Authentication** → **Get started** → **Email/Password**. Turn it on and press Save.
+4. **Firestore Database → Rules**: delete what's there, paste the whole of `firestore.rules` from this folder, and press **Publish**.
+5. **Project settings** (the gear icon) → **Your apps** → the web icon `</>` → give it any name → **Register app**. It shows `firebaseConfig`. Copy `apiKey` and `projectId` into `js/config.js`:
+
+   ```js
+   firebase: Object.assign({ apiKey: 'AIza…', projectId: 'gymora-12345' }, own.firebase || {}),
+   ```
+
+   These two values are safe to put in the website: they only say which project to use. Never put a service account key or a password there.
+6. Put the website online (below). In the gym app, open **Settings → Check-in QR → Turn on QR check-in**, make the gym's account, and print the poster.
+
+**How each gym's data stays separate.** All gyms share one Firebase project, but each gym's check-ins are kept under its own QR ID. The rules in `firestore.rules` let only the account that turned on that gym's QR read its check-ins. A check-in is accepted only with the gym's current QR key and the member's own secret code from their app link, so a photo of the poster alone can't check anyone in, and a deleted member can't check in. Members don't need an account. The gym's phone deletes each check-in from Firebase once it has it; the gym's other data (members, payments, money) stays on the gym's own device as before.
+
+**Cost.** Firebase's free plan (Spark) is enough for roughly 40 gyms that keep Gymora open all day (each open gym phone looks for check-ins once a minute). Past that, switch to the pay-as-you-go plan (Blaze); it still costs very little, a few US cents per 100,000 reads.
+
+### Later
+
+- **Live sync** of all the gym's data between the owner's phone, the desk and members.
+- A domain like `gymora.in` (a few hundred rupees a year) on free hosting such as GitHub Pages, Netlify or Vercel.
+- **Razorpay** for automatic payment confirmation and UPI AutoPay renewals, and to charge gyms the ₹999 monthly fee.
+- **WhatsApp Business API** for automatic reminders.
+- **GST invoices** and multi-branch support.
 
 ## Open it on your computer
 
@@ -171,8 +196,13 @@ js/home.js              the website
 js/owner.js             the gym app (Today, Members, Enquiries, Money, Settings)
 js/member.js            the member app
 js/page.js              the gym's own page
-js/main.js              opens the right part for the address (#home, #owner, #member, #pass=…, #in=…, #gym=…, #start)
+js/main.js              opens the right part for the address (#home, #owner, #member, #pass=…, #in=…, #ci=…, #gym=…, #start)
+js/config.js            the two Firebase values for Gymora online (empty until you fill them in)
+js/cloud.js             talks to Gymora online: the gym's account, members' codes and check-ins
+js/scan.js              the QR scanner: camera or photo
 js/vendor/qrcode.js     QR code library (MIT license)
+js/vendor/jsQR.js       QR reader for phones without their own (Apache 2.0 license, see jsQR-LICENSE.txt)
+firestore.rules         who may read or write what in Gymora online (paste into Firebase)
 ```
 
 Default plans, extras and rules for a new gym are at the top of `js/store.js` (`DEFAULT_PLANS`, `DEFAULT_ADDONS`, `DEFAULT_RULES`). Each gym changes its own in Settings. Workout plans and the foods in the sample diet are at the top of `js/train.js`.
@@ -180,5 +210,6 @@ Default plans, extras and rules for a new gym are at the top of `js/store.js` (`
 ## Credits
 
 - QR codes: [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) by Kazuhiko Arase, MIT license. "QR Code" is a registered trademark of DENSO WAVE INCORPORATED.
+- QR reading: [jsQR](https://github.com/cozmo/jsQR) by Cosmo Wolfe and contributors, Apache License 2.0. Phones with their own QR reader use that instead.
 - Fonts: Archivo and Inter from Google Fonts. Offline, the page uses the device's own fonts until they have been saved once.
 - Icons are drawn in `js/ui.js`.

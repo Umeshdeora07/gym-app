@@ -154,11 +154,18 @@
   }
 
   /* Dialog. mount(card, close) wires up the body. On touch screens the keyboard
-     isn't opened automatically unless o.focus is true. */
-  let modalSeq = 0, lastFocus = null, onKey = null, closeCur = null;
+     isn't opened automatically unless o.focus is true. o.onClose runs once when the dialog
+     closes or another dialog takes its place (e.g. to turn the camera off). */
+  let modalSeq = 0, lastFocus = null, onKey = null, closeCur = null, leaveCur = null;
   const finePointer = () => !!(window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches);
+  function leave() {
+    const f = leaveCur;
+    leaveCur = null;
+    if (f) { try { f(); } catch (e) { console.error(e); } }
+  }
   function modal(title, body, mount, o) {
     o = o || {};
+    leave();
     const box = $('#modal'), seq = ++modalSeq;
     if (!box.classList.contains('open')) lastFocus = document.activeElement;
     box.innerHTML = '<div class="modal-back" data-close></div><div class="modal-card' + (o.cls ? ' ' + o.cls : '') + '" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="modal-head"><h3 id="modalTitle"></h3><button class="icon-btn" type="button" data-close aria-label="Close">' + icon('x') + '</button></div><div class="modal-body">' + body + '</div></div>';
@@ -167,6 +174,7 @@
     requestAnimationFrame(() => box.classList.add('open'));
     const close = () => {
       if (seq !== modalSeq) return;
+      leave();
       box.classList.remove('open');
       document.removeEventListener('keydown', onKey);
       setTimeout(() => { if (seq === modalSeq) { box.hidden = true; box.innerHTML = ''; } }, 260);
@@ -178,6 +186,7 @@
     document.addEventListener('keydown', onKey);
     $$('[data-close]', box).forEach((b) => b.addEventListener('click', close));
     const card = $('.modal-card', box);
+    leaveCur = o.onClose || null;
     if (mount) mount(card, close);
     if (o.focus !== false && (o.focus || finePointer())) {
       const f = $('.modal-body [autofocus]', card) || $('.modal-body textarea, .modal-body input:not([type=radio]):not([type=checkbox]):not([type=hidden]), .modal-body select', card);
@@ -419,8 +428,11 @@
     nudge(el);
   }, true);
 
+  // A big tick that draws itself, for "done" screens.
+  const okMark = '<div class="ok-big"><svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="25"/><path d="M15 27l7 7 15-16"/></svg></div>';
+
   CB.ui = {
-    FULL_DAYS, clock, hoursRows, hoursLine, openText, nudge,
+    okMark, FULL_DAYS, clock, hoursRows, hoursLine, openText, nudge,
     $, $$, esc, money, moneyShort, date, dateY, time, hm, rel, ago, initials, first, plural, reduced, pref, setPref,
     icon, CAT_ICON, toast, modal, modalOpen, closeModal, confirm, copy, canDownload, download, downloadBlob, pickFile, waHref, msgModal, spark, install,
     tween, reveal, resetReveal, tilt, confetti, burstAt, qrSvg,

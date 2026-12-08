@@ -36,13 +36,13 @@
   const DEFAULT_MSGS = {
     missed: 'Hi {name}, this is {gym}. We haven’t seen you for {days} days. All okay? Your plan is active till {date}. See you at the gym soon!',
     renew: 'Hi {name}, your {plan} plan at {gym} ends on {date}. Renew to keep training without a break. See prices and pay here: {link}',
-    welcome: 'Hi {name}, welcome to {gym}! Your {plan} plan is active till {date}. Your member pass and plan details: {link}',
-    pass: 'Hi {name}, here’s your {gym} member app with your pass, plan dates and prices: {link}',
-    receipt: 'Hi {name}, we received {amount} for {item} at {gym}. Your plan is active till {date}. Thank you! Your pass: {link}',
+    welcome: 'Hi {name}, welcome to {gym}! Your {plan} plan is active till {date}. Open your Gymora app to check in and see your plan: {link}',
+    pass: 'Hi {name}, here’s your {gym} member app, to check in and see your plan dates and prices: {link}',
+    receipt: 'Hi {name}, we received {amount} for {item} at {gym}. Your plan is active till {date}. Thank you! Open your updated app: {link}',
     bday: 'Happy birthday, {name}! Everyone at {gym} wishes you a great year ahead. Bring a friend for a free workout this week, on us.',
     enquiry: 'Hi {name}, thanks for asking about {gym}. Come for a free trial workout any day this week. Plans start at {price}. What time suits you?',
     trial: 'Hi {name}, your free trial at {gym} is booked for {time}. Wear sports shoes and bring a water bottle. See you!',
-    refer: 'Thank you, {name}! Your friend {friend} just joined {gym}. We’ve added {free} free days to your plan. It’s now valid till {date}. Your updated pass: {link}',
+    refer: 'Thank you, {name}! Your friend {friend} just joined {gym}. We’ve added {free} free days to your plan. It’s now valid till {date}. Open your updated app: {link}',
     due: 'Hi {name}, {due} is still to pay for {item} at {gym}. You can pay at the desk, or by UPI in your app: {link}',
     winback: 'Hi {name}, we miss you at {gym}! It’s been a while since your plan ended. Come for a free workout this week, on us, and restart from {price}. Shall we keep a spot for you?',
     review: 'Hi {name}, thank you for training with us at {gym}! If you like the gym, could you leave us a quick Google review? It really helps: {review}',
@@ -130,6 +130,20 @@
   const tidyName = (s) => String(s == null ? '' : s).trim().replace(/\s+/g, ' ').replace(/(^|[\s.'’-])(\p{Ll})/gu, (m, a, b) => a + b.toUpperCase());
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const int = (v) => { const n = Math.round(Number(String(v == null ? '' : v).replace(/[,\s₹]/g, ''))); return isFinite(n) ? n : NaN; };
+  // A random code of letters and digits, for the gym's QR and members' secret codes. Look-alikes (0 O 1 l I) are left out.
+  const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789', CUT = 256 - (256 % ABC.length);
+  function rand(n) {
+    let out = '';
+    while (out.length < n) {
+      const a = new Uint8Array(n * 2);
+      try { crypto.getRandomValues(a); } catch (e) { for (let i = 0; i < a.length; i++) a[i] = Math.floor(Math.random() * 256); }
+      // The top few byte values are skipped, so every letter is equally likely.
+      for (let i = 0; i < a.length && out.length < n; i++) if (a[i] < CUT) out += ABC[a[i] % ABC.length];
+    }
+    return out;
+  }
+  // The day as eight digits, like 20261208.
+  const dayKey = (t) => { const d = new Date(t); return d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()); };
 
   /* A goal plan from the goal calculator:
      { g: 'lose' | 'gain' | 'fit', s: 'm' | 'f', a: age, h: height in cm, w: weight then, t: target weight,
@@ -165,10 +179,17 @@
       plans: clone(DEFAULT_PLANS), addons: clone(DEFAULT_ADDONS), rules: clone(DEFAULT_RULES), msgs: {},
       members: [], payments: [], leads: [], expenses: [], classes: [],
       seq: { m: 1001, r: 1, e: 1, p: 5, a: 7, x: 1, c: 1 },
+      // The gym's check-in QR: an ID and a key, made at setup. online: QR check-in is turned on (see qrOn).
+      qr: null, online: null,
     };
   }
+  const newQr = () => ({ id: rand(20), key: rand(12) });
+  const goodCode = (v, lo) => typeof v === 'string' && v.length >= lo && v.length <= 40 && /^[A-Za-z0-9]+$/.test(v);
 
   // Fill in anything an older save or a hand-edited backup is missing.
+  // madeCodes is set when it makes a new random code (the gym's code, its QR, a member's secret), which must then be
+  // saved straight away: made again on the next opening, they wouldn't match a printed QR or links already sent.
+  let madeCodes = false;
   function upgrade(s) {
     const b = blank();
     s.gym = Object.assign(b.gym, s.gym || {});
@@ -191,6 +212,9 @@
       m.pt = cleanPT(m.pt);
       m.ptLog = (Array.isArray(m.ptLog) ? m.ptLog : []).map(cleanPT).filter(Boolean);
       ['wb', 'asked', 'dueAsked'].forEach((k) => { if (m[k] == null) m[k] = null; });
+      // sk: the member's secret code for QR check-in, in their app link. so: the gym QR ID it was last sent online for.
+      if (!goodCode(m.sk, 12)) { m.sk = rand(16); madeCodes = true; }
+      if (typeof m.so !== 'string') m.so = '';
     });
     s.leads.forEach((l) => { if (l.ref == null) l.ref = ''; l.phone = cleanPhone(l.phone || ''); l.body = cleanBody(l.body); });
     s.gym.phone = cleanPhone(s.gym.phone);
@@ -205,7 +229,10 @@
     s.seq.a = Math.max(s.seq.a, num(s.addons, /^a(\d+)$/) + 1);
     s.seq.x = Math.max(s.seq.x, num(s.expenses, /^X(\d+)$/) + 1);
     s.seq.c = Math.max(s.seq.c, num(s.classes, /^c(\d+)$/) + 1);
-    if (s.setup && !s.gym.code) s.gym.code = makeCode(s.gym.name);
+    if (s.setup && !s.gym.code) { s.gym.code = makeCode(s.gym.name); madeCodes = true; }
+    if (!s.qr || !goodCode(s.qr.id, 12) || !goodCode(s.qr.key, 8)) { s.qr = s.setup ? newQr() : null; if (s.qr) madeCodes = true; }
+    const on = s.online;
+    s.online = on && typeof on === 'object' && on.uid ? { email: String(on.email || ''), uid: String(on.uid), since: +on.since || Date.now(), last: +on.last || 0, kp: on.kp ? 1 : 0, del: (Array.isArray(on.del) ? on.del : []).filter((x) => typeof x === 'string').slice(-500) } : null;
     s.v = 1;
     return s;
   }
@@ -215,7 +242,15 @@
   function read() {
     try {
       const raw = localStorage.getItem(KEY);
-      if (raw) { const s = JSON.parse(raw); if (looksLikeState(s)) return upgrade(s); }
+      if (raw) {
+        const s = JSON.parse(raw);
+        if (looksLikeState(s)) {
+          madeCodes = false;
+          const u = upgrade(s);
+          if (madeCodes) { try { localStorage.setItem(KEY, JSON.stringify(u)); } catch (e) { /* saved with the next change */ } }
+          return u;
+        }
+      }
     } catch (e) { storageOk = false; }
     return blank();
   }
@@ -446,7 +481,7 @@
       dob: o.dob || '', goal: o.goal || '', notes: String(o.notes || '').trim(),
       contacted: null, reminded: null, wished: null, frozen: null, pauseUsed: 0, pauseYear: 0, addons: [],
       ref: by ? by.id : '', refs: [], bonus: 0, body: cleanBody(o.body) || (l && l.body) || null,
-      dues: [], pt: null, ptLog: [], wo: '', wb: null, asked: null, dueAsked: null,
+      dues: [], pt: null, ptLog: [], wo: '', wb: null, asked: null, dueAsked: null, sk: rand(16), so: '',
     };
     if (by && R.friendDays > 0) { m.bonus = R.friendDays; m.expiry = addDays(m.expiry, R.friendDays); }
     S.members.push(m);
@@ -479,7 +514,10 @@
     return m;
   }
   function deleteMember(id) {
-    S.members = S.members.filter((m) => m.id !== id);
+    const m = member(id);
+    S.members = S.members.filter((x) => x.id !== id);
+    // Their secret code is removed from Gymora online too, so they can't check in any more.
+    if (m && m.so && S.online && !S.online.del.includes(id)) S.online.del.push(id);
     save();
   }
   // Save a goal plan on a member; their goal in the profile follows it.
@@ -737,6 +775,7 @@
     }
     s.pin = o.pin || '';
     s.rules.trials = !!o.trials;
+    s.qr = newQr();
     s.setup = true;
     S = s;
     save(); keep();
@@ -808,6 +847,8 @@
     if (!looksLikeState(s)) return { ok: false, why: 'This file isn’t a Gymora backup.' };
     S = upgrade(s);
     S.setup = true;
+    if (!S.gym.code) S.gym.code = makeCode(S.gym.name);
+    if (!S.qr) S.qr = newQr();
     save(); keep();
     return { ok: true, members: S.members.length };
   }
@@ -869,7 +910,8 @@
     const d = {
       v: 1, x: S.example ? 1 : 0, t: iso(Date.now()),
       g: Object.assign({ n: g.name, a: g.area, p: waNum(g.phone), u: S.example ? '' : g.upi, k: g.code }, hoursLink(g)),
-      m: { i: m.id, n: m.name, p: m.planName, s: iso(m.start), e: iso(m.expiry), z: fx.paused(m) ? iso(m.frozen.until) : '' },
+      // k: their secret code, which lets their app check them in by scanning the gym's QR.
+      m: { i: m.id, n: m.name, p: m.planName, s: iso(m.start), e: iso(m.expiry), z: fx.paused(m) ? iso(m.frozen.until) : '', k: m.sk || '' },
       p: plans().filter((p) => p.price > 0).map((p) => [p.name, p.months, p.price]),
       a: addons().map((a) => [a.name, a.price, a.unit, a.cat, a.blurb || '']),
       z: S.rules.memberPause ? fx.pauseLeft(m) : 0,
@@ -945,7 +987,7 @@
     if (o.tr) d.tr = 1;
     if (o.m && typeof o.m === 'object') {
       const m = o.m;
-      d.m = { i: lstr(m.i, 16), n: lstr(m.n, 60), p: lstr(m.p, 40), s: lstr(m.s, 10), e: lstr(m.e, 10), z: lstr(m.z, 10) };
+      d.m = { i: lstr(m.i, 16), n: lstr(m.n, 60), p: lstr(m.p, 40), s: lstr(m.s, 10), e: lstr(m.e, 10), z: lstr(m.z, 10), k: /^[A-Za-z0-9]{12,40}$/.test(lstr(m.k, 40)) ? lstr(m.k, 40) : '' };
       d.z = lnum(o.z, 0, 365);
       d.vt = Array.isArray(o.vt) ? [lnum(o.vt[0], 0, 1e5), lnum(o.vt[1], 0, 1e5)] : [0, 0];
       if (o.q) d.q = o.q;
@@ -971,6 +1013,57 @@
   const passLink = (id) => { const d = passData(id); return d ? appUrl() + '#pass=' + encode(d) : ''; };
   // What the member's QR pass holds: opening it on the gym's device checks them in.
   const checkinUrl = (code, id) => appUrl() + '#in=' + code + '.' + id;
+
+  /* ---------- QR check-in ----------
+     Each gym has its own check-in QR, made at setup. It holds a web address ending in #ci=CODE.ID.KEY: the gym's
+     code, its QR ID and a key. Members scan it with their app, which sends the check-in to Gymora online with
+     their own secret code, and the gym's phone picks it up (see js/cloud.js). */
+  const ciLink = (st) => { st = st || S; return st.qr ? appUrl() + '#ci=' + st.gym.code + '.' + st.qr.id + '.' + st.qr.key : ''; };
+  // What a scanned code says: { code, gid, key } for a gym's check-in QR, else null.
+  function parseCi(text) {
+    const x = /(?:^|[#?&])ci=([A-Z0-9]{2,24})\.([A-Za-z0-9]{12,40})\.([A-Za-z0-9]{8,40})(?![A-Za-z0-9])/.exec(String(text || '').trim());
+    return x ? { code: x[1], gid: x[2], key: x[3] } : null;
+  }
+  // QR check-in is turned on with the gym owner's Gymora online account.
+  function qrOn(o) {
+    S.online = { email: String(o.email || ''), uid: String(o.uid || ''), since: Date.now(), last: 0, kp: 0, del: [] };
+    save();
+  }
+  function qrOff() { S.online = null; save(); }
+  // A new key: the printed QR stops working and a new one must be printed. fresh: a new QR ID as well,
+  // for when another account already has this one.
+  function newQrKey(fresh) {
+    if (fresh || !S.qr) S.qr = newQr(); else S.qr.key = rand(12);
+    if (S.online) S.online.kp = 1;
+    save();
+  }
+  // Members whose secret code isn't online yet for this QR: [{ id, s }].
+  const qrUploads = () => (S.qr ? S.members.filter((m) => m.so !== S.qr.id).map((m) => ({ id: m.id, s: m.sk })) : []);
+  function qrUploaded(ids, gid) { S.members.forEach((m) => { if (ids.includes(m.id)) m.so = gid; }); save(); }
+  function qrDeleted(ids) { if (S.online) { S.online.del = S.online.del.filter((x) => !ids.includes(x)); save(); } }
+  function qrSynced(o) { if (S.online) { Object.assign(S.online, o); save(); } }
+  /* Check-ins picked up from Gymora online: [{ m: member ID, s: their secret code, c: when they scanned if it
+     waited on their phone for a signal, else 0, t: when it reached Gymora online }]. One visit a day counts;
+     a check-in whose code doesn't match is ignored. Returns the members checked in: [{ m, at }]. */
+  function qrCheckins(list) {
+    const out = [];
+    list.slice().sort((a, b) => (a.c || a.t) - (b.c || b.t)).forEach((x) => {
+      const m = member(x.m);
+      if (!m || !(x.t > 0) || !m.sk || x.s !== m.sk) return;
+      // One that waited on the phone counts from when they scanned, if that time is believable.
+      const at = x.c > 0 && x.c <= x.t + 5 * MIN && x.c >= x.t - 20 * 36e5 ? x.c : x.t;
+      if (m.visits.some((v) => sod(v) === sod(at))) return;
+      m.visits.push(at);
+      m.visits.sort((a, b) => a - b);
+      if (sod(at) === sod(Date.now())) {
+        if (fx.paused(m)) resume(m.id);
+        m.contacted = null;
+      }
+      out.push({ m, at });
+    });
+    if (out.length) save();
+    return out;
+  }
   function upiLink(upi, gymName, amount, note) {
     return 'upi://pay?pa=' + encodeURIComponent(upi) + '&pn=' + encodeURIComponent(gymName || 'Gym') +
       '&am=' + (Math.round(amount) || 0).toFixed(2) + '&cu=INR&tn=' + encodeURIComponent(String(note || '').slice(0, 60));
@@ -1006,13 +1099,15 @@
     const phone = () => '9' + rnd(1000, 9999) + ' ' + rnd(10000, 99999);
     const st = blank();
     Object.assign(st, { setup: true, example: true });
+    // The example's QR can never check anyone in: the example gym can't turn QR check-in on.
+    st.qr = { id: 'IronTempleExampleGym', key: 'ExampleOnly' };
     st.gym = { name: 'Iron Temple Gym', area: 'Andheri West, Mumbai', phone: '', upi: '', hrs: 'two', open: '05:30', close: '11:00', open2: '16:00', close2: '22:30', sun: 'am', code: 'IRONTEMPLE', review: '' };
     st.addons.forEach((a) => { a.active = true; });
     const P = st.plans, A = st.addons;
     const members = [], payments = [], used = new Set();
     let rid = 1;
     const pay = (m, kind, item, label, amount, t) => payments.push({ id: 'R' + rid++, t: Math.min(t, now - MIN), mid: m.id, name: m.name, kind, item, label, amount, method: how(), note: '' });
-    const mk = (id, name, p, joined, start, expiry) => ({ id, name, phone: phone(), plan: p.id, planName: p.name, joined, added: joined, start, expiry, visits: [], dob: '', goal: pick(GOALS), notes: '', contacted: null, reminded: null, wished: null, frozen: null, pauseUsed: 0, pauseYear: 0, addons: [], ref: '', refs: [], bonus: 0, body: null, dues: [], pt: null, ptLog: [], wo: '', wb: null, asked: null, dueAsked: null });
+    const mk = (id, name, p, joined, start, expiry) => ({ id, name, phone: phone(), plan: p.id, planName: p.name, joined, added: joined, start, expiry, visits: [], dob: '', goal: pick(GOALS), notes: '', contacted: null, reminded: null, wished: null, frozen: null, pauseUsed: 0, pauseYear: 0, addons: [], ref: '', refs: [], bonus: 0, body: null, dues: [], pt: null, ptLog: [], wo: '', wb: null, asked: null, dueAsked: null, sk: 'ExampleCode' + id, so: '' });
 
     const groups = [].concat(Array(60).fill('regular'), Array(18).fill('away'), Array(10).fill('ending'), Array(8).fill('expired'));
     for (let i = groups.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); const x = groups[i]; groups[i] = groups[j]; groups[j] = x; }
@@ -1241,6 +1336,7 @@
     cleanBody, setBody, setLeadBody,
     exportData, markBackup, importData, wipe, example, loadExample, examplePass, examplePage, subscribe,
     passData, passLink, pageData, pageLink, encode, decode, decodePage, checkinUrl, upiLink, fill, appUrl,
+    ciLink, parseCi, qrOn, qrOff, newQrKey, qrUploads, qrUploaded, qrDeleted, qrSynced, qrCheckins, rand, dayKey,
     sod, addDays, addMonths, endFor, diffDays, iso, fromIso, digits, waNum, validPhone, int,
     phoneInfo, phoneProblem, cleanPhone, nameProblem, tidyName,
     hoursLink, gymHours, toMin, fromMin, slots, hasHours, openAt, openInfo,

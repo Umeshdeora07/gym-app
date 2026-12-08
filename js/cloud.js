@@ -1,0 +1,175 @@
+/* Gymora — Gymora online: carries members' QR check-ins to their gym's phone.
+   It talks to Firebase (Google's database for apps) with plain web requests, so no extra code is loaded.
+   Only a little is kept online:
+     gyms/{gym ID}                     the gym's name, the key printed in its QR and which account owns it
+     gyms/{gym ID}/members/{member ID} one secret code per member, so only real members can check in
+     gyms/{gym ID}/checkins/{ID_day}   a check-in, until the gym's phone picks it up and deletes it
+   Names, phone numbers, plans and payments never leave the gym's device.
+   Who may read or write what is set by the rules in firestore.rules. */
+(function () {
+  'use strict';
+  const CB = window.CB, C = CB.config;
+  const AUTH_KEY = 'gymora-auth-v1';
+
+  const fb = () => C.firebase || {};
+  // Is Gymora online set up (js/config.js filled in)?
+  const ready = () => !!(fb().apiKey && fb().projectId);
+  const key = () => encodeURIComponent(fb().apiKey);
+  const root = () => 'projects/' + fb().projectId + '/databases/(default)/documents';
+  const docName = (path) => root() + '/' + path;
+  const docUrl = (path) => C.dbUrl + '/' + docName(path);
+
+  /* Errors carry .code: 'offline' (no internet), 'signedOut', or what the service said, such as
+     PERMISSION_DENIED, ALREADY_EXISTS, NOT_FOUND, EMAIL_EXISTS or INVALID_LOGIN_CREDENTIALS. */
+  function fail(code, status) {
+    const e = new Error(code);
+    e.code = code;
+    e.status = status || 0;
+    return e;
+  }
+  async function call(url, opts) {
+    let res, body = null;
+    try { res = await fetch(url, Object.assign({ cache: 'no-store' }, opts)); } catch (e) { throw fail('offline'); }
+    try { body = await res.json(); } catch (e) { body = null; }
+    if (!res.ok) {
+      const er = (body && body.error) || {}, msg = String(er.message || ''), first = msg.split(/[\s:]/)[0];
+      // The sign-in service puts its reason in the message ("WEAK_PASSWORD : Password should be…"); the database in status.
+      let code = /^[A-Z]+_[A-Z_]+$/.test(first) ? first : er.status || 'HTTP_' + res.status;
+      // Set-up mistakes, told apart so the gym app can say what to fix.
+      if (/API key not valid/i.test(msg)) code = 'BAD_KEY';
+      else if (/database \S+ does not exist|has not been used in project/i.test(msg)) code = 'NO_DATABASE';
+      throw fail(code, res.status);
+    }
+    return body;
+  }
+  const json = (method, data) => ({ method, headers: { 'Content-Type': 'application/json' }, body: data == null ? undefined : JSON.stringify(data) });
+
+  /* ---------- the gym owner's account ----------
+     Kept on this device only, never in a backup. A new phone signs in again with the same email and password. */
+  function session() {
+    try {
+      const s = JSON.parse(localStorage.getItem(AUTH_KEY));
+      return s && s.p === fb().projectId && s.rt ? s : null;
+    } catch (e) { return null; }
+  }
+  function keepSession(s) {
+    try { if (s) localStorage.setItem(AUTH_KEY, JSON.stringify(s)); else localStorage.removeItem(AUTH_KEY); } catch (e) { /* ignore */ }
+  }
+  // Sign in, or make a new account when create is true.
+  async function signIn(email, password, create) {
+    const r = await call(C.authUrl + '/accounts:' + (create ? 'signUp' : 'signInWithPassword') + '?key=' + key(), json('POST', { email, password, returnSecureToken: true }));
+    const s = { p: fb().projectId, uid: r.localId, email: r.email || email, id: r.idToken, rt: r.refreshToken, exp: Date.now() + (Number(r.expiresIn) || 3600) * 1000 };
+    keepSession(s);
+    return s;
+  }
+  const signOut = () => keepSession(null);
+  // Sends a "reset your password" email.
+  const resetPassword = (email) => call(C.authUrl + '/accounts:sendOobCode?key=' + key(), json('POST', { requestType: 'PASSWORD_RESET', email }));
+
+  // A sign-in pass lasts an hour; a fresh one is fetched when it's nearly used up.
+  let renewing = null;
+  async function token(force) {
+    const s = session();
+    if (!s) throw fail('signedOut');
+    if (!force && s.exp - 120000 > Date.now()) return s.id;
+    if (!renewing) {
+      renewing = call(C.tokenUrl + '/token?key=' + key(), { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(s.rt) })
+        .then((r) => {
+          const n = Object.assign({}, s, { id: r.id_token, rt: r.refresh_token || s.rt, exp: Date.now() + (Number(r.expires_in) || 3600) * 1000 });
+          keepSession(n);
+          return n.id;
+        }, (e) => {
+          // The account was removed, its password changed or the sign-in was cancelled: sign in again.
+          if (e.status === 400 || e.status === 401 || e.status === 403) { keepSession(null); throw fail('signedOut'); }
+          throw e;
+        })
+        .finally(() => { renewing = null; });
+    }
+    return renewing;
+  }
+
+  /* ---------- the database ---------- */
+  async function db(method, url, data, signed) {
+    const go = async (force) => {
+      const o = json(method, data);
+      if (signed) o.headers.Authorization = 'Bearer ' + (await token(force));
+      return call(url + (url.indexOf('?') >= 0 ? '&' : '?') + 'key=' + key(), o);
+    };
+    try { return await go(false); } catch (e) {
+      if (signed && e.code === 'UNAUTHENTICATED') return go(true);
+      throw e;
+    }
+  }
+  const commit = (writes, signed) => db('POST', C.dbUrl + '/' + root() + ':commit', { writes }, signed);
+  function fields(o) {
+    const f = {};
+    Object.keys(o).forEach((k) => { f[k] = typeof o[k] === 'number' ? { integerValue: String(Math.round(o[k])) } : { stringValue: String(o[k]) }; });
+    return f;
+  }
+  // Times come with up to 9 digits after the second; some browsers only read 3.
+  const when = (s) => Date.parse(String(s || '').replace(/(\.\d{3})\d+/, '$1'));
+  function plain(doc) {
+    const o = {}, f = (doc && doc.fields) || {};
+    Object.keys(f).forEach((k) => {
+      const v = f[k];
+      o[k] = 'stringValue' in v ? v.stringValue : 'integerValue' in v ? Number(v.integerValue) : 'timestampValue' in v ? when(v.timestampValue) : 'doubleValue' in v ? v.doubleValue : null;
+    });
+    return o;
+  }
+  const writeNew = (path, data, stamp) => ({ update: { name: docName(path), fields: fields(data) }, currentDocument: { exists: false }, updateTransforms: [{ fieldPath: stamp, setToServerValue: 'REQUEST_TIME' }] });
+
+  /* ---------- the gym's side ---------- */
+  /* Makes the gym's online record for its QR (qr: { id, key }). Resolves to 'made', or 'ours' when this account
+     already has it (made on another phone, or before a backup was restored). Rejects with code 'taken' when
+     another account owns it. */
+  async function claimGym(qr, name) {
+    const s = session();
+    if (!s) throw fail('signedOut');
+    name = String(name || '').slice(0, 60);
+    let o = null;
+    try { o = plain(await db('GET', docUrl('gyms/' + qr.id), null, true)); } catch (e) { if (e.code !== 'NOT_FOUND') throw e; }
+    if (!o) {
+      try {
+        await commit([writeNew('gyms/' + qr.id, { owner: s.uid, key: qr.key, name }, 'made')], true);
+        return 'made';
+      } catch (e) {
+        // Someone else made it a moment ago.
+        if (e.code === 'ALREADY_EXISTS' || e.code === 'FAILED_PRECONDITION') throw fail('taken');
+        throw e;
+      }
+    }
+    if (o.owner !== s.uid) throw fail('taken');
+    if (o.key !== qr.key || o.name !== name) await setGym(qr, name);
+    return 'ours';
+  }
+  // A new QR key (the old QR stops working) or a new gym name.
+  const setGym = (qr, name) => db('PATCH', docUrl('gyms/' + qr.id) + '?updateMask.fieldPaths=key&updateMask.fieldPaths=name', { fields: fields({ key: qr.key, name: String(name || '').slice(0, 60) }) }, true);
+  // Members' secret codes: list is [{ id, s }]. At most 200 in one go.
+  async function putMembers(gid, list) {
+    for (let i = 0; i < list.length; i += 200) {
+      await commit(list.slice(i, i + 200).map((x) => ({ update: { name: docName('gyms/' + gid + '/members/' + x.id), fields: fields({ s: x.s }) } })), true);
+    }
+  }
+  async function dropMembers(gid, ids) {
+    for (let i = 0; i < ids.length; i += 200) await commit(ids.slice(i, i + 200).map((id) => ({ delete: docName('gyms/' + gid + '/members/' + id) })), true);
+  }
+  // Check-ins waiting for the gym: [{ m, s, c, t, name }], where t is when each reached Gymora online.
+  async function inbox(gid) {
+    const r = await db('GET', docUrl('gyms/' + gid + '/checkins') + '?pageSize=300', null, true);
+    return ((r && r.documents) || []).map((d) => Object.assign(plain(d), { name: d.name }));
+  }
+  async function clear(names) {
+    for (let i = 0; i < names.length; i += 200) await commit(names.slice(i, i + 200).map((n) => ({ delete: n })), true);
+  }
+
+  /* ---------- the member's side ----------
+     o: { gid, key (from the gym's QR), m (member ID), s (their secret code), day ('YYYYMMDD'), c }.
+     c is when they scanned, for a check-in that waited on the phone for a signal; 0 means now.
+     Resolves to the time Gymora online took it. One check-in per member per day. */
+  async function checkIn(o) {
+    const r = await commit([writeNew('gyms/' + o.gid + '/checkins/' + o.m + '_' + o.day, { m: o.m, s: o.s, k: o.key, day: o.day, c: Math.max(0, Math.round(o.c || 0)) }, 't')], false);
+    return when(r && r.commitTime) || Date.now();
+  }
+
+  CB.cloud = { ready, session, signIn, signOut, resetPassword, claimGym, setGym, putMembers, dropMembers, inbox, clear, checkIn };
+})();
