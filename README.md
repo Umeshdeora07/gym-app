@@ -142,6 +142,14 @@ Gymzaro online is a free Firebase project that carries members' QR check-ins to 
 2. In the menu on the left, open **Firestore Database** and press **Create database**. If it asks, choose the **Standard** edition and keep the database ID as `(default)`. Choose the location **asia-south1 (Mumbai)** and **production mode**.
 3. In the menu, open **Authentication** → **Get started** → **Email/Password**. Turn it on and press Save.
 4. **Firestore Database → Rules**: delete what's there, paste the whole of `firestore.rules` from this folder, and press **Publish**.
+
+   If the Rules box keeps loading, publish the rules from Google Cloud Shell instead. Open **shell.cloud.google.com** with the same Google account, paste this line with your project ID at the end, and press Enter. Press **Authorize** if it asks. It ends with **Done** once the rules are live:
+
+   ```
+   curl -fsSL https://raw.githubusercontent.com/Umeshdeora07/gym-app/HEAD/tools/publish-rules.py | python3 - your-project-id
+   ```
+
+   Run the same line again whenever `firestore.rules` changes.
 5. **Project settings** (the gear icon) → **Your apps** → the web icon `</>` → give it any name → **Register app**. It shows `firebaseConfig`. Copy `apiKey` and `projectId` into `js/config.js`:
 
    ```js
@@ -205,6 +213,7 @@ js/scan.js              the QR scanner: camera or photo
 js/vendor/qrcode.js     QR code library (MIT license)
 js/vendor/jsQR.js       QR reader for phones without their own (Apache 2.0 license, see jsQR-LICENSE.txt)
 firestore.rules         who may read or write what in Gymzaro online (paste into Firebase)
+tools/publish-rules.py  publishes firestore.rules from Google Cloud Shell, for when the Rules box in Firebase won't load
 ```
 
 Default plans, extras and rules for a new gym are at the top of `js/store.js` (`DEFAULT_PLANS`, `DEFAULT_ADDONS`, `DEFAULT_RULES`). Each gym changes its own in Settings. Workout plans and the foods in the sample diet are at the top of `js/train.js`.
