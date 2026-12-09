@@ -158,7 +158,7 @@ Gymzaro online is a free Firebase project that carries members' QR check-ins to 
 ### Later
 
 - **Live sync** of all the gym's data between the owner's phone, the desk and members.
-- A domain like `gymzaro.in` (a few hundred rupees a year) on free hosting such as GitHub Pages, Netlify or Vercel.
+- A domain like `gymzaro.in` (a few hundred rupees a year), pointed at the site on Netlify (see "Put it online").
 - **Razorpay** for automatic payment confirmation and UPI AutoPay renewals, and to charge gyms the ₹999 monthly fee.
 - **WhatsApp Business API** for automatic reminders.
 - **GST invoices** and multi-branch support.
@@ -177,10 +177,10 @@ Then open http://localhost:8000.
 
 ## Put it online
 
-The folder is a plain static website, so any static host works:
+The folder is a plain static website, so any static host works. Gymzaro is a paid service, so pick a host whose free plan allows business use:
 
-- **GitHub Pages**: in the repository's Settings → Pages, choose the branch and the root folder. (`.nojekyll` is already included.)
-- **Netlify** or **Vercel**: drag the folder in, or connect the repository.
+- **Netlify** (its free plan allows business sites): sign in at netlify.com with GitHub, choose **Import an existing project** → **GitHub**, pick this repository and its branch, leave the build command empty and keep the publish directory as the root folder. Each push then updates the site by itself. You can also drag the folder onto Netlify's drop page.
+- **GitHub Pages** and **Vercel's free (Hobby) plan** don't allow paid services, so use them only for testing. (For GitHub Pages: the repository's Settings → Pages, choose the branch and the root folder; `.nojekyll` is already included.)
 
 ## Files
 
