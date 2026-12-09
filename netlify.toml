@@ -1,15 +1,10 @@
 # Netlify settings for the Gymzaro website. There is nothing to build: the files are published as they are.
+# The safety headers are in _headers, which Netlify and Cloudflare Pages both read. (Only the camera is allowed,
+# for Gymzaro's own QR scanner.)
 [build]
   publish = "."
-  # Publish only when sw.js changes. Its VERSION is changed for every new version of the app, and each publish uses
-  # 15 of the free plan's 300 monthly credits, so work in progress isn't published. Netlify skips a publish when this
-  # command ends with 0 and shows it as "Canceled". A first publish, or one it can't compare, always goes ahead.
-  ignore = '[ -n "$CACHED_COMMIT_REF" ] && [ "$CACHED_COMMIT_REF" != "$COMMIT_REF" ] && git diff --quiet "$CACHED_COMMIT_REF" "$COMMIT_REF" -- sw.js'
-
-[[headers]]
-  for = "/*"
-  [headers.values]
-    X-Content-Type-Options = "nosniff"
-    Referrer-Policy = "strict-origin-when-cross-origin"
-    # The camera is used only by Gymzaro's own QR scanner.
-    Permissions-Policy = "camera=(self), microphone=(), geolocation=()"
+  # Publish only when sw.js (its VERSION changes for every new version of the app), this file or _headers changes.
+  # Each publish uses 15 of the free plan's 300 monthly credits, so work in progress isn't published. Netlify skips a
+  # publish when this command ends with 0 and shows it as "Canceled". A first publish, or one it can't compare,
+  # always goes ahead.
+  ignore = '[ -n "$CACHED_COMMIT_REF" ] && [ "$CACHED_COMMIT_REF" != "$COMMIT_REF" ] && git diff --quiet "$CACHED_COMMIT_REF" "$COMMIT_REF" -- sw.js netlify.toml _headers'

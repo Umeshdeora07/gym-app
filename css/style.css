@@ -80,8 +80,10 @@ body:not([data-view=home]) .nav, body:not([data-view=home]) .prog { display: non
 /* ---------- reveal & view motion ---------- */
 .js .rv { opacity: 0; transform: translateY(28px); transition: opacity .8s var(--ease), transform .8s var(--ease); transition-delay: calc(var(--d, 0) * 90ms); }
 .js .rv.in { opacity: 1; transform: none; }
+/* Each part fades in. Only the opacity changes: a moved view, even one moved back to zero, would carry the phone menus
+   (fixed to the bottom of the screen) down to the end of the page with it. */
 .view { animation: viewin .6s var(--ease) both; }
-@keyframes viewin { from { opacity: 0; transform: translateY(14px); } }
+@keyframes viewin { from { opacity: 0; } }
 
 /* ---------- hero ---------- */
 .hero { position: relative; padding: clamp(36px, 6vw, 80px) 0 clamp(40px, 6vw, 72px); overflow: hidden; isolation: isolate; }

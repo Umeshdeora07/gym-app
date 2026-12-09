@@ -98,7 +98,7 @@ On a web address (not a file opened from a computer), Gymzaro can be added to th
 
 ## How each person gets to it once it's live
 
-Gymzaro goes on Netlify's free plan (see "Put it online"). Say the address is `https://gymzaro.netlify.app`.
+Gymzaro is online at `https://gymzaro.netlify.app` (see "Put it online").
 
 | Person | What they open | What they need |
 | --- | --- | --- |
@@ -187,7 +187,7 @@ Then open http://localhost:8000.
 
 ## Put it online
 
-Gymzaro goes on **Netlify's free plan**, which allows business sites, at a free address like `https://gymzaro.netlify.app`. It takes about 10 minutes, once:
+**It's online at `https://gymzaro.netlify.app`**, on Netlify's free plan, set up on 9 December 2026. Netlify's free plan allows business sites. To set it up again, it takes about 10 minutes:
 
 1. Go to **app.netlify.com** and press **Sign up with GitHub**, with the GitHub account that has this repository.
 2. Press **Add new project** → **Import an existing project** → **GitHub**. If GitHub asks which repositories Netlify may see, choose **Only select repositories** → `gym-app` and press **Install**. Then pick `Umeshdeora07/gym-app`.
@@ -195,11 +195,22 @@ Gymzaro goes on **Netlify's free plan**, which allows business sites, at a free 
 4. When it says **Published**, open **Project configuration** → **Change project name**, type `gymzaro` and save. The address is now `https://gymzaro.netlify.app`. If that name is taken, try another, like `gymzaro-app`.
 5. Open the address on the gym's phone, set up the gym, and add it to the home screen.
 
+**The "Powered by Netlify" badge.** Since 19 August 2026, new projects on Netlify's free plan show a "Powered by Netlify" badge at the bottom right of every page, above everything else, so on phones it covers part of Gymzaro's bottom menu. Turn it off in **Project configuration** → **General** → **Powered by Netlify badge** (it changes at once, with no new publish). If the free plan doesn't allow that, move to a paid Netlify plan or to Cloudflare Pages (below), which is free and adds no badge. Don't hide the badge with code: on the free plan, Netlify makes it part of the plan.
+
 **How a new version is published.** Each publish uses 15 of the free plan's 300 credits a month, so Netlify publishes the website only when `sw.js` changes (`netlify.toml` says so). To publish a new version, change `VERSION` at the top of `sw.js` (for example `gymzaro-v2` to `gymzaro-v3`) in the same push as the other changes. A push that doesn't change `sw.js` shows as **Canceled** in Netlify's list of deploys: that's normal. Each phone then fetches the new version in the background and uses it from the next time Gymzaro opens.
 
 **What it costs.** Nothing, within the free plan's 300 credits a month. Phones keep Gymzaro's files, so opening it again is one small request. A phone's first visit fetches about 40 small files (about 350 KB). Netlify counts 2 credits for every 10,000 requests and 20 credits for every GB sent, so about 1,000 phones using Gymzaro every day, with 4 new versions a month, use roughly 120 credits. Netlify's **Usage** page shows the credits used. If a month's credits run out, Netlify stops showing the website until the next month, so move to a paid Netlify plan before that.
 
 **A domain of your own, later** (like `gymzaro.in` or `gymzaro.com`, about ₹500–2,000 a year). Buy it from any domain seller, then in Netlify open **Domain management** → **Add a domain** and follow the steps. Netlify adds HTTPS for free. Netlify doesn't send visitors from `gymzaro.netlify.app` to the new domain by itself, and that's on purpose here: each phone keeps Gymzaro's data under the address where it was used, and members' links and QR posters carry the old address. So first each gym moves its data (Settings → Backup on the old address, then restore on the new one), and only then is the old address set to forward to the new one.
+
+**Cloudflare Pages: free, with no badge.** Its free plan allows business sites, doesn't charge for visits to the site's files, and publishes up to 500 times a month. It takes about 10 minutes:
+
+1. Go to **dash.cloudflare.com**, sign up, and confirm your email.
+2. Open **Workers & Pages** → **Create application** → **Pages** → **Connect to Git** → **GitHub**. Let Cloudflare see `gym-app` (**Only select repositories**), then pick `Umeshdeora07/gym-app` and press **Begin setup**.
+3. Type the project name `gymzaro`. Production branch: `claude/great-maxwell-xrfb7u`. Framework preset: **None**. Leave the build command empty. Build output directory: leave it empty, or type `/` if it asks for one. Press **Save and Deploy**.
+4. The address is `https://gymzaro.pages.dev`, or a similar one Cloudflare shows if that name is taken.
+
+Cloudflare publishes every push, but phones still get a new version only when `VERSION` in `sw.js` changes. It reads `_headers` for the same safety headers as on Netlify. If gyms have already set up on another address, move their data first (see the domain note above).
 
 Any other static host works too. **GitHub Pages** and **Vercel's free (Hobby) plan** don't allow paid services, so use them only for testing. (For GitHub Pages: the repository's Settings → Pages, choose the branch and the root folder; `.nojekyll` is already included.)
 
@@ -209,7 +220,8 @@ Any other static host works too. **GitHub Pages** and **Vercel's free (Hobby) pl
 index.html              page shell and top bar
 manifest.webmanifest    app name and icons, for "Add to Home screen"
 sw.js                   keeps the app's files on the phone, so it opens fast and without internet (change VERSION in it to publish a new version)
-netlify.toml            Netlify settings: publish only when sw.js changes, and safety headers
+netlify.toml            Netlify settings: publish only when sw.js, netlify.toml or _headers changes
+_headers                safety headers (only the camera is allowed, for the QR scanner), read by Netlify and Cloudflare Pages
 icons/                  app icons
 css/style.css           all styles and animations
 js/store.js             the gym's data and every action (members, check-in, payments, money to collect, training, expenses, classes, settings, backup, links)
