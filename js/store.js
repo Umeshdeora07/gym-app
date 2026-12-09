@@ -28,7 +28,8 @@
 
   CB.brand = {
     name: 'Gymzaro',
-    mark: '<svg class="logo-mark" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="10" fill="#ff4136"/><path d="M6 18h6l3-7 4 13 3-6h6" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    // The logo: a Z with a weight plate at each end, white and lime on a dark tile (thin light edge so it shows on dark screens).
+    mark: '<svg class="logo-mark" viewBox="0 0 34 34" aria-hidden="true"><rect x=".5" y=".5" width="33" height="33" rx="9.5" fill="#17171b" stroke="#fff" stroke-opacity=".14"/><path d="M11.2 11.5H22.8L11.2 22.5H22.8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><rect x="7.3" y="7.3" width="3.4" height="8.4" rx="1.7" fill="#d4ff3a"/><rect x="23.3" y="18.3" width="3.4" height="8.4" rx="1.7" fill="#d4ff3a"/></svg>',
   };
 
   const KEY = 'gymzaro-v1';

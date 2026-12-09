@@ -864,10 +864,13 @@
     // Footer: the date, and the Gymzaro mark
     x.fillStyle = '#6e6e78'; x.font = '500 28px ' + FB; x.fillText(dateY(Date.now()), P, H - 66);
     const m = 44, ml = W - P - m, mt = H - 66 - 32;
-    rr(x, ml, mt, m, m, 13); x.fillStyle = '#ff4136'; x.fill();
     x.save(); x.translate(ml, mt); x.scale(m / 34, m / 34);
-    x.strokeStyle = '#fff'; x.lineWidth = 2.6; x.lineCap = 'round'; x.lineJoin = 'round';
-    x.stroke(new Path2D('M6 18h6l3-7 4 13 3-6h6')); x.restore();
+    rr(x, 0.5, 0.5, 33, 33, 9.5); x.fillStyle = '#17171b'; x.fill();
+    x.strokeStyle = 'rgba(255,255,255,0.14)'; x.lineWidth = 1; x.stroke();
+    x.strokeStyle = '#fff'; x.lineWidth = 3; x.lineCap = 'round'; x.lineJoin = 'round';
+    x.stroke(new Path2D('M11.2 11.5H22.8L11.2 22.5H22.8'));
+    x.fillStyle = '#d4ff3a'; rr(x, 7.3, 7.3, 3.4, 8.4, 1.7); x.fill(); rr(x, 23.3, 18.3, 3.4, 8.4, 1.7); x.fill();
+    x.restore();
     x.textAlign = 'right'; x.fillStyle = '#9b9ba4'; x.font = '600 28px ' + FB; x.fillText('Made with ' + CB.brand.name, ml - 16, H - 66);
     return c;
   }
