@@ -136,7 +136,9 @@ These need an online database and server, so they are not built yet:
 
 ## Turn on Gymzaro online (for QR check-in)
 
-Gymzaro online is a free Firebase project that carries members' QR check-ins to their gym's phone. It takes about 5 minutes, once, for all gyms:
+Gymzaro online is a free Firebase project that carries members' QR check-ins to their gym's phone.
+
+**It's already set up for Gymzaro** (9 December 2026): the Firebase project is `gymzaro`, its rules are published, and `js/config.js` holds its two values. QR check-in works as soon as the website is online. The steps below are only for setting it up again from the start. They take about 5 minutes, once, for all gyms:
 
 1. Go to **console.firebase.google.com** and sign in with a Google account. Press **Create a project**, name it `gymzaro`, and turn Google Analytics off.
 2. In the menu on the left, open **Firestore Database** and press **Create database**. If it asks, choose the **Standard** edition and keep the database ID as `(default)`. Choose the location **asia-south1 (Mumbai)** and **production mode**.
@@ -207,7 +209,7 @@ js/owner.js             the gym app (Today, Members, Enquiries, Money, Settings)
 js/member.js            the member app
 js/page.js              the gym's own page
 js/main.js              opens the right part for the address (#home, #owner, #member, #pass=…, #in=…, #ci=…, #gym=…, #start)
-js/config.js            the two Firebase values for Gymzaro online (empty until you fill them in)
+js/config.js            the two Firebase values for Gymzaro online (filled in for the gymzaro project)
 js/cloud.js             talks to Gymzaro online: the gym's account, members' codes and check-ins
 js/scan.js              the QR scanner: camera or photo
 js/vendor/qrcode.js     QR code library (MIT license)

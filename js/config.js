@@ -9,7 +9,7 @@
   // A page can set window.GYMZARO_CONFIG before this file loads (used by tests).
   const own = window.GYMZARO_CONFIG || {};
   CB.config = {
-    firebase: Object.assign({ apiKey: '', projectId: '' }, own.firebase || {}),
+    firebase: Object.assign({ apiKey: 'AIzaSyAh3amQVTY_ZJ2yoFieOyAC2eXgypr9FMQ', projectId: 'gymzaro' }, own.firebase || {}),
     authUrl: own.authUrl || 'https://identitytoolkit.googleapis.com/v1',
     tokenUrl: own.tokenUrl || 'https://securetoken.googleapis.com/v1',
     dbUrl: own.dbUrl || 'https://firestore.googleapis.com/v1',
