@@ -77,6 +77,19 @@
   window.addEventListener('hashchange', route);
   route();
 
+  // Netlify's free plan puts a "Powered by Netlify" badge in the bottom right corner of the screen, on top of
+  // everything. Gymzaro leaves the badge as it is and keeps its own menus and buttons above it: while the badge is on
+  // the page, --badge in css/style.css is its height. (It's only taller while someone has it open: that's left alone.)
+  let badge = null, room = '0px';
+  const roomForBadge = () => {
+    const f = document.getElementById('nl-badge-frame');
+    if (f && f !== badge) { badge = f; new MutationObserver(roomForBadge).observe(f, { attributes: true, attributeFilter: ['style'] }); }
+    const h = f ? Math.ceil(f.getBoundingClientRect().height) : 0;
+    if (h <= 120 && room !== h + 'px') { room = h + 'px'; document.documentElement.style.setProperty('--badge', room); }
+  };
+  new MutationObserver(roomForBadge).observe(document.body, { childList: true });
+  roomForBadge();
+
   // Keep the app's files on the phone, so it opens without internet. Only on a web address.
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     window.addEventListener('load', () => {

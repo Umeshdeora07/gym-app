@@ -257,7 +257,8 @@
       (card, close) => {
         $('#ciTrain', card).addEventListener('click', () => { close(); goTab('train'); });
         setTimeout(() => U.burstAt($('.ok-big', card)), 250);
-        try { if (navigator.vibrate) navigator.vibrate(60); } catch (e) { /* ignore */ }
+        // A short buzz. Phones allow it only once the member has touched the page, so not when the camera app opened it.
+        try { if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate(60); } catch (e) { /* ignore */ }
       }, { focus: false });
   }
   function savedModal(d) {
