@@ -98,12 +98,12 @@ On a web address (not a file opened from a computer), Gymzaro can be added to th
 
 ## How each person gets to it once it's live
 
-Put these files on any web host (see below). Say the address is `https://gymzaro.in`.
+Gymzaro goes on Netlify's free plan (see "Put it online"). Say the address is `https://gymzaro.netlify.app`.
 
 | Person | What they open | What they need |
 | --- | --- | --- |
-| **Anyone** | `https://gymzaro.in` | Nothing. It's the website. |
-| **Gym owner** | `https://gymzaro.in/#owner` on the gym's phone or laptop | Set up once. Then add it to the home screen (Settings → Use it like an app). Use the PIN if staff can see the device. |
+| **Anyone** | `https://gymzaro.netlify.app` | Nothing. It's the website. |
+| **Gym owner** | `https://gymzaro.netlify.app/#owner` on the gym's phone or laptop | Set up once. Then add it to the home screen (Settings → Use it like an app). Use the PIN if staff can see the device. |
 | **Member** | Their personal link, sent by the gym on WhatsApp | Nothing to install or sign up for. |
 | **New customers** | The gym's page link, from Settings → Your gym's page | Nothing. |
 
@@ -168,7 +168,7 @@ Gymzaro online is a free Firebase project that carries members' QR check-ins to 
 ### Later
 
 - **Live sync** of all the gym's data between the owner's phone, the desk and members.
-- A domain like `gymzaro.in` (a few hundred rupees a year), pointed at the site on Netlify (see "Put it online").
+- A domain of your own, like `gymzaro.in` or `gymzaro.com` (about ₹500–2,000 a year), added to the site on Netlify (see "Put it online").
 - **Razorpay** for automatic payment confirmation and UPI AutoPay renewals, and to charge gyms the ₹999 monthly fee.
 - **WhatsApp Business API** for automatic reminders.
 - **GST invoices** and multi-branch support.
@@ -187,17 +187,29 @@ Then open http://localhost:8000.
 
 ## Put it online
 
-The folder is a plain static website, so any static host works. Gymzaro is a paid service, so pick a host whose free plan allows business use:
+Gymzaro goes on **Netlify's free plan**, which allows business sites, at a free address like `https://gymzaro.netlify.app`. It takes about 10 minutes, once:
 
-- **Netlify** (its free plan allows business sites): sign in at netlify.com with GitHub, choose **Import an existing project** → **GitHub**, pick this repository and its branch, leave the build command empty and keep the publish directory as the root folder. Each push then updates the site by itself. You can also drag the folder onto Netlify's drop page.
-- **GitHub Pages** and **Vercel's free (Hobby) plan** don't allow paid services, so use them only for testing. (For GitHub Pages: the repository's Settings → Pages, choose the branch and the root folder; `.nojekyll` is already included.)
+1. Go to **app.netlify.com** and press **Sign up with GitHub**, with the GitHub account that has this repository.
+2. Press **Add new project** → **Import an existing project** → **GitHub**. If GitHub asks which repositories Netlify may see, choose **Only select repositories** → `gym-app` and press **Install**. Then pick `Umeshdeora07/gym-app`.
+3. Check what Netlify shows: the branch is `claude/great-maxwell-xrfb7u` (this repository's main branch), the build command is empty, and the publish directory is the main folder (`netlify.toml` sets it). Press **Deploy**.
+4. When it says **Published**, open **Project configuration** → **Change project name**, type `gymzaro` and save. The address is now `https://gymzaro.netlify.app`. If that name is taken, try another, like `gymzaro-app`.
+5. Open the address on the gym's phone, set up the gym, and add it to the home screen.
+
+**How a new version is published.** Each publish uses 15 of the free plan's 300 credits a month, so Netlify publishes the website only when `sw.js` changes (`netlify.toml` says so). To publish a new version, change `VERSION` at the top of `sw.js` (for example `gymzaro-v2` to `gymzaro-v3`) in the same push as the other changes. A push that doesn't change `sw.js` shows as **Canceled** in Netlify's list of deploys: that's normal. Each phone then fetches the new version in the background and uses it from the next time Gymzaro opens.
+
+**What it costs.** Nothing, within the free plan's 300 credits a month. Phones keep Gymzaro's files, so opening it again is one small request. A phone's first visit fetches about 40 small files (about 350 KB). Netlify counts 2 credits for every 10,000 requests and 20 credits for every GB sent, so about 1,000 phones using Gymzaro every day, with 4 new versions a month, use roughly 120 credits. Netlify's **Usage** page shows the credits used. If a month's credits run out, Netlify stops showing the website until the next month, so move to a paid Netlify plan before that.
+
+**A domain of your own, later** (like `gymzaro.in` or `gymzaro.com`, about ₹500–2,000 a year). Buy it from any domain seller, then in Netlify open **Domain management** → **Add a domain** and follow the steps. Netlify adds HTTPS for free. Netlify doesn't send visitors from `gymzaro.netlify.app` to the new domain by itself, and that's on purpose here: each phone keeps Gymzaro's data under the address where it was used, and members' links and QR posters carry the old address. So first each gym moves its data (Settings → Backup on the old address, then restore on the new one), and only then is the old address set to forward to the new one.
+
+Any other static host works too. **GitHub Pages** and **Vercel's free (Hobby) plan** don't allow paid services, so use them only for testing. (For GitHub Pages: the repository's Settings → Pages, choose the branch and the root folder; `.nojekyll` is already included.)
 
 ## Files
 
 ```
 index.html              page shell and top bar
 manifest.webmanifest    app name and icons, for "Add to Home screen"
-sw.js                   keeps the app's files on the device so it opens without internet
+sw.js                   keeps the app's files on the phone, so it opens fast and without internet (change VERSION in it to publish a new version)
+netlify.toml            Netlify settings: publish only when sw.js changes, and safety headers
 icons/                  app icons
 css/style.css           all styles and animations
 js/store.js             the gym's data and every action (members, check-in, payments, money to collect, training, expenses, classes, settings, backup, links)
