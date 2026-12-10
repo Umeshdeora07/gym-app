@@ -1993,6 +1993,9 @@
   }
   function restore(fromWizard) {
     U.pickFile('.json,application/json', (text) => {
+      // A wrong file is turned away before anything is asked; a right one says what's in it.
+      const c = S.checkBackup(text);
+      if (!c.ok) { U.toast(c.why, 'warn'); return; }
       const run = () => {
         const r = S.importData(text);
         if (!r.ok) { U.toast(r.why, 'warn'); return; }
@@ -2001,7 +2004,7 @@
         U.toast('Backup restored: ' + plural(r.members, 'member'));
       };
       if (fromWizard) run();
-      else U.confirm({ title: 'Restore this backup?', text: 'Everything on this device is replaced by what’s in the backup file.', ok: 'Restore', danger: true, onOk: run });
+      else U.confirm({ title: 'Restore this backup?', text: (c.name ? '<b>' + esc(c.name) + '</b>, ' : '') + plural(c.members, 'member') + (c.saved ? ', saved ' + dateY(c.saved) : '') + '. Everything on this device is replaced by what’s in this file.', ok: 'Restore', danger: true, onOk: run });
     });
   }
   function startOver() {

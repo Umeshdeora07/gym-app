@@ -41,7 +41,7 @@ Gymzaro was called Gymora until December 2026. A phone or laptop that used it un
 Everything important is editable from **Settings**, with no code:
 
 - **Gym details**: name, area, WhatsApp number, UPI ID, opening hours (one timing, morning and evening, or 24 hours, and what happens on Sunday) and the gym's Google review link.
-- **Plans and prices**: add, edit, delete, or switch a plan off. Members already on a plan keep their dates. A new price applies from their next renewal.
+- **Plans and prices**: add, edit, delete, or switch a plan off. Members already on a plan keep their dates. A new price applies from their next renewal. A plan runs till the day before the same date: 1 month from 5 Dec is till 4 Jan. If that month is too short, it runs to its last day: 1 month from 31 Jan is till 28 Feb (29 Feb in a leap year).
 - **Extras you sell**: personal training, diet plans, supplements and more, with a price per month, per session or one time. Members see the ones switched on in the Extras tab of their app.
 - **Classes**: the class timetable (name, days, time, length and trainer). It shows on the gym page and in members' apps.
 - **Check-in QR**: the gym's own check-in QR and its poster to print. Turn QR check-in on with an email and password (on a new phone, sign in with the same ones). **Check now** looks for new check-ins straight away. **New QR code** makes a new one if the poster was misused: the old one stops working, so print the new poster. **Sign out** stops check-ins coming to this phone.
@@ -50,7 +50,7 @@ Everything important is editable from **Settings**, with no code:
 - **Reminders and rules**: after how many days without a visit to call someone, how many days before the end of a plan to remind them, and how many pause days a member gets each year.
 - **Refer a friend**: how many free days the member who referred gets, and how many the friend who joins gets. Both are 7 days to start with. Set 0 to give none.
 - **WhatsApp messages**: change every message (missed visits, renewal, money to collect, welcome, receipt, trial, birthday, invite back, Google review, referral thank-you…) to your own words, with a live preview.
-- **Use it like an app** (install it on the device), **PIN lock**, **Backup and restore**, and **Start again**.
+- **Use it like an app** (install it on the device), **PIN lock**, **Backup and restore**, and **Start again**. Before a restore replaces anything, it shows the gym name, the number of members and the date the backup was made; a file that isn't a Gymzaro backup is turned away.
 
 ## Other features
 
@@ -88,7 +88,7 @@ Everything important is editable from **Settings**, with no code:
 - **Extras**: the gym's extras, to pay for or ask about.
 - **Refer a friend** for free days, and a Google review request for regulars (only if the gym added its review link).
 
-The goal calculator uses the Mifflin-St Jeor formula for calories, and the BMI ranges for Asian adults. It won't set a weight-loss target below a healthy weight, and it won't cut calories below a safe minimum (1,500 kcal a day for men, 1,200 for women); the goal just takes longer.
+The goal calculator uses the Mifflin-St Jeor formula for calories, and the BMI ranges for Asian adults. It won't set a weight-loss target below a healthy weight, and it never plans fewer calories than a safe minimum (1,500 kcal a day for men, 1,200 for women). To lose weight, the goal then takes longer; if that leaves almost nothing below what they burn, it suggests moving more instead of giving a date. To build muscle, a plan below the minimum is raised to it.
 
 **Installable, and works without internet**
 

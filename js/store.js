@@ -98,8 +98,12 @@
     d.setDate(Math.min(day, daysIn(d.getFullYear(), d.getMonth())));
     return d.getTime();
   };
-  // A plan's last valid day: a 1-month plan from 5 Dec runs till 4 Jan.
-  const endFor = (start, months) => addDays(addMonths(sod(start), months), -1);
+  // A plan's last valid day: a 1-month plan from 5 Dec runs till 4 Jan. When the last month is too short to have the
+  // start's date, the plan runs to the end of that month: from 31 Jan, till 28 Feb (29 Feb in a leap year).
+  const endFor = (start, months) => {
+    const s = sod(start), e = addMonths(s, months);
+    return new Date(e).getDate() < new Date(s).getDate() ? e : addDays(e, -1);
+  };
   const diffDays = (a, b) => Math.round((sod(b) - sod(a)) / DAY);
   const iso = (t) => { const d = new Date(t); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
   const fromIso = (s) => { const x = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(s || '').trim()); return x ? new Date(+x[1], +x[2] - 1, +x[3]).getTime() : null; };
@@ -864,6 +868,15 @@
   function exportData() {
     return JSON.stringify({ app: 'Gymzaro', saved: new Date().toISOString(), data: S });
   }
+  // What's in a backup file, before it's restored: { ok, name, members, saved } or { ok: false, why }.
+  function checkBackup(text) {
+    let o = null;
+    try { o = JSON.parse(text); } catch (e) { /* not a backup */ }
+    const s = o && o.data ? o.data : o;
+    if (!looksLikeState(s)) return { ok: false, why: 'This file isn’t a Gymzaro backup.' };
+    const t = Date.parse(o.saved || '');
+    return { ok: true, name: String(s.gym.name || '').trim(), members: s.members.length, saved: isNaN(t) ? null : t };
+  }
   function importData(text) {
     let o;
     try { o = JSON.parse(text); } catch (e) { return { ok: false, why: 'This file isn’t a Gymzaro backup.' }; }
@@ -1358,7 +1371,7 @@
     addLead, updateLead, leadContacted, bookTrial, setLeadStage, deleteLead,
     setup, saveGym, savePlan, deletePlan, setPlanActive, saveAddon, deleteAddon, setAddonActive, saveRules, saveMsg, setPin,
     cleanBody, setBody, setLeadBody,
-    exportData, markBackup, importData, wipe, example, loadExample, examplePass, examplePage, subscribe,
+    exportData, markBackup, checkBackup, importData, wipe, example, loadExample, examplePass, examplePage, subscribe,
     passData, passLink, pageData, pageLink, encode, decode, decodePage, checkinUrl, upiLink, fill, appUrl,
     ciLink, parseCi, qrOn, qrOff, newQrKey, qrUploads, qrUploaded, qrDeleted, qrSynced, qrCheckins, rand, dayKey,
     sod, addDays, addMonths, endFor, diffDays, iso, fromIso, digits, waNum, validPhone, int,

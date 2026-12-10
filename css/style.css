@@ -279,16 +279,17 @@ body:not([data-view=home]) .nav, body:not([data-view=home]) .prog { display: non
 .js .rv .mini-fn i { transform: scaleX(0); transition: transform 1s var(--ease) .35s; }
 .js .rv.in .mini-fn i { transform: none; }
 @keyframes grow { from { transform: scaleY(0); } }
-.chat { margin-top: auto; padding: 16px; border-radius: 16px; background: #0b141a; min-height: 150px; display: flex; flex-direction: column; justify-content: flex-end; }
-.typing { align-self: flex-start; display: flex; gap: 5px; padding: 12px 14px; border-radius: 14px; background: #1f2c34; overflow: hidden; }
+/* The message's room is kept from the start and the dots sit over it, so the page below never jumps when it appears. */
+.chat { position: relative; margin-top: auto; padding: 16px; border-radius: 16px; background: #0b141a; min-height: 150px; display: flex; flex-direction: column; justify-content: flex-end; }
+.typing { position: absolute; left: 16px; bottom: 16px; display: flex; gap: 5px; padding: 12px 14px; border-radius: 14px; background: #1f2c34; overflow: hidden; }
 .typing i { width: 7px; height: 7px; border-radius: 50%; background: #8696a0; animation: dotty 1s infinite; }
 .typing i:nth-child(2) { animation-delay: .15s; }
 .typing i:nth-child(3) { animation-delay: .3s; }
 @keyframes dotty { 50% { transform: translateY(-4px); opacity: .5; } }
-.bubble { align-self: flex-end; max-width: 92%; padding: 10px 12px 8px; border-radius: 14px 14px 4px 14px; background: #005c4b; color: #e9edef; font-size: 15px; display: none; }
+.bubble { align-self: flex-end; max-width: 92%; padding: 10px 12px 8px; border-radius: 14px 14px 4px 14px; background: #005c4b; color: #e9edef; font-size: 15px; visibility: hidden; }
 .bubble time { display: block; text-align: right; font-size: 13px; color: rgba(233, 237, 239, .6); margin-top: 4px; }
 .in .typing { animation: hideit 0s 1.8s forwards; }
-.in .bubble { display: block; animation: pop .5s 1.8s var(--ease) both; }
+.in .bubble { visibility: visible; animation: pop .5s 1.8s var(--ease) both; }
 @keyframes hideit { to { opacity: 0; height: 0; padding-block: 0; } }
 @keyframes pop { from { opacity: 0; transform: translateY(10px) scale(.95); } }
 .mini-rev { margin-top: auto; display: flex; align-items: flex-end; gap: 8px; height: 110px; }

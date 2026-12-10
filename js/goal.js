@@ -49,17 +49,24 @@
     const reached = !fit && togo < 0.1;
     let rate = fit || reached ? 0 : PACE[v.g][v.p];
     let kcal = burn + (v.g === 'lose' ? -1 : 1) * rate * KCAL_KG / 7;
-    // Never plan below a safe minimum; the goal then takes longer.
+    // Never plan below a safe minimum. To lose weight, the goal then takes longer (and with almost nothing less than
+    // they burn, there's no date to promise); to build muscle, eating the minimum gets them there a little sooner.
     const floor = male ? 1500 : 1200;
     let low = false;
-    if (kcal < floor) { low = true; kcal = Math.min(burn, floor); rate = Math.round(Math.max(0, (burn - kcal) * 7 / KCAL_KG) * 100) / 100; }
+    if (kcal < floor && v.g === 'gain' && rate > 0) { kcal = floor; rate = Math.round((floor - burn) * 7 / KCAL_KG * 100) / 100; }
+    else if (kcal < floor) {
+      low = true; kcal = Math.min(burn, floor);
+      rate = Math.round(Math.max(0, (burn - kcal) * 7 / KCAL_KG) * 100) / 100;
+      if (rate < 0.05) rate = 0;
+    }
     kcal = Math.round(kcal / 10) * 10;
     const protein = Math.round((v.g === 'lose' && !reached ? v.t : w) * (fit ? 1.2 : 1.6) / 5) * 5;
     const fat = Math.round(kcal * 0.25 / 9 / 5) * 5;
     const carbs = Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4 / 5) * 5);
     const water = Math.min(5, Math.max(2, Math.round(w * 0.035 * 2) / 2));
     const m2 = (v.h / 100) * (v.h / 100), bmi = r1(w / m2);
-    const weeks = rate > 0 && togo > 0 ? Math.ceil(togo / rate) : 0;
+    // (A tiny allowance, so that 10.5 kg at 0.7 kg a week is 15 weeks, not 16.)
+    const weeks = rate > 0 && togo > 0 ? Math.ceil(togo / rate - 1e-9) : 0;
     return {
       w, kcal, burn: Math.round(burn / 10) * 10, protein, carbs, fat, water, bmi, cat: bmiCat(bmi), ok: healthy(v.h),
       rate, togo, reached, low, weeks, by: weeks ? S.addDays(S.sod(Date.now()), weeks * 7) : null,
@@ -151,7 +158,9 @@
     if (v.g === 'fit' || r.reached) why = 'About what you burn, so your weight stays the same.';
     else if (v.g === 'gain') why = 'About ' + (r.kcal - r.burn).toLocaleString('en-IN') + ' more than you burn.';
     else if (r.rate <= 0) why = 'Eating less than this isn’t safe. To lose weight, move more: walk every day and train 4 to 5 days a week.';
-    else why = 'About ' + (r.burn - r.kcal).toLocaleString('en-IN') + ' less than you burn.' + (r.low ? ' That’s the safe minimum, so the goal takes a little longer.' : '');
+    else why = 'About ' + (r.burn - r.kcal).toLocaleString('en-IN') + ' less than you burn.' + (!r.low ? '' : r.rate < PACE.lose[0] ?
+      ' That’s the safe minimum, so the goal takes longer. To get there sooner, move more: walk every day and train 4 to 5 days a week.' :
+      ' That’s the safe minimum, so the goal takes a little longer.');
     return '<div class="gr">' +
       '<div class="gr-k"><small>Eat every day</small><b><span data-up="' + r.kcal + '">' + r.kcal.toLocaleString('en-IN') + '</span><em>kcal</em></b><p>' + why + '</p></div>' +
       '<div class="gr-bar" aria-hidden="true"><i class="p" style="--w:' + pc(r.protein * 4) + '"></i><i class="c" style="--w:' + pc(r.carbs * 4) + '"></i><i class="f" style="--w:' + pc(r.fat * 9) + '"></i></div>' +
