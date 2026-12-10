@@ -102,7 +102,7 @@
   // "today", "tomorrow" or "on 17 Dec".
   function whenText(a, t) {
     const d = dayGap(a, t);
-    return d <= 0 ? 'today' : d === 1 ? 'tomorrow' : 'on ' + U.date(a);
+    return d <= 0 ? 'today' : d === 1 ? 'tomorrow' : 'in ' + d + ' days';
   }
   const what = (s) => (s.trial ? 'free trial' : 'plan');
   const waLink = (text) => U.waHref(gzWa(), text);
