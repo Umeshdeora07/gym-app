@@ -998,7 +998,9 @@
       h += (preview() ? '<button class="btn primary lg wide" type="button" id="mpUpi">' + icon('wallet') + ' Pay with a UPI app</button>' : '<a class="btn primary lg wide" href="' + esc(upi) + '">' + icon('wallet') + ' Pay with a UPI app</a>') +
         '<p class="fine c">Opens GPay, PhonePe, Paytm or your bank’s app.</p>';
     }
-    if (w.qr) h += '<div class="upi-qr">' + U.qrSvg(upi, 'UPI QR code for ' + money(amount)) + '<small>' + (w.upi ? 'Paying from another phone? Scan this with any UPI app.' : 'Scan this with any UPI app to pay.') + idLine + '</small></div>';
+    if (w.qr) h += '<div class="upi-qr"><b class="upi-qr-h">Scan to pay ' + esc(g.n) + '</b>' + U.qrSvg(upi, 'UPI QR code to pay ' + g.n + ' ' + money(amount)) + '<small>' +
+      (w.upi ? 'Paying from another phone? Scan this with Google Pay, PhonePe, Paytm or any UPI app.' : 'Scan this with Google Pay, PhonePe, Paytm or any UPI app. On this phone? Take a screenshot, then choose it in your UPI app’s scanner.') +
+      ' ' + money(amount) + ' is already filled in.' + idLine + '</small></div>';
     else if (w.upi) h += '<p class="fine c pay-id">' + idLine + '</p>';
     if (w.bank) {
       const b = g.bk;

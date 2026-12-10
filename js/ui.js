@@ -151,7 +151,7 @@
     }
     box.appendChild(el);
     while (box.children.length > 3) box.firstChild.remove();
-    setTimeout(gone, action ? 6000 : 3200);
+    setTimeout(gone, action ? action.ms || 6000 : 3200);
   }
 
   /* Dialog. mount(card, close) wires up the body. On touch screens the keyboard

@@ -42,7 +42,8 @@ Gymzaro was called Gymora until December 2026. A phone or laptop that used it un
 Everything important is editable from **Settings**, with no code:
 
 - **Gym details**: name, area, WhatsApp number, opening hours (one timing, morning and evening, or 24 hours, and what happens on Sunday) and the gym's Google review link.
-- **How members pay you**: the gym's UPI ID (or scan the gym's UPI QR from PhonePe, Google Pay, Paytm or the bank, and Gymzaro fills it in), and a switch for each way members can pay: a UPI app, a QR, a bank transfer (account holder's name, account number, IFSC and bank) and cash or card at the desk. Members see only the ways that are switched on, the next time they get their link.
+- **How members pay you**: the gym's UPI ID (or **Scan or upload your UPI QR**: scan the gym's UPI QR from PhonePe, Google Pay, Paytm or the bank, or choose a photo of it, and Gymzaro reads the UPI ID from it), and a switch for each way members can pay: a UPI app, a QR, a bank transfer (account holder's name, account number, IFSC and bank) and cash or card at the desk. Members see only the ways that are switched on, the next time they get their link.
+  - The **QR code** isn't a picture the owner uploads: Gymzaro makes it from the UPI ID, with each member's amount filled in, so it pays the same account as the gym's own PhonePe or Google Pay QR. Settings shows the QR members get (it follows the UPI ID as it's typed; tap it to show it big), and in the member's app it says "Scan to pay (gym name)", with the amount and the UPI ID under it.
 - **Your Gymzaro plan** (once the plan is switched on, see "Get paid by gyms"): free or paid until when, Pay, and Check for updates.
 - **Plans and prices**: add, edit, delete, or switch a plan off. Members already on a plan keep their dates. A new price applies from their next renewal. A plan runs till the day before the same date: 1 month from 5 Dec is till 4 Jan. If that month is too short, it runs to its last day: 1 month from 31 Jan is till 28 Feb (29 Feb in a leap year).
 - **Extras you sell**: personal training, diet plans, supplements and more, with a price per month, per session or one time. Members see the ones switched on in the Extras tab of their app.
@@ -53,7 +54,7 @@ Everything important is editable from **Settings**, with no code:
 - **Reminders and rules**: after how many days without a visit to call someone, how many days before the end of a plan to remind them, and how many pause days a member gets each year.
 - **Refer a friend**: how many free days the member who referred gets, and how many the friend who joins gets. Both are 7 days to start with. Set 0 to give none.
 - **WhatsApp messages**: change every message (missed visits, renewal, money to collect, welcome, receipt, trial, birthday, invite back, Google review, referral thank-you…) to your own words, with a live preview.
-- **Use it like an app** (install it on the device), **PIN lock**, **Backup and restore**, and **Start again**. Before a restore replaces anything, it shows the gym name, the number of members and the date the backup was made; a file that isn't a Gymzaro backup is turned away.
+- **Use it like an app** (install it on the device; until it's installed, Today also shows an **Install the Gymzaro app** card when the phone offers it, with Not now to hide it), **PIN lock**, **Backup and restore**, and **Start again**. Before a restore replaces anything, it shows the gym name, the number of members and the date the backup was made; a file that isn't a Gymzaro backup is turned away.
 
 ## Other features
 
@@ -95,7 +96,7 @@ The goal calculator uses the Mifflin-St Jeor formula for calories, and the BMI r
 
 **Installable, and works without internet**
 
-On a web address (not a file opened from a computer), Gymzaro can be added to the home screen and opens like an app. Once opened, it opens again with no internet: check-ins and payments are saved on the device. Sending WhatsApp messages and paying by UPI still need internet.
+On a web address (not a file opened from a computer), Gymzaro can be added to the home screen and opens like an app: members get an **Add to home screen** card on their Home, and gym owners an **Install the Gymzaro app** card on Today (and the button in Settings → Use it like an app). On an iPhone, the cards say how to do it from Safari's Share button. Once opened, it opens again with no internet: check-ins and payments are saved on the device. Sending WhatsApp messages and paying by UPI still need internet.
 
 **Example gym**: "See an example gym" on the website opens a gym full of sample members, and there are example member apps and an example gym page, so anyone can try every screen. It never replaces a real gym's data.
 
@@ -106,7 +107,7 @@ Gymzaro is online at `https://gymzaro.netlify.app` (see "Put it online").
 | Person | What they open | What they need |
 | --- | --- | --- |
 | **Anyone** | `https://gymzaro.netlify.app` | Nothing. It's the website. |
-| **Gym owner** | `https://gymzaro.netlify.app/#owner` on the gym's phone or laptop | Set up once. Then add it to the home screen (Settings → Use it like an app). Use the PIN if staff can see the device. |
+| **Gym owner** | `https://gymzaro.netlify.app/#owner` on the gym's phone or laptop | Set up once. Then install it from the card on Today, or Settings → Use it like an app. Use the PIN if staff can see the device. |
 | **Member** | Their personal link, sent by the gym on WhatsApp | Nothing to install or sign up for. |
 | **New customers** | The gym's page link, from Settings → Your gym's page | Nothing. |
 
@@ -241,7 +242,7 @@ Then open http://localhost:8000.
 
 **The "Powered by Netlify" badge.** Since 19 August 2026, new projects on Netlify's free plan show a "Powered by Netlify" badge at the bottom right of every page, above everything else. Gymzaro makes room for it: while the badge is there, the phone menus, the buttons at the bottom of each window and the messages move up, so the badge never covers them. With no badge they go back down by themselves. To turn the badge off, go to **Project configuration** → **General** → **Powered by Netlify badge**. New visitors see the change at once. Phones that already opened Gymzaro use their own copy of the app, so they lose the badge with the next new version (see "How a new version is published"). If the free plan doesn't let you turn it off, you can keep it, or move to a paid Netlify plan or to Cloudflare Pages (below), which is free and adds no badge. Don't hide the badge with code: on the free plan, Netlify makes it part of the plan.
 
-**How a new version is published.** Each publish uses 15 of the free plan's 300 credits a month, so Netlify publishes the website only when `sw.js` changes (`netlify.toml` says so). To publish a new version, change `VERSION` at the top of `sw.js` (for example `gymzaro-v2` to `gymzaro-v3`) in the same push as the other changes. A push that doesn't change `sw.js` shows as **Canceled** in Netlify's list of deploys: that's normal. Each phone then fetches the new version in the background and uses it from the next time Gymzaro opens.
+**How a new version is published.** Each publish uses 15 of the free plan's 300 credits a month, so Netlify publishes the website only when `sw.js` changes (`netlify.toml` says so). To publish a new version, change `VERSION` at the top of `sw.js` (for example `gymzaro-v2` to `gymzaro-v3`) in the same push as the other changes. A push that doesn't change `sw.js` shows as **Canceled** in Netlify's list of deploys: that's normal. Each phone then fetches the new version in the background the next time Gymzaro opens. When it has arrived, an open Gymzaro reopens by itself with it, a few seconds after opening; if someone is typing or a window is open, it shows **A new version of Gymzaro is ready** with a **Reload** button instead, and the next open uses it anyway. (Phones that still have a version from before 10 December 2026 get this from their next update on; until then, closing Gymzaro fully and opening it again shows the new version. Never clear the browser's data for Gymzaro to update it: that deletes the gym's data on that phone.)
 
 **What it costs.** Nothing, within the free plan's 300 credits a month. Phones keep Gymzaro's files, so opening it again is one small request. A phone's first visit fetches about 40 small files (about 350 KB). Netlify counts 2 credits for every 10,000 requests and 20 credits for every GB sent, so about 1,000 phones using Gymzaro every day, with 4 new versions a month, use roughly 120 credits. Netlify's **Usage** page shows the credits used. If a month's credits run out, Netlify stops showing the website until the next month, so move to a paid Netlify plan before that.
 

@@ -492,7 +492,7 @@
       ['Collected this month', money(st.month.total), 'rupee', 'go', 'money'],
     ];
     let out = '<div class="tiles">' + tiles.map((t) => '<button class="tile" type="button" data-act="' + t[3] + '"' + (t[4] ? ' data-to="' + t[4] + '"' : '') + '><small>' + icon(t[2]) + t[0] + '</small><b>' + t[1] + '</b></button>').join('') + '</div>';
-    out += checklist();
+    out += installCard() + checklist();
     const blocks = [];
     if (st.toCall.length) {
       blocks.push(todo('red', 'Call these members', st.toCall.length, 'No visit for ' + R.awayDays + '+ days. A call or message brings many back.',
@@ -556,6 +556,17 @@
   function todo(tone, title, n, hint, rows, all) {
     return '<section class="card todo ' + tone + '"><div class="todo-h"><h3>' + title + ' <em>' + n + '</em></h3>' + (all ? '<button class="link" type="button" data-act="go" data-to="' + all + '">See all</button>' : '') + '</div>' +
       '<p class="hint">' + hint + '</p><div class="rows">' + rows + '</div></section>';
+  }
+  /* Install Gymzaro on this device, like the member's "Add to home screen" card: on Today when the browser offers it
+     (or on an iPhone), until it's installed or put off with Not now. Settings → Use it like an app always has it. */
+  function installCard() {
+    const I = U.install;
+    if (ex() || I.installed() || U.pref('instHide', '') === '1') return '';
+    const can = I.can();
+    if (!can && !I.ios()) return '';
+    return '<section class="card inst-o"><span class="m-ic lime">' + icon('download') + '</span><div class="inst-t"><b>Install the Gymzaro app</b><small>' +
+      (can ? 'Open it from your home screen like any other app, even without internet.' : 'In Safari, tap the Share button, then <b>Add to Home Screen</b>. It then opens like any other app.') + '</small>' +
+      '<div class="row-btns">' + (can ? btn('install', 'Install app', 'download', 'primary') : '') + '<button class="link" type="button" data-act="instHide">Not now</button></div></div></section>';
   }
   function checklist() {
     const st = S.state;
@@ -1952,14 +1963,26 @@
     return setCard('set-pay', 'How members pay you', 'Choose what members see when they pay in their app. The money comes straight to you; Gymzaro never touches it.',
       '<form class="form" id="fPay" novalidate>' +
       fld('upi', 'Your UPI ID', g.upi, ' maxlength="60" placeholder="e.g. irontemple@okaxis" autocapitalize="off" autocomplete="off" spellcheck="false"') +
-      '<p class="fine fld-note">Have a UPI QR from PhonePe, Google Pay, Paytm or your bank? <button class="link" type="button" data-act="payScan">Scan it</button> and Gymzaro fills in the UPI ID.</p>' +
+      '<div class="pay-scan"><button class="btn ghost sm" type="button" data-act="payScan">' + icon('scan') + ' Scan or upload your UPI QR</button>' +
+        '<small>Have a QR from PhonePe, Google Pay, Paytm or your bank? Gymzaro reads your UPI ID from it.</small></div>' +
       '<div class="set-list">' +
       row('pUpi', 'Pay with a UPI app', 'One tap opens their UPI app with the amount filled in. Needs your UPI ID.', p.upi) +
-      row('pQr', 'QR code', 'Made from your UPI ID, with the amount, to pay from another phone.', p.qr) +
+      row('pQr', 'QR code', 'Gymzaro makes it from your UPI ID, with the amount filled in. Members scan it from another phone.', p.qr, '<div id="payQrPrev">' + payQrPrev(g.upi) + '</div>') +
       row('pBank', 'Bank transfer', 'Your account details, for IMPS or NEFT.', p.bank, bank) +
       row('pDesk', 'Cash or card at the desk', 'Members can pay at the front desk.', p.desk, desk) +
       '</div><p class="fine">Members see your choices the next time you send them their link.</p>' +
       '<p class="err" id="payErr" role="alert"></p><div class="form-foot"><button class="btn primary" type="submit">Save payment options</button></div></form>');
+  }
+  /* "QR code" in How members pay you: the QR members get, made from the UPI ID in the card (it follows what's typed),
+     with the gym's lowest plan price as the example amount. It pays the same account as the gym's own UPI QR. */
+  function payQrPrev(upi) {
+    const id = String(upi || '').trim(), amt = S.lowestPrice();
+    if (!UPI_RE.test(id)) return '<p class="fine pq-none">' + icon('qr') + '<span>Type your UPI ID above to see the QR your members get.</span></p>';
+    return '<div class="pay-qr-prev"><button class="pq-img" type="button" data-act="payQrBig" aria-label="Show the QR your members get, big">' +
+      U.qrSvg(S.upiLink(id, S.state.gym.name, amt, 'Example'), 'The QR your members get') + '</button>' +
+      '<div class="pq-t"><b>This is the QR your members get</b><small>It pays your UPI ID <b>' + esc(id) + '</b>, the same account as your PhonePe or Google Pay QR. ' +
+      'Gymzaro fills in each member’s amount' + (amt ? ', like ' + money(amt) + ' here' : '') + '.</small>' +
+      '<button class="link" type="button" data-act="payQrBig">Show it big</button></div></div>';
   }
   // A UPI QR holds a link like upi://pay?pa=name@bank&pn=Name. The UPI ID is its pa.
   function upiFromQr(text) {
@@ -2208,6 +2231,15 @@
         } });
         break;
       }
+      case 'payQrBig': {
+        const inp = $('#fPay [name=upi]', host), id = (inp ? inp.value : S.state.gym.upi || '').trim();
+        if (!UPI_RE.test(id)) break;
+        U.modal('The QR your members get', '<div class="pq-big">' + U.qrSvg(S.upiLink(id, S.state.gym.name, S.lowestPrice(), 'Example'), 'The QR your members get') + '</div>' +
+          '<p class="muted">When a member taps Pay in their app, they see this QR with their own amount filled in. Scanning it with Google Pay, PhonePe, Paytm or any UPI app pays <b>' + esc(id) + '</b>, your own account.</p>' +
+          '<div class="modal-actions"><button class="btn primary" type="button" data-close>OK</button></div>', null, { focus: false });
+        break;
+      }
+      case 'instHide': U.setPref('instHide', '1'); refresh(); U.toast('You can install it any time in Settings → Use it like an app.'); break;
       case 'backup': backup(); break;
       case 'planPay': CB.plan.pay(); break;
       case 'planCheck': CB.plan.check(); break;
@@ -2238,6 +2270,7 @@
   function onInput(e) {
     const t = e.target;
     if (t.id === 'ciQ') ciRender();
+    if (t.name === 'upi' && t.form && t.form.id === 'fPay') { const pv = $('#payQrPrev', host); if (pv) pv.innerHTML = payQrPrev(t.value); }
     if (t.id === 'memQ') { vs.memQ = t.value; vs.memN = 50; $('#memList', host).innerHTML = memRows(); }
     if (t.id === 'pinIn') {
       t.value = t.value.replace(/\D/g, '').slice(0, 4);
@@ -2329,7 +2362,11 @@
     draw();
     // Another tab changed the data: redraw, unless a form is open here.
     const off = S.subscribe(() => { if (!U.modalOpen()) draw(); });
-    const onInstall = () => { if (host && sec === 'settings' && !U.modalOpen()) paint(false); };
+    const onInstall = () => {
+      if (!host || U.modalOpen()) return;
+      if (sec === 'settings') paint(false);
+      else if (sec === 'today') refresh();
+    };
     document.addEventListener('gymzaro-installable', onInstall);
     qrStart();
     const offPlan = CB.plan.start(planChanged);

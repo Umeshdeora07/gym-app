@@ -95,5 +95,22 @@
     window.addEventListener('load', () => {
       try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) { /* not allowed here */ }
     });
+    /* A newer Gymzaro has just been kept on this phone, and sw.js has taken over. (On a first visit nothing ran
+       before it, so there's nothing to do.) Open the new version now, so changes show without closing the app:
+       straight away if nobody has typed and no window is open, otherwise with a Reload button. Either way the next
+       open uses it. */
+    const before = !!navigator.serviceWorker.controller;
+    let typed = false, reloading = false;
+    document.addEventListener('input', () => { typed = true; }, true);
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!before || reloading) return;
+      const a = document.activeElement;
+      if (typed || U.modalOpen() || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) {
+        U.toast('A new version of Gymzaro is ready.', 'ok', { label: 'Reload', ms: 15000, fn: () => { reloading = true; location.reload(); } });
+        return;
+      }
+      reloading = true;
+      location.reload();
+    });
   }
 })();

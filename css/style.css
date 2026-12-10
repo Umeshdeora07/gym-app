@@ -695,6 +695,27 @@ button.more-go { background: none; border: 0; margin-top: auto; }
 .ci-qr-t small { display: block; margin-top: 2px; color: var(--mute); font-size: 13.5px; line-height: 1.45; }
 .ci-qr-t .row-btns { margin-top: 10px; }
 @media (max-width: 380px) { .ci-qr-img { width: 84px; } }
+/* Settings → How members pay you: scan or upload the gym's UPI QR, and the QR members get (made from the UPI ID). */
+.pay-scan { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: -4px 0 16px; }
+.pay-scan small { flex: 1 1 220px; color: var(--mute); font-size: 13px; line-height: 1.45; }
+.pay-qr-prev { display: flex; align-items: center; gap: 14px; padding-bottom: 12px; }
+.pq-img { flex: none; width: 104px; padding: 6px; border: 0; border-radius: 12px; background: #fff; cursor: zoom-in; }
+.pq-img .qr, .pq-big .qr { display: block; width: 100%; height: auto; }
+.pq-img:focus-visible { outline: 2px solid var(--lime); outline-offset: 3px; }
+.pq-t { flex: 1; min-width: 0; }
+.pq-t > b { display: block; font-weight: 600; }
+.pq-t small { display: block; margin: 2px 0 4px; color: var(--mute); font-size: 13px; line-height: 1.45; }
+.pq-t small b { color: var(--ink); overflow-wrap: anywhere; }
+.pq-none { display: flex; align-items: center; gap: 8px; padding-bottom: 12px; }
+.pq-none .ic { flex: none; width: 20px; height: 20px; color: var(--dim); }
+.pq-big { width: min(280px, 100%); margin: 0 auto 16px; padding: 12px; border-radius: 18px; background: #fff; }
+@media (max-width: 380px) { .pq-img { width: 88px; } }
+/* Today: install the Gymzaro app, like the member's "Add to home screen" card. */
+.card.inst-o { display: flex; align-items: flex-start; gap: 14px; }
+.inst-t { flex: 1; min-width: 0; }
+.inst-t > b { display: block; font-weight: 600; }
+.inst-t small { display: block; margin: 2px 0 10px; color: var(--mute); font-size: 14px; line-height: 1.45; }
+.inst-t .row-btns { align-items: center; }
 .ci-none { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 2px; color: var(--mute); }
 .in-today { display: inline-flex; align-items: center; justify-content: center; gap: 6px; color: var(--lime); font-weight: 600; font-size: 14px; white-space: nowrap; }
 .in-today.big { min-height: 44px; padding: 0 16px; border-radius: 999px; background: var(--lime-soft); }
@@ -767,6 +788,7 @@ button.tile:hover { border-color: var(--line2); transform: translateY(-2px); }
 .upi-qr { display: grid; grid-template-columns: 148px minmax(0, 1fr); gap: 14px; align-items: center; margin: 4px 0 14px; padding: 12px; border-radius: 18px; background: var(--card); border: 1px solid var(--line); }
 .upi-qr .qr { display: block; width: 100%; height: auto; border-radius: 10px; }
 .upi-qr small { color: var(--mute); font-size: 13px; line-height: 1.45; }
+.upi-qr-h { grid-column: 1 / -1; font-size: 16px; font-weight: 600; color: var(--ink); }
 .upi-id { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin-top: 8px; color: var(--dim); }
 .upi-id b { color: var(--ink); overflow-wrap: anywhere; }
 @media (max-width: 420px) { .upi-qr { grid-template-columns: 1fr; justify-items: center; text-align: center; } .upi-qr .qr { width: 200px; } .upi-id { justify-content: center; } }
