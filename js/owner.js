@@ -131,7 +131,7 @@
     if (!host) return;
     if (!S.state.setup) { host.innerHTML = wizardView(); focusFirst(); return; }
     if (!isUnlocked()) { host.innerHTML = lockView(); setTimeout(() => { const i = $('#pinIn', host); if (i) i.focus(); }, 60); return; }
-    // The gym's Gymzaro plan ended and its extra days are over: only paying (or a backup) is offered.
+    // The gym's Gymzaro plan ended unpaid: only paying (or a backup) is offered.
     CB.plan.kick();
     if (CB.plan.locked()) { host.innerHTML = CB.plan.lockView(); return; }
     host.innerHTML = shell();
@@ -163,7 +163,11 @@
   }
   function focusFirst() {
     if (!window.matchMedia || !matchMedia('(hover: hover) and (pointer: fine)').matches) return;
-    setTimeout(() => { const f = $('.wiz input:not([type=checkbox])', host); if (f) f.focus(); }, 60);
+    // Only if the owner hasn't already clicked into a box: never move the cursor away from where they're typing.
+    setTimeout(() => {
+      const f = $('.wiz input:not([type=checkbox])', host), a = document.activeElement;
+      if (f && (!a || a === document.body || !host.contains(a))) f.focus();
+    }, 60);
   }
 
   function shell() {
