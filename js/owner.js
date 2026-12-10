@@ -2082,12 +2082,19 @@
       else U.confirm({ title: 'Restore this backup?', text: (c.name ? '<b>' + esc(c.name) + '</b>, ' : '') + plural(c.members, 'member') + (c.saved ? ', saved ' + dateY(c.saved) : '') + '. Everything on this device is replaced by what’s in this file.', ok: 'Restore', danger: true, onOk: run });
     });
   }
-  function startOver() {
+  // Clears this device's data (the example gym, or everything on "Start again"), so the setup form comes next.
+  function clearForSetup() {
     S.wipe();
     wiz = null; setUnlocked(false); sec = 'today'; U.setPref('osec', 'today'); U.setPref('chkHide', '');
+  }
+  function startOver() {
+    clearForSetup();
     draw();
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
+  // The website's "Start free" buttons: if the example gym is open on this device, it goes, and the gym app opens
+  // at the setup form. A real gym set up on this device is never touched.
+  function leaveExample() { if (S.state.example) clearForSetup(); }
 
   /* ---------- events ---------- */
   function onClick(e) {
@@ -2318,5 +2325,5 @@
     return () => { off(); qrStop(); offPlan(); document.removeEventListener('gymzaro-installable', onInstall); host = null; };
   }
 
-  CB.owner = { render, queueCheckin };
+  CB.owner = { render, queueCheckin, leaveExample };
 })();

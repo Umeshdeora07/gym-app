@@ -6,7 +6,7 @@
   // Gymzaro's own price and free days (js/config.js → billing), for the website text.
   const GZ = () => { const b = (CB.config && CB.config.billing) || {}, n = (v, d) => (v === '' || v == null || !isFinite(+v) ? d : Math.max(0, Math.round(+v)));
     return { price: money(Math.max(1, n(b.price, 999))), free: n(b.trialDays, 7), remind: n(b.remindDays, 2) }; };
-  const startBtn = (cls) => '<a class="btn ' + cls + ' lg" href="#owner">' + (GZ().free ? 'Start free for ' + U.plural(GZ().free, 'day') : 'Set up your gym') + ' ' + icon('arrow') + '</a>';
+  const startBtn = (cls) => '<a class="btn ' + cls + ' lg" href="#owner" data-act="start">' + (GZ().free ? 'Start free for ' + U.plural(GZ().free, 'day') : 'Set up your gym') + ' ' + icon('arrow') + '</a>';
 
   let storyObs = null, calcRaf = 0;
 
@@ -247,6 +247,8 @@
     const b = e.target.closest('[data-act]');
     if (!b) return;
     e.preventDefault();
+    // "Start free" means setting up the visitor's own gym: an example gym left open on this device goes first.
+    if (b.dataset.act === 'start') { CB.owner.leaveExample(); location.hash = '#owner'; }
     if (b.dataset.act === 'example') openExample();
     if (b.dataset.act === 'memberEx') { CB.member.preview(S.examplePass(), '#home'); location.hash = '#member'; }
     if (b.dataset.act === 'pageEx') location.hash = '#gym=' + S.encode(S.examplePage());
