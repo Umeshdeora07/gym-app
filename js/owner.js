@@ -100,6 +100,13 @@
     if (!box.hidden) $('span', box).innerHTML = 'Collect the other <b>' + money(price - paid) + '</b> later<small>Untick if you gave a discount</small>';
     return box.hidden ? 0 : price - paid;
   }
+  // The gym's bank details, for a member paying by bank transfer at the desk.
+  function bankFacts(amt) {
+    const p = S.state.gym.pay;
+    if (ex() || !S.payWays().bankOk) return '';
+    return '<div class="bank-facts"><dl class="facts one"><div><dt>Name</dt><dd>' + esc(p.holder) + '</dd></div><div><dt>Account number</dt><dd>' + esc(p.account) + '</dd></div><div><dt>IFSC</dt><dd>' + esc(p.ifsc) + (p.bankName ? '<small>' + esc(p.bankName) + '</small>' : '') + '</dd></div></dl>' +
+      '<p class="fine">The member sends ' + (amt > 0 ? '<b>' + money(amt) + '</b>' : 'the amount') + ' to this account. Save once the money reaches you.</p></div>';
+  }
   const dueLine = (amt, text) => '<p class="due-line">' + icon('rupee') + '<span>' + money(amt) + ' ' + text + '</span></p>';
   function sendMsg(m, key, onSend, more) {
     U.msgModal({ title: 'Message ' + first(m.name), who: m.name, phone: m.phone, num: waNumFor(m.phone), text: S.fill(key, vars(m, more)), onSend });
@@ -124,9 +131,35 @@
     if (!host) return;
     if (!S.state.setup) { host.innerHTML = wizardView(); focusFirst(); return; }
     if (!isUnlocked()) { host.innerHTML = lockView(); setTimeout(() => { const i = $('#pinIn', host); if (i) i.focus(); }, 60); return; }
+    // The gym's Gymzaro plan ended and its extra days are over: only paying (or a backup) is offered.
+    CB.plan.kick();
+    if (CB.plan.locked()) { host.innerHTML = CB.plan.lockView(); return; }
     host.innerHTML = shell();
     paint(true);
     if (pendingIn) setTimeout(runPending, 30);
+    setTimeout(() => { if (host) CB.plan.popups(); }, 500);
+  }
+  /* The Gymzaro plan changed (a day passed, or Gymzaro confirmed a payment): show it. Returns false when it has to
+     wait because a form is open, and it's asked again a minute later. */
+  function planChanged() {
+    if (!host || !S.state.setup || !isUnlocked()) return true;
+    const lockShown = !!$('.plan-lock', host);
+    if (CB.plan.locked() !== lockShown) {
+      if (U.modalOpen()) return false;
+      draw();
+      return true;
+    }
+    if (!lockShown) {
+      const b = $('#planBar', host), c = $('#set-plan', host);
+      if (b) b.outerHTML = CB.plan.bar();
+      if (c) c.outerHTML = planCard();
+      CB.plan.popups();
+    }
+    return true;
+  }
+  function planCard() {
+    const c = CB.plan.card();
+    return c ? setCard('set-plan', 'Your Gymzaro plan', c.sub, c.body) : '';
   }
   function focusFirst() {
     if (!window.matchMedia || !matchMedia('(hover: hover) and (pointer: fine)').matches) return;
@@ -145,6 +178,7 @@
       '<div class="o-wrap"><header class="o-top"><a class="o-brand" href="#home" aria-label="Gymzaro website">' + CB.brand.mark + '</a><b>' + esc(g.name) + '</b>' +
         (S.state.pin ? '<button class="icon-btn" type="button" data-act="lock" aria-label="Lock the app">' + icon('lock') + '</button>' : '') + '</header>' +
         (ex() ? '<div class="ex-bar">' + icon('alert') + '<span><b>Example gym.</b> Try anything. None of these people are real.</span><button class="btn sm primary" type="button" data-act="leaveExample">Set up my own gym</button></div>' : '') +
+        CB.plan.bar() +
         '<main class="o-main" id="oMain"></main></div>' +
       '<nav class="o-bottom" aria-label="Sections">' + tabs('o-btab') + '</nav></div>';
   }
@@ -317,7 +351,8 @@
     let body;
     if (w.step === 0) {
       body = '<div class="wiz-hero">' + CB.brand.mark + '<span>' + CB.brand.name + '</span></div>' +
-        '<h1>Set up your gym</h1><p class="lead-s">Add your gym’s name, plans and prices. It takes about two minutes, and you can change everything later in Settings.</p>' +
+        '<h1>Set up your gym</h1><p class="lead-s">Add your gym’s name, plans and prices. It takes about two minutes, and you can change everything later in Settings.' +
+          (CB.plan.offered() && CB.plan.trialDays() ? ' Your first ' + plural(CB.plan.trialDays(), 'day') + ' are free, then ' + money(CB.plan.price()) + ' a month.' : '') + '</p>' +
         '<ul class="wiz-list"><li>' + icon('check') + 'Check members in and see who has stopped coming</li><li>' + icon('check') + 'Know whose plan is ending, and renew in a tap</li><li>' + icon('check') + 'Members get their own app link on WhatsApp</li></ul>' +
         '<button class="btn primary lg wide" type="button" data-act="wizNext">Start setup ' + icon('arrow') + '</button>' +
         '<div class="wiz-alt"><button class="link" type="button" data-act="wizExample">Just looking? Open an example gym</button><button class="link" type="button" data-act="wizRestore">Moving from another phone or laptop? Restore a backup</button></div>' +
@@ -514,7 +549,7 @@
       [true, 'Gym details, plans and prices', 'Saved. Change them any time in Settings.', ''],
       [st.members.length > 0, 'Add your members', 'Already have members? Add them with the date their current plan started.', btn('add', 'Add member', 'userPlus', 'primary')],
       qrReady() ? [qrLive(), 'Turn on QR check-in', 'Members check in by scanning your gym’s QR with their app. Print the poster and put it up.', btn('go', 'Turn on', 'qr', 'ghost', ' data-to="settings:set-qr"')] : null,
-      [!!st.gym.upi, 'Add your UPI ID', 'So members can pay you from their app.', btn('go', 'Add UPI ID', 'wallet', 'ghost', ' data-to="settings:set-gym"')],
+      [!!st.gym.upi || S.payWays().bank, 'Choose how members pay you', 'Your UPI ID, QR or bank details, so members can pay you from their app.', btn('go', 'Add UPI ID', 'wallet', 'ghost', ' data-to="settings:set-pay"')],
       [!!st.gym.review, 'Add your Google review link', 'Gymzaro then tells you which happy members to ask for a review.', btn('go', 'Add link', 'star', 'ghost', ' data-to="settings:set-gym"')],
       [st.addons.some((a) => a.active), 'Switch on the extras you sell', 'Personal training, diet plans, protein. Optional.', btn('go', 'Choose extras', 'bag', 'ghost', ' data-to="settings:set-addons"')],
       [!!st.backupAt, 'Download a backup', 'Your data lives on this device. Keep a copy safe.', btn('backup', 'Download backup', 'download', 'ghost')],
@@ -1037,7 +1072,8 @@
           $('#pyGo', card).textContent = amt > 0 ? 'Save ' + money(amt) : 'Save payment';
           dueShow($('#pyDue', card), priceOf(k), el.amount.value, true);
           const box = $('#pyUpi', card);
-          if (method() !== 'upi') box.innerHTML = '';
+          if (method() === 'bank') box.innerHTML = bankFacts(amt);
+          else if (method() !== 'upi') box.innerHTML = '';
           else if (!g.upi || ex()) box.innerHTML = '<p class="fine">' + (ex() ? 'The example gym has no UPI ID.' : 'Add your UPI ID in Settings to show a QR the member can scan to pay.') + '</p>';
           else if (!qrOn) box.innerHTML = '<button class="btn ghost sm" type="button" data-py="qr">' + icon('qr') + ' Show QR for the member to scan</button>';
           else box.innerHTML = '<div class="upi-qr">' + U.qrSvg(S.upiLink(g.upi, g.name, amt, ((mid || '') + ' ' + (k === 'plan' ? 'plan renewal' : 'payment')).trim()), 'UPI QR code') + '<small>Scan with any UPI app to pay <b>' + money(amt) + '</b> to ' + esc(g.upi) + '. Save once the money reaches you.</small></div>';
@@ -1152,7 +1188,8 @@
           $('#colGo', card).textContent = a > 0 ? 'Save ' + money(Math.min(a, due)) : 'Save';
           $('#colLeft', card).textContent = a > 0 && a < due ? money(due - a) + ' will still be left to pay.' : '';
           const box = $('#colUpi', card);
-          if (method() !== 'upi' || !g.upi || ex()) box.innerHTML = '';
+          if (method() === 'bank') box.innerHTML = bankFacts(Math.min(a, due));
+          else if (method() !== 'upi' || !g.upi || ex()) box.innerHTML = '';
           else if (!qrOn) box.innerHTML = '<button class="btn ghost sm" type="button" id="colQr">' + icon('qr') + ' Show QR for the member to scan</button>';
           else box.innerHTML = '<div class="upi-qr">' + U.qrSvg(S.upiLink(g.upi, g.name, a, m.id + ' balance'), 'UPI QR code') + '<small>Scan with any UPI app to pay <b>' + money(a) + '</b> to ' + esc(g.upi) + '. Save once the money reaches you.</small></div>';
         };
@@ -1824,20 +1861,22 @@
   /* ---------- Settings ---------- */
   function settingsView() {
     const st = S.state, g = st.gym, R = st.rules;
-    const jump = [['set-gym', 'Gym'], ['set-qr', 'Check-in QR'], ['set-plans', 'Plans'], ['set-addons', 'Extras'], ['set-classes', 'Classes'], ['set-page', 'Gym page'], ['set-trials', 'Free trials'], ['set-rules', 'Reminders'], ['set-refer', 'Referrals'], ['set-msgs', 'Messages'], ['set-pin', 'PIN'], ['set-backup', 'Backup']];
+    const jump = (CB.plan.on() ? [['set-plan', 'Gymzaro plan']] : []).concat([['set-gym', 'Gym'], ['set-pay', 'Payments'], ['set-qr', 'Check-in QR'], ['set-plans', 'Plans'], ['set-addons', 'Extras'], ['set-classes', 'Classes'], ['set-page', 'Gym page'], ['set-trials', 'Free trials'], ['set-rules', 'Reminders'], ['set-refer', 'Referrals'], ['set-msgs', 'Messages'], ['set-pin', 'PIN'], ['set-backup', 'Backup']]);
     const planRows = S.plans(true).map((p) => setRow(p.name, plural(p.months, 'month') + ' · ' + money(p.price) + (S.saving(p) ? ' · saves ' + money(S.saving(p)) : ''), 'plan', p.id, p.active)).join('');
     const addonRows = st.addons.map((a) => setRow(a.name, S.CATS[a.cat] + ' · ' + money(a.price) + S.UNITS[a.unit], 'addon', a.id, a.active)).join('');
     const classRows = st.classes.slice().sort((a, b) => a.time.localeCompare(b.time) || a.name.localeCompare(b.name)).map((c) => '<button class="set-row btn-row" type="button" data-act="classEdit" data-id="' + c.id + '"><span class="set-main"><b>' + esc(c.name) + '</b><small>' + esc(classLine(c)) + '</small></span>' + icon('chev') + '</button>').join('');
     const num = (n, v, lo, hi) => '<input class="num" name="' + n + '" type="number" inputmode="numeric" min="' + lo + '" max="' + hi + '" value="' + v + '">';
     return head('Settings', 'Your gym, prices and reminders. Members see new prices the next time you send them their link.') +
       '<nav class="chips jump" aria-label="Settings sections">' + jump.map((j) => '<button class="chip" type="button" data-act="jump" data-to="' + j[0] + '">' + j[1] + '</button>').join('') + '</nav>' +
+      planCard() +
       setCard('set-gym', 'Gym details', 'Shown to members in their app and in your messages.',
         '<form class="form" id="fGym" novalidate><div class="two"><label class="fld"><span>Gym name</span><input name="name" maxlength="60" value="' + esc(g.name) + '" autocapitalize="words"></label><label class="fld"><span>Area or address</span><input name="area" maxlength="80" value="' + esc(g.area) + '" autocapitalize="words"></label></div>' +
-        '<div class="two"><label class="fld"><span>WhatsApp number</span><input name="phone" type="tel" inputmode="tel" maxlength="16" value="' + esc(g.phone) + '" placeholder="e.g. 98765 43210" autocomplete="tel"></label><label class="fld"><span>UPI ID for payments</span><input name="upi" maxlength="60" value="' + esc(g.upi) + '" placeholder="e.g. irontemple@okaxis" autocapitalize="off" spellcheck="false"></label></div>' +
+        '<div class="two"><label class="fld"><span>WhatsApp number</span><input name="phone" type="tel" inputmode="tel" maxlength="16" value="' + esc(g.phone) + '" placeholder="e.g. 98765 43210" autocomplete="tel"></label></div>' +
         hoursFields(g) +
         '<label class="fld"><span>Google review link (optional)</span><input name="review" type="url" maxlength="300" value="' + esc(g.review || '') + '" placeholder="https://g.page/r/…/review" autocapitalize="off" spellcheck="false"></label>' +
         '<p class="fine fld-note">In Google Maps, open your gym’s listing and tap “Ask for reviews” to copy this link. Gymzaro then tells you which happy members to ask.</p>' +
         '<p class="err" id="gymErr" role="alert"></p><div class="form-foot"><button class="btn primary" type="submit">Save gym details</button></div></form>') +
+      payCard() +
       qrCard() +
       setCard('set-plans', 'Plans and prices', 'Switch a plan off to stop offering it. Members already on it keep their dates.',
         '<div class="set-list">' + (planRows || '<p class="muted">No plans yet.</p>') + '</div><button class="btn ghost sm" type="button" data-act="planEdit">' + icon('plus') + ' Add a plan</button>') +
@@ -1883,6 +1922,38 @@
       I.ios() ? 'On an iPhone or iPad, tap the Share button in Safari, then “Add to Home Screen”. It then opens like an app' + off + '.' :
       'In Chrome, tap the ⋮ menu and choose “Install app” or “Add to Home screen”. It then opens like an app' + off + '.';
     return setCard('set-app', 'Use it like an app', how, I.can() ? '<div class="row-btns">' + btn('install', 'Install Gymzaro', 'download', 'primary') + '</div>' : '');
+  }
+  /* How members pay the gym: the UPI ID and which ways members see in their app. Each way has its own switch;
+     bank transfer and the desk have their own details, shown while their switch is on. */
+  function payCard() {
+    const g = S.state.gym, p = S.cleanPay(g.pay);
+    const fld = (n, label, v, more) => '<label class="fld"><span>' + label + '</span><input name="' + n + '" value="' + esc(v) + '"' + (more || '') + '></label>';
+    const row = (n, title, sub, on, extra) => '<div class="set-row pay-way' + (on ? '' : ' off') + '"><span class="set-main"><b>' + title + '</b><small>' + sub + '</small></span>' +
+      '<label class="toggle"><input type="checkbox" name="' + n + '"' + (on ? ' checked' : '') + ' aria-label="Show members: ' + esc(title) + '"><span></span></label></div>' +
+      (extra ? '<div class="pay-more" data-for="' + n + '"' + (on ? '' : ' hidden') + '>' + extra + '</div>' : '');
+    const bank = '<div class="two">' + fld('holder', 'Account holder’s name', p.holder, ' maxlength="60" autocapitalize="words" autocomplete="off"') + fld('account', 'Account number', p.account, ' inputmode="numeric" maxlength="24" autocomplete="off"') + '</div>' +
+      '<div class="two">' + fld('ifsc', 'IFSC', p.ifsc, ' maxlength="11" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="e.g. HDFC0001234"') + fld('bankName', 'Bank and branch (optional)', p.bankName, ' maxlength="40" autocapitalize="words" autocomplete="off"') + '</div>';
+    const desk = fld('deskNote', 'Note for members (optional)', p.deskNote, ' maxlength="120" placeholder="e.g. At the front desk, 6 to 10 am and 5 to 9 pm"');
+    return setCard('set-pay', 'How members pay you', 'Choose what members see when they pay in their app. The money comes straight to you; Gymzaro never touches it.',
+      '<form class="form" id="fPay" novalidate>' +
+      fld('upi', 'Your UPI ID', g.upi, ' maxlength="60" placeholder="e.g. irontemple@okaxis" autocapitalize="off" autocomplete="off" spellcheck="false"') +
+      '<p class="fine fld-note">Have a UPI QR from PhonePe, Google Pay, Paytm or your bank? <button class="link" type="button" data-act="payScan">Scan it</button> and Gymzaro fills in the UPI ID.</p>' +
+      '<div class="set-list">' +
+      row('pUpi', 'Pay with a UPI app', 'One tap opens their UPI app with the amount filled in. Needs your UPI ID.', p.upi) +
+      row('pQr', 'QR code', 'Made from your UPI ID, with the amount, to pay from another phone.', p.qr) +
+      row('pBank', 'Bank transfer', 'Your account details, for IMPS or NEFT.', p.bank, bank) +
+      row('pDesk', 'Cash or card at the desk', 'Members can pay at the front desk.', p.desk, desk) +
+      '</div><p class="fine">Members see your choices the next time you send them their link.</p>' +
+      '<p class="err" id="payErr" role="alert"></p><div class="form-foot"><button class="btn primary" type="submit">Save payment options</button></div></form>');
+  }
+  // A UPI QR holds a link like upi://pay?pa=name@bank&pn=Name. The UPI ID is its pa.
+  function upiFromQr(text) {
+    const m = /^upi:\/\/pay\?(.*)$/i.exec(String(text || '').trim());
+    if (!m) return '';
+    const pa = /(?:^|&)pa=([^&]+)/i.exec(m[1]);
+    let id = '';
+    try { id = pa ? decodeURIComponent(pa[1].replace(/\+/g, ' ')).trim() : ''; } catch (e) { id = ''; }
+    return UPI_RE.test(id) ? id : '';
   }
   const setCard = (id, title, sub, body) => '<section class="card set" id="' + id + '"><div class="set-h"><h3>' + title + '</h3><p>' + sub + '</p></div>' + body + '</section>';
   function setRow(name, sub, kind, id, on) {
@@ -2104,7 +2175,20 @@
       case 'install': U.install.run().then((ok) => { if (!ok) U.toast('Not installed. You can do it later from Settings.', 'warn'); paint(false); }); break;
       case 'pinSet': pinModal(); break;
       case 'pinOff': U.confirm({ title: 'Turn off the PIN?', text: 'Anyone with this device can then open the app.', ok: 'Turn off', onOk: () => { S.setPin(''); U.toast('PIN turned off'); draw(); } }); break;
+      case 'payScan': {
+        const inp = $('#fPay [name=upi]', host);
+        CB.scan.open({ title: 'Scan your UPI QR', tip: 'Point the camera at the UPI QR you show customers, or choose a photo of it.', onText: (text) => {
+          const id = upiFromQr(text);
+          if (!id) return 'That QR has no UPI ID in it. Try your shop’s UPI QR, or type the UPI ID printed under it.';
+          if (inp) { inp.value = id; inp.dispatchEvent(new Event('input', { bubbles: true })); }
+          U.toast('UPI ID found: ' + id + '. Press Save to keep it.');
+          return '';
+        } });
+        break;
+      }
       case 'backup': backup(); break;
+      case 'planPay': CB.plan.pay(); break;
+      case 'planCheck': CB.plan.check(); break;
       case 'restore': restore(false); break;
       case 'wipe': U.confirm({ title: 'Delete all data on this device?', text: 'Every member, payment, enquiry and setting is removed. This can’t be undone. Download a backup first if you might need it.', ok: 'Delete everything', danger: true, onOk: startOver }); break;
       case 'leaveExample': U.confirm({ title: 'Leave the example gym?', text: 'The example members and payments are removed, and you can set up your own gym.', ok: 'Set up my own gym', onOk: startOver }); break;
@@ -2120,6 +2204,11 @@
       if (t.value !== 'two' && am && am.checked) $('input[name=sun][value=same]', box).checked = true;
     }
     if (t.name === 'wizTrials' && wiz) wiz.trials = t.checked;
+    if (t.form && t.form.id === 'fPay' && t.type === 'checkbox') {
+      const r = t.closest('.pay-way'), more = $('.pay-more[data-for="' + t.name + '"]', t.form);
+      if (r) r.classList.toggle('off', !t.checked);
+      if (more) more.hidden = !t.checked;
+    }
     if (t.dataset.act === 'trialsOn') { S.saveRules({ trials: t.checked }); U.toast(t.checked ? 'Free trials switched on. Share your new page link.' : 'Free trials switched off. Share your new page link.'); paint(false); }
     if (t.dataset.act === 'planOn') { S.setPlanActive(t.dataset.id, t.checked); U.toast(t.checked ? 'Plan switched on' : 'Plan switched off. Members won’t see it.'); paint(false); }
     if (t.dataset.act === 'addonOn') { S.setAddonActive(t.dataset.id, t.checked); U.toast(t.checked ? 'Extra switched on' : 'Extra switched off. Members won’t see it.'); paint(false); }
@@ -2162,15 +2251,31 @@
       if (nm) return err(nm, 'name');
       // The example gym has no number; a real gym needs one for members and for people who see its page.
       if (!ex() || el.phone.value.trim()) { const ph = S.phoneProblem(el.phone.value); if (ph) return err(ph, 'phone'); }
-      if (el.upi.value.trim() && !UPI_RE.test(el.upi.value.trim())) return err('That doesn’t look like a UPI ID. It should look like name@bank.', 'upi');
       const h = readHours(f);
       if (h.err) return err(h.err, h.field);
       const rv = el.review.value.trim();
       if (rv && !/^https?:\/\/[^\s/]+\.[^\s]+$/i.test(rv)) return err('The review link should start with https://', 'review');
-      S.saveGym(Object.assign({ name: el.name.value, area: el.area.value, phone: el.phone.value, upi: el.upi.value, review: rv }, h));
+      S.saveGym(Object.assign({ name: el.name.value, area: el.area.value, phone: el.phone.value, review: rv }, h));
       U.toast('Gym details saved');
       draw();
       requestAnimationFrame(() => { const c = document.getElementById('set-gym'); if (c) c.scrollIntoView({ block: 'start' }); });
+    }
+    if (f.id === 'fPay') {
+      const el = f.elements, err = (t, n) => formErr(f, '#payErr', t, n);
+      const upi = el.upi.value.trim(), on = (n) => el[n].checked;
+      if (upi && !UPI_RE.test(upi)) return err('That doesn’t look like a UPI ID. It should look like name@bank.', 'upi');
+      if ((on('pUpi') || on('pQr')) && !upi) return err('Type your UPI ID, or switch off “Pay with a UPI app” and “QR code”.', 'upi');
+      const acc = el.account.value.replace(/[\s-]/g, ''), ifsc = el.ifsc.value.trim().toUpperCase();
+      if (on('pBank') || acc || ifsc || el.holder.value.trim()) {
+        if (on('pBank') && !el.holder.value.trim()) return err('Type the name on the bank account.', 'holder');
+        if ((on('pBank') || acc) && !/^\d{6,20}$/.test(acc)) return err('The account number should be 6 to 20 digits.', 'account');
+        if ((on('pBank') || ifsc) && !S.IFSC_RE.test(ifsc)) return err('An IFSC has 11 letters and numbers, like HDFC0001234. It’s on your cheque book or bank app.', 'ifsc');
+      }
+      if (!on('pUpi') && !on('pQr') && !on('pBank') && !on('pDesk')) return err('Switch on at least one way to pay, so members know how to pay you.', 'pDesk');
+      S.savePay({ upi, pay: { upi: on('pUpi'), qr: on('pQr'), bank: on('pBank'), desk: on('pDesk'), holder: el.holder.value, account: acc, ifsc, bankName: el.bankName.value, deskNote: el.deskNote.value } });
+      U.toast('Payment options saved. Members see them with their next link.');
+      paint(false);
+      requestAnimationFrame(() => { const c = document.getElementById('set-pay'); if (c) c.scrollIntoView({ block: 'start' }); });
     }
     if ((f.id === 'fRefer' || f.id === 'fRules') && !rulesOk(f)) return;
     if (f.id === 'fRefer') {
@@ -2205,7 +2310,8 @@
     const onInstall = () => { if (host && sec === 'settings' && !U.modalOpen()) paint(false); };
     document.addEventListener('gymzaro-installable', onInstall);
     qrStart();
-    return () => { off(); qrStop(); document.removeEventListener('gymzaro-installable', onInstall); host = null; };
+    const offPlan = CB.plan.start(planChanged);
+    return () => { off(); qrStop(); offPlan(); document.removeEventListener('gymzaro-installable', onInstall); host = null; };
   }
 
   CB.owner = { render, queueCheckin };

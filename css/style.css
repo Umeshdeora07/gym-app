@@ -446,6 +446,7 @@ button.more-go { background: none; border: 0; margin-top: auto; }
 .po-l { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
 .po-l .amt { font-size: clamp(64px, 8vw, 96px); }
 .po-l .btn { margin-top: 6px; }
+.po-note { margin: 0; color: var(--mute); font-size: 15px; line-height: 1.5; max-width: 36ch; }
 .price-one .po-r { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; margin: 0; }
 @media (max-width: 760px) { .price-one { grid-template-columns: 1fr; } .price-one .po-r { grid-template-columns: 1fr; } }
 .foot-base { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; margin-top: 36px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--dim); font-size: 14px; }
@@ -611,6 +612,20 @@ button.more-go { background: none; border: 0; margin-top: auto; }
 .ex-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: clamp(14px, 2vw, 20px) clamp(14px, 3vw, 36px) 0; padding: 10px 12px 10px 14px; border-radius: 16px; background: var(--amber-soft); border: 1px solid rgba(255, 176, 32, .35); font-size: 14px; max-width: 1128px; }
 .ex-bar > .ic { color: var(--amber); }
 .ex-bar span { flex: 1 1 240px; }
+/* The gym's Gymzaro plan: a line under the top bar (free trial, ending soon, ended, payment being checked) */
+.plan-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: clamp(14px, 2vw, 20px) clamp(14px, 3vw, 36px) 0; padding: 10px 12px 10px 14px; border-radius: 16px; background: var(--card); border: 1px solid var(--line2); font-size: 14px; max-width: 1128px; }
+.plan-bar > .ic { flex: none; color: var(--mute); }
+.plan-bar > span { flex: 1 1 240px; }
+.plan-bar.soon { background: var(--amber-soft); border-color: rgba(255, 176, 32, .35); }
+.plan-bar.soon > .ic { color: var(--amber); }
+.plan-bar.last { background: var(--red-soft); border-color: rgba(255, 65, 54, .45); }
+.plan-bar.last > .ic { color: var(--red); }
+.plan-bar.wait { background: var(--blue-soft); border-color: rgba(124, 180, 255, .35); }
+.plan-bar.wait > .ic { color: var(--blue); }
+.plan-facts { margin-bottom: 14px; }
+.plan-facts .wide { grid-column: 1 / -1; }
+.plan-mo { margin: 4px 0 14px; }
+.lock-acts { display: grid; gap: 10px; margin: 6px 0 4px; }
 .o-sec.swap { animation: viewin .45s var(--ease) both; }
 .o-sec > * + *, #todayRest > * + * { margin-top: 14px; }
 .o-sec > .o-head + * { margin-top: 20px; }
@@ -634,7 +649,7 @@ button.more-go { background: none; border: 0; margin-top: auto; }
   .o-btab.on { color: var(--lime); }
   .o-btab.on .ic { transform: translateY(-1px) scale(1.08); }
   .o-btab .badge { position: absolute; top: 4px; left: calc(50% + 6px); margin: 0; min-width: 18px; height: 18px; padding: 0 5px; font-size: 11px; }
-  .ex-bar { margin: 12px 14px 0; }
+  .ex-bar, .plan-bar { margin: 12px 14px 0; }
   .o-main .chips { flex-wrap: nowrap; overflow-x: auto; margin-inline: -14px; padding-inline: 14px; scrollbar-width: none; }
   .o-main .chips::-webkit-scrollbar { display: none; }
   body[data-view=owner] .toasts { bottom: calc(82px + var(--below)); }
@@ -720,6 +735,21 @@ button.tile:hover { border-color: var(--line2); transform: translateY(-2px); }
 .upi-id { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin-top: 8px; color: var(--dim); }
 .upi-id b { color: var(--ink); overflow-wrap: anywhere; }
 @media (max-width: 420px) { .upi-qr { grid-template-columns: 1fr; justify-items: center; text-align: center; } .upi-qr .qr { width: 200px; } .upi-id { justify-content: center; } }
+/* The ways to pay a gym: its bank details and the desk, in the member's pay box and at the desk. */
+.pay-id { margin: -2px 0 14px; }
+.pay-id .upi-id { justify-content: center; margin: 0; }
+.pay-bank { margin: 0 0 12px; }
+.pay-bank .pf-h { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.pay-bank .pf-h .ic { width: 18px; height: 18px; color: var(--lime); }
+.pay-bank .facts { margin-bottom: 8px; }
+.pay-bank .facts dd { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px; }
+.pay-desk { display: flex; align-items: flex-start; gap: 8px; margin: 4px 0 6px; }
+.pay-desk .ic { flex: none; width: 18px; height: 18px; margin-top: 2px; color: var(--dim); }
+.bank-facts { margin: 4px 0 10px; }
+.bank-facts .facts { margin-bottom: 6px; }
+/* Settings: a way to pay, and its details while it's switched on. */
+.pay-more { margin: -2px 0 4px; padding: 14px 14px 2px; border-radius: 14px; border: 1px dashed var(--line2); }
+.pay-more[hidden] { display: none; }
 .ok-wrap { padding: 4px 0; text-align: center; }
 .ok-big { display: grid; place-items: center; margin: 6px auto 14px; }
 .ok-big svg { width: 96px; height: 96px; filter: drop-shadow(0 0 30px rgba(212, 255, 58, .45)); animation: popin .5s var(--ease) both; }
@@ -1448,3 +1478,30 @@ button.pass-tip { width: 100%; margin-top: 2px; }
   body.printing .ci-steps b { font-size: inherit; }
   body.printing .ci-steps li::before { width: 34px; height: 34px; font-size: 18px; }
 }
+
+/* ---------- Gymzaro's admin page (admin.html) ---------- */
+.adm { min-height: 100vh; min-height: 100dvh; padding-bottom: calc(80px + var(--below)); }
+.adm-top { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 8px max(4vw, 14px); background: rgba(12, 12, 14, .9); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); }
+.adm-top .o-brand { padding: 0; margin-right: auto; font-size: 20px; }
+.adm-top .logo-mark { width: 30px; height: 30px; }
+.adm-who { color: var(--dim); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.adm-body { max-width: 1100px; margin: 0 auto; padding: clamp(18px, 3vw, 32px) max(4vw, 14px); display: grid; gap: 14px; }
+.adm-body > .o-head { margin-bottom: 6px; }
+.adm-in { width: min(460px, 100%); margin: 6vh auto 0; }
+.adm-in h1 { font-size: clamp(30px, 5vw, 40px); margin-bottom: 8px; }
+.adm-in .muted { margin-bottom: 18px; }
+.adm-alt { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; margin-top: 14px; }
+.adm-wait { display: flex; align-items: center; gap: 8px; padding: 24px 0; }
+.adm-steps { display: grid; gap: 14px; margin: 0 0 16px; padding-left: 22px; }
+.adm-steps li { padding-left: 4px; }
+.adm-line { margin: 10px 0; padding: 12px 14px; border-radius: 12px; background: #000; border: 1px solid var(--line2); font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--lime); }
+.adm-list { display: grid; gap: 8px; container-type: inline-size; }
+.adm-pay .lrow-main { cursor: default; }
+.adm-amt { display: inline; color: var(--ink); }
+.adm-tools { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+.adm-tools .search.sm { max-width: none; }
+.adm-chips { margin-bottom: 14px; }
+.adm-facts { margin: 12px 0 4px; }
+.adm-date { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-top: 14px; }
+.adm-date .fld { flex: 1 1 200px; margin: 0; }
+@media (max-width: 600px) { .adm-who { display: none; } }

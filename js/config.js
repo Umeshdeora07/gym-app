@@ -13,5 +13,11 @@
     authUrl: own.authUrl || 'https://identitytoolkit.googleapis.com/v1',
     tokenUrl: own.tokenUrl || 'https://securetoken.googleapis.com/v1',
     dbUrl: own.dbUrl || 'https://firestore.googleapis.com/v1',
+    /* The gyms' own Gymzaro plan (js/plan.js): trialDays free, then price a month, paid by UPI to upi. Gyms are
+       reminded remindDays before their plan ends, and Gymzaro closes for a gym when its plan ends unpaid.
+       While upi is empty the plan is switched off: no gym sees it, and no gym is ever closed.
+       name is shown in the gym's UPI app when it pays. whatsapp (digits with the country code, like 919876543210)
+       is where gyms can message Gymzaro about a payment. Both upi and whatsapp are shown to every gym. */
+    billing: Object.assign({ upi: '', name: 'Gymzaro', whatsapp: '', price: 999, trialDays: 7, remindDays: 2 }, own.billing || {}),
   };
 })();

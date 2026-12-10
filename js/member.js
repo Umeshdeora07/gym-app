@@ -971,34 +971,56 @@
   }
   const iAm = (d) => 'Hi ' + d.g.n + ', this is ' + d.m.n + ' (member ID ' + d.m.i + ').';
 
-  // Paying the gym: UPI straight to the gym's account, then a WhatsApp message so they can record it.
+  /* Paying the gym, in the ways the gym chose: a UPI app, a QR, bank transfer or the desk. The money goes straight to
+     the gym; then a WhatsApp message tells them, so they can record it and send the receipt. */
+  const bankRow = (label, v, k) => '<div><dt>' + label + '</dt><dd>' + esc(v) + (k ? ' <button class="link" type="button" data-copy="' + k + '">Copy</button>' : '') + '</dd></div>';
   function payModal(title, amount, what) {
     const d = data, g = d.g;
     if (d.x) {
       U.modal(title, '<p class="muted">This is the example gym, so payments are switched off. In your gym’s app, this is where you pay ' + money(amount) + ' with any UPI app, straight to the gym.</p><div class="modal-actions"><button class="btn primary" type="button" data-close>OK</button></div>', null, { focus: false });
       return;
     }
-    const tell = iAm(d) + ' I’ve paid ' + money(amount) + ' by UPI for ' + what + '.';
-    if (!g.u) {
-      U.modal(title, '<p class="muted">Pay <b>' + money(amount) + '</b> for ' + esc(what) + ' at the front desk, by cash, UPI or card.</p>' +
+    // Links made before gyms chose their ways show a UPI app and the QR when there's a UPI ID, else the desk.
+    const pm = g.pm || (g.u ? [1, 1, 0, 0] : [0, 0, 0, 1]);
+    const w = { upi: !!(pm[0] && g.u), qr: !!(pm[1] && g.u), bank: !!(pm[2] && g.bk), desk: !!pm[3] };
+    const deskLine = 'at the front desk, by cash, UPI or card.' + (g.dn ? '</p><p class="muted sm">' + esc(g.dn) : '');
+    if (!w.upi && !w.qr && !w.bank) {
+      U.modal(title, '<p class="muted">' + (w.desk ? 'Pay <b>' + money(amount) + '</b> for ' + esc(what) + ' ' + deskLine : 'Ask ' + esc(g.n) + ' how to pay <b>' + money(amount) + '</b> for ' + esc(what) + '.') + '</p>' +
         '<div class="modal-actions"><button class="btn wa" type="button" id="mpAsk">' + icon('chat') + ' Tell the gym on WhatsApp</button></div>',
-        (card) => $('#mpAsk', card).addEventListener('click', () => toGym(iAm(d) + ' I’d like to pay for ' + what + ' (' + money(amount) + '). When can I come?')), { focus: false });
+        (card) => $('#mpAsk', card).addEventListener('click', () => toGym(iAm(d) + ' I’d like to pay for ' + what + ' (' + money(amount) + '). ' + (w.desk ? 'When can I come?' : 'How can I pay?'))), { focus: false });
       return;
     }
-    const upi = S.upiLink(g.u, g.n, amount, d.m.i + ' ' + what);
-    U.modal(title,
-      '<p class="muted">Pay <b>' + money(amount) + '</b> to ' + esc(g.n) + '. The money goes straight to the gym’s UPI account.</p>' +
-      (preview() ? '<button class="btn primary lg wide" type="button" id="mpUpi">' + icon('wallet') + ' Pay with a UPI app</button>' : '<a class="btn primary lg wide" href="' + esc(upi) + '">' + icon('wallet') + ' Pay with a UPI app</a>') +
-      '<p class="fine c">Opens GPay, PhonePe, Paytm or your bank’s app.</p>' +
-      '<div class="upi-qr">' + U.qrSvg(upi, 'UPI QR code for ' + money(amount)) + '<small>Paying from another phone? Scan this with any UPI app.<span class="upi-id">UPI ID <b>' + esc(g.u) + '</b> <button class="link" type="button" id="mpCopy">Copy</button></span></small></div>' +
-      '<h4 class="pf-h">After you pay</h4><p class="muted sm">Tell the gym, so they can update your plan and send your receipt.</p>' +
-      '<button class="btn wa wide" type="button" id="mpTell">' + icon('chat') + ' I’ve paid, tell the gym</button>',
-      (card) => {
-        const u = $('#mpUpi', card);
-        if (u) u.addEventListener('click', () => U.toast('In the member’s app, this opens their UPI app'));
-        $('#mpCopy', card).addEventListener('click', () => U.copy(g.u, 'UPI ID'));
-        $('#mpTell', card).addEventListener('click', () => toGym(tell));
-      }, { focus: false });
+    const upi = g.u ? S.upiLink(g.u, g.n, amount, d.m.i + ' ' + what) : '';
+    const tell = iAm(d) + ' I’ve paid ' + money(amount) + ' for ' + what + '.';
+    const idLine = '<span class="upi-id">UPI ID <b>' + esc(g.u) + '</b> <button class="link" type="button" data-copy="u">Copy</button></span>';
+    let h = '<p class="muted">Pay <b>' + money(amount) + '</b> to ' + esc(g.n) + '. The money goes straight to the gym' + (w.upi || w.qr ? '’s UPI account' : '') + '.</p>';
+    if (w.upi) {
+      h += (preview() ? '<button class="btn primary lg wide" type="button" id="mpUpi">' + icon('wallet') + ' Pay with a UPI app</button>' : '<a class="btn primary lg wide" href="' + esc(upi) + '">' + icon('wallet') + ' Pay with a UPI app</a>') +
+        '<p class="fine c">Opens GPay, PhonePe, Paytm or your bank’s app.</p>';
+    }
+    if (w.qr) h += '<div class="upi-qr">' + U.qrSvg(upi, 'UPI QR code for ' + money(amount)) + '<small>' + (w.upi ? 'Paying from another phone? Scan this with any UPI app.' : 'Scan this with any UPI app to pay.') + idLine + '</small></div>';
+    else if (w.upi) h += '<p class="fine c pay-id">' + idLine + '</p>';
+    if (w.bank) {
+      const b = g.bk;
+      h += '<div class="pay-bank"><h4 class="pf-h">' + icon('bank') + ' Bank transfer</h4><dl class="facts one">' + bankRow('Name', b[0]) + bankRow('Account number', b[1], 'acc') + bankRow('IFSC', b[2], 'ifsc') + (b[3] ? bankRow('Bank', b[3]) : '') + '</dl>' +
+        '<p class="fine">Send ' + money(amount) + ' by IMPS, NEFT or your bank’s app. Put “' + esc(d.m.i) + '” in the note.</p></div>';
+    }
+    if (w.desk) h += '<p class="muted sm pay-desk">' + icon('pin') + '<span>Or pay ' + deskLine.replace('</p><p class="muted sm">', ' ') + '</span></p>';
+    h += '<h4 class="pf-h">After you pay</h4><p class="muted sm">Tell the gym, so they can update your plan and send your receipt.</p>' +
+      '<button class="btn wa wide" type="button" id="mpTell">' + icon('chat') + ' I’ve paid, tell the gym</button>';
+    U.modal(title, h, (card) => {
+      const u = $('#mpUpi', card);
+      if (u) u.addEventListener('click', () => U.toast('In the member’s app, this opens their UPI app'));
+      card.addEventListener('click', (e) => {
+        const c = e.target.closest('[data-copy]');
+        if (!c) return;
+        const k = c.dataset.copy;
+        if (k === 'u') U.copy(g.u, 'UPI ID');
+        else if (k === 'acc') U.copy(g.bk[1], 'Account number');
+        else if (k === 'ifsc') U.copy(g.bk[2], 'IFSC');
+      });
+      $('#mpTell', card).addEventListener('click', () => toGym(tell));
+    }, { focus: false });
   }
 
   /* ---------- events ---------- */

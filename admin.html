@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Gymzaro admin</title>
+<meta name="theme-color" content="#0c0c0e">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'%3E%3Crect x='.5' y='.5' width='33' height='33' rx='9.5' fill='%2317171b' stroke='%23fff' stroke-opacity='.14'/%3E%3Cpath d='M11.2 11.5H22.8L11.2 22.5H22.8' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3Crect x='7.3' y='7.3' width='3.4' height='8.4' rx='1.7' fill='%23d4ff3a'/%3E%3Crect x='23.3' y='18.3' width='3.4' height='8.4' rx='1.7' fill='%23d4ff3a'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<script>
+document.documentElement.className = 'js';
+// Gymzaro's admin page: its sign-in is kept apart from the gym app's, so both can be used in one browser.
+window.CB = { authKey: 'gymzaro-admin-auth-v1' };
+</script>
+</head>
+<body data-view="admin">
+<main class="adm" id="admin">
+  <noscript><p>Gymzaro admin needs JavaScript turned on.</p></noscript>
+</main>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<div class="modal" id="modal" hidden></div>
+
+<script>
+// Load the page's files. A device that has used Gymzaro keeps a copy of the app (sw.js), and an older copy could hand
+// this page old files. So first ask for the newest copy: if there is one, this page opens again once it's in place.
+(function () {
+  var files = ['js/store.js', 'js/ui.js', 'js/config.js', 'js/cloud.js', 'js/plan.js', 'js/admin.js'];
+  var loaded = false;
+  function load() {
+    if (loaded) return;
+    loaded = true;
+    files.forEach(function (f) { var s = document.createElement('script'); s.src = f; s.async = false; document.body.appendChild(s); });
+  }
+  var sw = navigator.serviceWorker;
+  if (!sw || !sw.controller) return load();
+  sw.addEventListener('controllerchange', function () { if (!loaded || window.gzAdminOld) location.reload(); });
+  sw.getRegistration().then(function (r) {
+    if (!r) return load();
+    if (r.installing || r.waiting) return;   // a newer copy is on its way: wait for it
+    return r.update().then(function () { if (!r.installing && !r.waiting) load(); });
+  }).catch(load);
+  setTimeout(load, 15000);   // never wait longer than this
+})();
+</script>
+</body>
+</html>

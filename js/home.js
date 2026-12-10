@@ -3,6 +3,10 @@
   'use strict';
   const CB = window.CB, S = CB.store, U = CB.ui, fx = S.fx;
   const { $, $$, esc, icon, money } = U;
+  // Gymzaro's own price and free days (js/config.js → billing), for the website text.
+  const GZ = () => { const b = (CB.config && CB.config.billing) || {}, n = (v, d) => (v === '' || v == null || !isFinite(+v) ? d : Math.max(0, Math.round(+v)));
+    return { price: money(Math.max(1, n(b.price, 999))), free: n(b.trialDays, 7), remind: n(b.remindDays, 2) }; };
+  const startBtn = (cls) => '<a class="btn ' + cls + ' lg" href="#owner">' + (GZ().free ? 'Start free for ' + U.plural(GZ().free, 'day') : 'Set up your gym') + ' ' + icon('arrow') + '</a>';
 
   let storyObs = null, calcRaf = 0;
 
@@ -46,8 +50,8 @@
         '<span class="kicker"><b>' + CB.brand.name + '</b> Gym software for India</span>' +
         '<h1><span class="line"><span>Keep your</span></span><span class="line"><span>members</span></span><span class="line"><span>coming</span></span><span class="line"><span>back.</span></span></h1>' +
         '<p class="lead">Gymzaro shows you who stopped coming, whose plan is ending and who asked about joining. Call, renew or reply in one tap. Your members get their own app on a WhatsApp link.</p>' +
-        '<div class="cta-row"><a class="btn primary lg" href="#owner">Set up your gym ' + icon('arrow') + '</a><button class="btn ghost lg" type="button" data-act="example">See an example gym</button></div>' +
-        '<div class="ticks"><span>' + icon('check') + 'Works on any phone or laptop</span><span>' + icon('check') + 'UPI payments go straight to you</span><span>' + icon('check') + 'Your plans, your prices</span></div>' +
+        '<div class="cta-row">' + startBtn('primary') + '<button class="btn ghost lg" type="button" data-act="example">See an example gym</button></div>' +
+        '<div class="ticks">' + (GZ().free ? '<span>' + icon('check') + U.plural(GZ().free, 'day') + ' free to try</span>' : '') + '<span>' + icon('check') + 'Works on any phone or laptop</span><span>' + icon('check') + 'UPI payments go straight to you</span><span>' + icon('check') + 'Your plans, your prices</span></div>' +
       '</div>' +
       '<div class="hero-vis"><div class="tilt" id="heroTilt"><div class="floaty">' + phone(scrToday(st), 'hero-phone') + '</div></div>' +
         (r0 ? '<div class="fcard f1"><span class="fdot red">' + icon('phone') + '</span><div><b>' + esc(short(r0.name)) + ' · ' + fx.absent(r0) + ' days</b><small>Top of today’s call list</small></div></div>' : '') +
@@ -55,7 +59,7 @@
         '<div class="fcard f3"><span class="fdot wa">' + icon('chat') + '</span><div><b>Reminder sent</b><small>Written for you on WhatsApp</small></div></div>' +
       '</div></div>' +
       '<div class="wrap"><div class="hero-stats rv">' +
-        '<div><b>2 min</b><span>to set up your gym</span></div><div><b>₹999</b><span>a month, all included</span></div>' +
+        '<div><b>2 min</b><span>to set up your gym</span></div><div><b>' + GZ().price + '</b><span>a month' + (GZ().free ? ', after ' + U.plural(GZ().free, 'day') + ' free' : ', all included') + '</span></div>' +
         '<div><b>0</b><span>apps to install</span></div><div><b>1 link</b><span>for each member’s app</span></div>' +
       '</div></div></section>';
   }
@@ -178,21 +182,27 @@
   }
 
   function pricing() {
+    const g = GZ();
     const pts = ['Unlimited members', 'QR check-in with your own gym QR', 'Renewal and missed-visit reminders', 'UPI payments and receipts', 'Money to collect and expenses', 'Personal training packs', 'Enquiries, with free trials if you offer them', 'A member app for everyone', 'Workouts, diet and badges', 'Goal calculator for members', 'Refer a friend rewards', 'Class timetable and your gym’s page', 'Your own plans, prices and extras', 'Money by month and backups'];
     return '<section class="band" id="pricing"><div class="wrap">' +
-      '<div class="sec-h rv"><span class="eyebrow">Pricing</span><h2>One plan. Everything included.</h2><p>One simple monthly price for your whole gym, with every feature.</p></div>' +
+      '<div class="sec-h rv"><span class="eyebrow">Pricing</span><h2>One plan. Everything included.</h2><p>' + (g.free ? 'Try it free for ' + U.plural(g.free, 'day') + '. Then one' : 'One') + ' simple monthly price for your whole gym, with every feature.</p></div>' +
       '<article class="card price price-one hot rv"><div class="po-l"><h3>Gymzaro</h3><p class="muted">For one gym, with all its members</p>' +
-        '<div class="amt">₹999<small>/month</small></div><a class="btn primary lg" href="#owner">Set up your gym ' + icon('arrow') + '</a></div>' +
+        '<div class="amt">' + g.price + '<small>/month</small></div>' +
+        '<p class="po-note">' + (g.free ? 'First ' + U.plural(g.free, 'day') + ' free. ' : '') + 'Then pay by UPI for 1, 3, 6 or 12 months at a time. Nothing is taken from your account on its own.</p>' +
+        startBtn('primary') + '</div>' +
         '<ul class="po-r">' + pts.map((p) => '<li>' + icon('check') + p + '</li>').join('') + '</ul></article>' +
       '</div></section>';
   }
 
   function faq() {
+    const g = GZ();
     const qs = [
       ['Do my members need to download an app?', 'No. You send each member their own link on WhatsApp. It opens in any phone browser. They scan your gym’s QR with it to check in, and see their plan dates and your prices. They can add it to their home screen to open it like an app.'],
       ['Where is my gym’s data kept?', 'On the phone or laptop where you set up Gymzaro, inside its browser. Nobody else can see it. Only members’ QR check-ins pass through Gymzaro online, on their way to your phone. Download a backup from Settings every week and keep it somewhere safe, like Google Drive or your email.'],
       ['Can I use it on two phones?', 'For now, Gymzaro keeps your gym on one device at a time. To move to a new phone or laptop, download a backup and restore it there. Using it on several devices at once is coming later.'],
-      ['How much does Gymzaro cost?', '₹999 a month for one gym. Every feature is included: unlimited members, check-ins, reminders, UPI payments, money to collect and expenses, personal training packs, the member app with workouts and diet, and your gym’s own page.'],
+      ['How much does Gymzaro cost?', (g.free ? 'The first ' + U.plural(g.free, 'day') + ' are free. Then it’s ' : '') + g.price + ' a month for one gym. Every feature is included: unlimited members, check-ins, reminders, UPI payments, money to collect and expenses, personal training packs, the member app with workouts and diet, and your gym’s own page.'],
+      ['How do I pay for Gymzaro?', 'In the app, open Settings, then Your Gymzaro plan, and tap Pay. Pay with any UPI app, for 1, 3, 6 or 12 months, then tap “I’ve paid”. We check the money arrived and confirm it, usually within a day. Nothing is ever taken from your account on its own.'],
+      ['What if I don’t renew in time?', 'From ' + U.plural(g.remind, 'day') + ' before your plan ends, the app reminds you to renew. If it isn’t paid by the end date, Gymzaro closes on your phone until you pay. Your gym’s data stays safe on your phone, you can still download a backup, and your members’ apps keep working. Your members never see your Gymzaro plan.'],
       ['How do members pay?', 'With any UPI app, straight to your own UPI ID. Gymzaro never touches the money. When it reaches you, record the payment in one tap and send the receipt on WhatsApp.'],
       ['What do members get in their app?', 'Scan to check in, their plan dates and your prices, and UPI payments to you. They also get a workout plan with exercises to tick off, a weekly streak and badges, a goal calculator, a sample day of Indian food for their goal, and places to log their weight, measurements and progress photos. What they log stays on their own phone.'],
       ['Can a trainer choose a member’s workout?', 'Yes. Open the member’s profile and pick a plan under Training. It shows in their app the next time you send them their link. You can also sell personal training packs and mark each session done.'],
@@ -211,8 +221,8 @@
   function cta() {
     return '<section class="band"><div class="wrap"><div class="cta-band rv">' +
       '<h2>Set up your gym in two minutes</h2>' +
-      '<div class="cta-foot"><p>Add your plans and prices, then your members. ₹999 a month, with nothing to install.</p>' +
-      '<div class="cta-row"><a class="btn dark lg" href="#owner">Set up your gym ' + icon('arrow') + '</a><button class="btn outline-dark lg" type="button" data-act="example">See an example gym</button></div></div>' +
+      '<div class="cta-foot"><p>Add your plans and prices, then your members. ' + (GZ().free ? 'Free for ' + U.plural(GZ().free, 'day') + ', then ' : '') + GZ().price + ' a month, with nothing to install.</p>' +
+      '<div class="cta-row">' + startBtn('dark') + '<button class="btn outline-dark lg" type="button" data-act="example">See an example gym</button></div></div>' +
       '</div></div></section>';
   }
 

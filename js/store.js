@@ -197,11 +197,33 @@
     return { id: String(c.id || ''), name: String(c.name).trim().slice(0, 30), days, time, mins: Math.min(240, Math.max(10, int(c.mins) || 60)), coach: String(c.coach || '').trim().slice(0, 30) };
   }
 
+  /* How members pay the gym: which ways they see in their app (a UPI app, a QR, bank transfer, the desk) and the
+     bank details and desk note. The UPI ID itself is gym.upi. Gyms from before these choices see what they saw then. */
+  const IFSC_RE = /^[A-Z]{4}0[A-Z0-9]{6}$/;
+  function cleanPay(p) {
+    p = p && typeof p === 'object' ? p : {};
+    const on = (v, d) => (v == null ? d : !!v);
+    return {
+      upi: on(p.upi, true), qr: on(p.qr, true), bank: on(p.bank, false), desk: on(p.desk, true),
+      holder: String(p.holder || '').trim().replace(/\s+/g, ' ').slice(0, 60),
+      account: digits(p.account).slice(0, 20),
+      ifsc: String(p.ifsc || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 11),
+      bankName: String(p.bankName || '').trim().replace(/\s+/g, ' ').slice(0, 40),
+      deskNote: String(p.deskNote || '').trim().replace(/\s+/g, ' ').slice(0, 120),
+    };
+  }
+  // The ways members actually see: a way that needs the UPI ID or the bank details is left out without them.
+  function payWays(g) {
+    g = g || S.gym;
+    const p = g.pay || cleanPay(), bankOk = !!(p.holder && p.account.length >= 6 && IFSC_RE.test(p.ifsc));
+    return { upi: !!(p.upi && g.upi), qr: !!(p.qr && g.upi), bank: !!(p.bank && bankOk), desk: !!p.desk, bankOk };
+  }
+
   /* ---------- state ---------- */
   function blank() {
     return {
       v: 1, setup: false, example: false, created: Date.now(), pin: '', backupAt: null,
-      gym: { name: '', area: '', phone: '', upi: '', hrs: 'one', open: '06:00', close: '22:00', open2: '', close2: '', sun: 'same', code: '', review: '' },
+      gym: { name: '', area: '', phone: '', upi: '', hrs: 'one', open: '06:00', close: '22:00', open2: '', close2: '', sun: 'same', code: '', review: '', pay: cleanPay() },
       plans: clone(DEFAULT_PLANS), addons: clone(DEFAULT_ADDONS), rules: clone(DEFAULT_RULES), msgs: {},
       members: [], payments: [], leads: [], expenses: [], classes: [],
       seq: { m: 1001, r: 1, e: 1, p: 5, a: 7, x: 1, c: 1 },
@@ -221,6 +243,7 @@
     s.gym = Object.assign(b.gym, s.gym || {});
     if (!['one', 'two', '24'].includes(s.gym.hrs)) s.gym.hrs = 'one';
     if (!['same', 'am', 'off'].includes(s.gym.sun)) s.gym.sun = 'same';
+    s.gym.pay = cleanPay(s.gym.pay);
     s.rules = Object.assign(b.rules, s.rules || {});
     s.msgs = s.msgs && typeof s.msgs === 'object' ? s.msgs : {};
     // Messages the owner changed may still name the app by its old name.
@@ -808,6 +831,12 @@
     S = s;
     save(); keep();
   }
+  // o: { upi, pay: { upi, qr, bank, desk, holder, account, ifsc, bankName, deskNote } }
+  function savePay(o) {
+    if (o.upi != null) S.gym.upi = String(o.upi).trim();
+    S.gym.pay = cleanPay(Object.assign({}, S.gym.pay, o.pay || {}));
+    save();
+  }
   function saveGym(o) {
     ['name', 'area', 'phone', 'upi', 'hrs', 'open', 'close', 'open2', 'close2', 'sun', 'review'].forEach((k) => { if (o[k] != null) S.gym[k] = String(o[k]).trim(); });
     S.gym.name = S.gym.name.replace(/\s+/g, ' ');
@@ -863,10 +892,24 @@
   }
   function setPin(pin) { S.pin = pin || ''; save(); }
 
+  /* ---------- the gym's Gymzaro plan ----------
+     Kept apart from the gym's data (see js/plan.js), so "Start again" keeps it, and copied into backups, so a
+     restored backup on a new phone or laptop keeps the same plan. */
+  const PLAN_KEY = 'gymzaro-plan-v1';
+  function planGet() {
+    try { const o = JSON.parse(localStorage.getItem(PLAN_KEY)); return o && typeof o === 'object' && goodCode(o.code, 20) ? o : null; } catch (e) { return null; }
+  }
+  function planPut(o) {
+    try { if (o) localStorage.setItem(PLAN_KEY, JSON.stringify(o)); else localStorage.removeItem(PLAN_KEY); return true; } catch (e) { return false; }
+  }
+
   /* ---------- backup ---------- */
   function markBackup() { S.backupAt = Date.now(); save(); }
   function exportData() {
-    return JSON.stringify({ app: 'Gymzaro', saved: new Date().toISOString(), data: S });
+    const o = { app: 'Gymzaro', saved: new Date().toISOString(), data: S };
+    const plan = S.example ? null : planGet();
+    if (plan) o.plan = plan;
+    return JSON.stringify(o);
   }
   // What's in a backup file, before it's restored: { ok, name, members, saved } or { ok: false, why }.
   function checkBackup(text) {
@@ -886,6 +929,8 @@
     S.setup = true;
     if (!S.gym.code) S.gym.code = makeCode(S.gym.name);
     if (!S.qr) S.qr = newQr();
+    // The backup's Gymzaro plan comes with it. A backup made before there was one keeps this device's.
+    if (o && o.plan && typeof o.plan === 'object' && goodCode(o.plan.code, 20)) planPut(o.plan);
     save(); keep();
     return { ok: true, members: S.members.length };
   }
@@ -940,13 +985,23 @@
   const appUrl = () => String(location.href).split('#')[0];
   // Classes in a short form: [name, days as bits (1 is Sunday, 2 Monday…), 'HH:MM', minutes, coach].
   const packClasses = () => S.classes.slice().sort(byTime).map((c) => [c.name, c.days.reduce((b, x) => b | (1 << x), 0), c.time, c.mins, c.coach]);
+  /* How to pay, for the member's link: u (the UPI ID, when a UPI app or the QR is shown), pm [UPI app, QR, bank,
+     desk] as 1 or 0, bk [name, account, IFSC, bank] when bank transfer is shown, and dn, the note for the desk. */
+  function payLink(g) {
+    if (S.example) return { pm: [0, 0, 0, 1] };
+    const w = payWays(g), p = g.pay, o = { pm: [w.upi, w.qr, w.bank, w.desk].map(Number) };
+    if (w.upi || w.qr) o.u = g.upi;
+    if (w.bank) o.bk = [p.holder, p.account, p.ifsc, p.bankName];
+    if (w.desk && p.deskNote) o.dn = p.deskNote;
+    return o;
+  }
   function passData(id) {
     const m = member(id);
     if (!m) return null;
     const g = S.gym;
     const d = {
       v: 1, x: S.example ? 1 : 0, t: iso(Date.now()),
-      g: Object.assign({ n: g.name, a: g.area, p: waNum(g.phone), u: S.example ? '' : g.upi, k: g.code }, hoursLink(g)),
+      g: Object.assign({ n: g.name, a: g.area, p: waNum(g.phone), u: '', k: g.code }, hoursLink(g), payLink(g)),
       // k: their secret code, which lets their app check them in by scanning the gym's QR.
       m: { i: m.id, n: m.name, p: m.planName, s: iso(m.start), e: iso(m.expiry), z: fx.paused(m) ? iso(m.frozen.until) : '', k: m.sk || '' },
       p: plans().filter((p) => p.price > 0).map((p) => [p.name, p.months, p.price]),
@@ -1019,6 +1074,13 @@
       p: larr(o.p, 12).map((p) => [lstr(p[0], 40), lnum(p[1], 1, 60), lnum(p[2], 0, 1e7)]),
       a: larr(o.a, 30).map((a) => [lstr(a[0], 40), lnum(a[1], 0, 1e7), lstr(a[2], 12), lstr(a[3], 12), lstr(a[4], 120)]),
     };
+    // How to pay the gym. Links from before these choices have no pm: they showed a UPI app and QR, or else the desk.
+    if (Array.isArray(g.pm)) d.g.pm = [0, 1, 2, 3].map((i) => (g.pm[i] ? 1 : 0));
+    if (Array.isArray(g.bk)) {
+      const bk = [lstr(g.bk[0], 60), lstr(g.bk[1], 20).replace(/\D/g, ''), lstr(g.bk[2], 11).toUpperCase().replace(/[^A-Z0-9]/g, ''), lstr(g.bk[3], 40)];
+      if (bk[0] && bk[1].length >= 6 && IFSC_RE.test(bk[2])) d.g.bk = bk;
+    }
+    if (g.dn) d.g.dn = lstr(g.dn, 120);
     if (o.cl != null) d.cl = larr(o.cl, 40).map((c) => [lstr(c[0], 40), lnum(c[1], 0, 127), lhm(c[2]) || '00:00', lnum(c[3], 5, 300), lstr(c[4], 40)]).filter((c) => c[0] && c[1]);
     if (o.f != null) d.f = lnum(o.f, 0, 365);
     if (o.tr) d.tr = 1;
@@ -1138,7 +1200,7 @@
     Object.assign(st, { setup: true, example: true });
     // The example's QR can never check anyone in: the example gym can't turn QR check-in on.
     st.qr = { id: 'IronTempleExampleGym', key: 'ExampleOnly' };
-    st.gym = { name: 'Iron Temple Gym', area: 'Andheri West, Mumbai', phone: '', upi: '', hrs: 'two', open: '05:30', close: '11:00', open2: '16:00', close2: '22:30', sun: 'am', code: 'IRONTEMPLE', review: '' };
+    st.gym = { name: 'Iron Temple Gym', area: 'Andheri West, Mumbai', phone: '', upi: '', hrs: 'two', open: '05:30', close: '11:00', open2: '16:00', close2: '22:30', sun: 'am', code: 'IRONTEMPLE', review: '', pay: cleanPay() };
     st.addons.forEach((a) => { a.active = true; });
     const P = st.plans, A = st.addons;
     const members = [], payments = [], used = new Set();
@@ -1371,8 +1433,8 @@
     addLead, updateLead, leadContacted, bookTrial, setLeadStage, deleteLead,
     setup, saveGym, savePlan, deletePlan, setPlanActive, saveAddon, deleteAddon, setAddonActive, saveRules, saveMsg, setPin,
     cleanBody, setBody, setLeadBody,
-    exportData, markBackup, checkBackup, importData, wipe, example, loadExample, examplePass, examplePage, subscribe,
-    passData, passLink, pageData, pageLink, encode, decode, decodePage, checkinUrl, upiLink, fill, appUrl,
+    exportData, markBackup, checkBackup, importData, wipe, planGet, planPut, example, loadExample, examplePass, examplePage, subscribe,
+    passData, passLink, pageData, pageLink, encode, decode, decodePage, checkinUrl, upiLink, fill, appUrl, savePay, payWays, cleanPay, IFSC_RE,
     ciLink, parseCi, qrOn, qrOff, newQrKey, qrUploads, qrUploaded, qrDeleted, qrSynced, qrCheckins, rand, dayKey,
     sod, addDays, addMonths, endFor, diffDays, iso, fromIso, digits, waNum, validPhone, int,
     phoneInfo, phoneProblem, cleanPhone, nameProblem, tidyName,

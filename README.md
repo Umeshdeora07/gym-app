@@ -2,14 +2,15 @@
 
 Gymzaro helps a gym keep its members. It shows the owner who has stopped coming, whose plan is ending, who still owes money and who asked about joining, and lets them call, send a WhatsApp message, collect or renew in one tap. Every gym gets its own check-in QR: members scan it with their Gymzaro app to check in, with no one needed at the desk. Each member gets their own app from a link: Scan to check in, their plan dates and prices, UPI payments to the gym, a workout plan with streaks and badges, a goal calculator with a sample Indian diet, and a refer-a-friend reward.
 
-It is one website with four parts:
+It is one website with four parts, and an admin page for Gymzaro itself:
 
 | Part | Address | Who uses it |
 | --- | --- | --- |
-| **Website** | `index.html` (or `#home`) | Anyone. Explains Gymzaro, with a savings calculator, pricing (₹999 a month) and questions. |
+| **Website** | `index.html` (or `#home`) | Anyone. Explains Gymzaro, with a savings calculator, pricing (7 days free, then ₹999 a month) and questions. |
 | **Gym app** | `#owner` | The gym owner or front desk, on a phone or laptop. |
 | **Member app** | the member's personal link (`#pass=…`) | Each member, on their own phone. Nothing to install. |
 | **Gym page** | the gym's page link (`#gym=…`) | Anyone the gym shares it with: plans, prices, timings, classes and a form to ask about joining (or to book a free trial, if the gym offers them). |
+| **Admin page** | `admin.html` | Only you, Gymzaro's owner: confirm gyms' payments for Gymzaro and add time to their plans (see "Get paid by gyms"). |
 
 Everything is in simple English, and every part works on a phone.
 
@@ -33,14 +34,16 @@ Gymzaro was called Gymora until December 2026. A phone or laptop that used it un
    - **When you have time**: invite old members back, ask regulars for a Google review, and thank the most regular members.
 
    Each row has Call, WhatsApp (with the message already written) and Done.
-6. **Getting paid**: the owner records cash, UPI, card or bank payments. For UPI, Gymzaro shows a QR with the amount filled in. Members can also pay from their app with GPay, PhonePe, Paytm or any UPI app. The money goes straight to the gym's own UPI account; Gymzaro never touches it.
+6. **Getting paid**: the owner records cash, UPI, card or bank payments. For UPI, Gymzaro shows a QR with the amount filled in. Members can also pay from their app, in the ways the gym chooses in Settings: a UPI app (GPay, PhonePe, Paytm or any other), a QR, a bank transfer, or at the desk. The money goes straight to the gym; Gymzaro never touches it.
 7. **Money** shows what came in each month, what went out (rent, salaries, bills and other expenses), what's left, the money still to collect, and each trainer's share of personal training. Any month downloads as a spreadsheet.
 
 ## What the owner can change (Settings)
 
 Everything important is editable from **Settings**, with no code:
 
-- **Gym details**: name, area, WhatsApp number, UPI ID, opening hours (one timing, morning and evening, or 24 hours, and what happens on Sunday) and the gym's Google review link.
+- **Gym details**: name, area, WhatsApp number, opening hours (one timing, morning and evening, or 24 hours, and what happens on Sunday) and the gym's Google review link.
+- **How members pay you**: the gym's UPI ID (or scan the gym's UPI QR from PhonePe, Google Pay, Paytm or the bank, and Gymzaro fills it in), and a switch for each way members can pay: a UPI app, a QR, a bank transfer (account holder's name, account number, IFSC and bank) and cash or card at the desk. Members see only the ways that are switched on, the next time they get their link.
+- **Your Gymzaro plan** (once the plan is switched on, see "Get paid by gyms"): free or paid until when, Pay, and Check for updates.
 - **Plans and prices**: add, edit, delete, or switch a plan off. Members already on a plan keep their dates. A new price applies from their next renewal. A plan runs till the day before the same date: 1 month from 5 Dec is till 4 Jan. If that month is too short, it runs to its last day: 1 month from 31 Jan is till 28 Feb (29 Feb in a leap year).
 - **Extras you sell**: personal training, diet plans, supplements and more, with a price per month, per session or one time. Members see the ones switched on in the Extras tab of their app.
 - **Classes**: the class timetable (name, days, time, length and trainer). It shows on the gym page and in members' apps.
@@ -126,12 +129,12 @@ Gymzaro is online at `https://gymzaro.netlify.app` (see "Put it online").
 - **What members log stays on their phone.** Their own goal, weigh-ins, workouts, measurements and progress photos are not sent to the gym. A goal plan or workout plan the gym makes is sent in the member's link.
 - **QR check-in needs Gymzaro online.** Until it is set up, the QR shows in Settings, but members' apps show the pass for the desk instead of Scan to check in.
 - **Members with an older app link** don't get the Scan to check in button. Send them their app link again (open the member, then Send app link).
-- **The ₹999 fee isn't collected yet.** The website shows one plan, ₹999 a month for one gym with every feature, but there is no sign-up payment or monthly billing in the app.
+- **Gyms pay Gymzaro by UPI, and you confirm it by hand.** There is no AutoPay yet: a gym pays when the app reminds it, and you check the money arrived (see "Get paid by gyms").
 
 These need an online database and server, so they are not built yet:
 - **Live sync** between the owner's phone, the desk and members.
 - **Automatic WhatsApp reminders** (the WhatsApp Business API).
-- **Payments that confirm themselves**, and UPI AutoPay renewals (for example Razorpay).
+- **Payments that confirm themselves**, and UPI AutoPay for the Gymzaro plan (for example Razorpay).
 - **Busy hours**: when the gym is most crowded, shown to members.
 
 ## Turn on Gymzaro online (for QR check-in)
@@ -165,11 +168,46 @@ Gymzaro online is a free Firebase project that carries members' QR check-ins to 
 
 **Cost.** Firebase's free plan (Spark) has no time limit and needs no card. Every day it gives 50,000 reads, 20,000 writes and 20,000 deletes, and it starts again at midnight US Pacific time (about 1 pm in India). A gym phone or computer with Gymzaro open on screen looks for check-ins once a minute, which uses about 2 reads (one for the look, one for the rules that check it is the gym's own account); each check-in uses about 4 reads, 1 write and 1 delete. So the free plan is enough for roughly 20 gyms that keep Gymzaro on screen 16 hours a day, and more where owners only open it now and then. If a day's free reads run out, QR check-ins stop until the free amounts start again; members can still show their pass at the desk. To keep that from happening, switch to the pay-as-you-go plan (Blaze) before you reach that many gyms: the same free amounts stay, and only the extra is billed each month, about US$0.03 per 100,000 reads. For 100 gyms that comes to roughly ₹200 a month.
 
-### Later
+## Get paid by gyms (the Gymzaro plan)
+
+Each gym gets **7 days free**, then pays **₹999 a month** to you by UPI. It's off until you put your UPI ID in `js/config.js`, so nothing changes for gyms before then.
+
+**How it works for a gym**
+
+1. A new gym gets 7 days free from the day it's set up. A gym that was already using Gymzaro gets its 7 days from the first time it opens Gymzaro after the plan is switched on. A line at the top of the gym app shows the days left.
+2. From **2 days before** the plan ends, that line turns into a reminder with a **Renew** button, and a reminder pops up once a day. Only the gym owner sees this. Members never see anything about the gym's Gymzaro plan, and their apps keep working.
+3. The gym taps **Pay**, chooses 1, 3, 6 or 12 months, and pays with any UPI app (or scans the QR from another phone). The money goes straight to your UPI ID. Then it taps **I've paid**, with the UPI reference number if it has it.
+4. You see the payment on the admin page. Check it reached your UPI or bank account, then press **Confirm**. The gym's app picks it up when it next opens (or within 6 hours), or straight away when it presses **Check for updates**, and its plan runs on for the months paid.
+5. If the plan ends without a payment, Gymzaro **closes for that gym** until it pays: it sees a Renew screen with Pay, I've paid, Download a backup and WhatsApp. Its data stays safe on its phone. While a payment waits for you to check it, the gym stays open for up to 3 days. If you press **Not received**, the gym is told and that wait ends.
+
+The example gym is never charged. The plan needs Gymzaro online (above).
+
+**Switch it on (once)**
+
+1. In `js/config.js`, put your UPI ID and your WhatsApp number (with 91 in front) in `billing`:
+
+   ```js
+   billing: Object.assign({ upi: 'yourname@okhdfcbank', name: 'Gymzaro', whatsapp: '919876543210', price: 999, trialDays: 7, remindDays: 2 }, own.billing || {}),
+   ```
+
+   Anyone can see these two, so use a UPI ID and WhatsApp number meant for the business. `price`, `trialDays` and `remindDays` change the price, the free days and when reminders start; the website follows them.
+2. Publish the new `firestore.rules` with the Cloud Shell line from step 4 above. They add `billing` (each gym's plan) and `pays` (payments waiting to be checked). Until they are published, the plan stays off by itself, so no gym is closed for a plan it had no way to pay; it comes on within 6 hours once they are, with at least 5 free days left.
+3. Put the website online (below), so gyms get the new version.
+4. Make yourself the admin: open `https://gymzaro.netlify.app/admin.html`, make an account with your email and a password, and it shows a line with your admin ID in it. Paste that line into Cloud Shell and press Enter (it's the same rules line, with your admin ID at the end). When it says **Done**, press **Check again** on the admin page.
+
+**The admin page** (`admin.html`) shows how many gyms are paying (and about how much a month), on free trial, ending in 2 days or closed. **Payments to check** lists each "I've paid", with the amount, months, UPI reference and when it was sent: press **Confirm** or **Not received**. **Gyms** lists every gym, with search and filters. Tap one to add 1 month or 7 days, set the paid-until date, send a WhatsApp reminder, copy its plan code or remove it.
+
+**What's kept online for each gym**: its name, area and WhatsApp number, how many members it has, when its plan began and until when it has paid, under a long random plan code only its phone knows. Members' details never leave the gym's phone. Each gym's app asks for news about every 6 hours, so the plan adds only a few reads a day to Firebase.
+
+**Who gets the money.** Every payment goes straight from the gym's UPI app to your UPI ID, the same as any UPI payment. Nothing passes through Gymzaro's code, Netlify or Firebase, and there are no fees.
+
+**AutoPay (later).** For ₹999 to be taken each month on its own, with the gym able to cancel from its UPI app, you need a payment company such as Razorpay or Cashfree: your own account (with PAN, Aadhaar and a bank account for KYC), about 2–3% in fees, money in your bank 2 working days after each payment, and a small server for its payment updates.
+
+## Later
 
 - **Live sync** of all the gym's data between the owner's phone, the desk and members.
 - A domain of your own, like `gymzaro.in` or `gymzaro.com` (about ₹500–2,000 a year), added to the site on Netlify (see "Put it online").
-- **Razorpay** for automatic payment confirmation and UPI AutoPay renewals, and to charge gyms the ₹999 monthly fee.
+- **Razorpay** for automatic payment confirmation, UPI AutoPay renewals, and UPI AutoPay for the Gymzaro plan.
 - **WhatsApp Business API** for automatic reminders.
 - **GST invoices** and multi-branch support.
 
@@ -233,13 +271,15 @@ js/owner.js             the gym app (Today, Members, Enquiries, Money, Settings)
 js/member.js            the member app
 js/page.js              the gym's own page
 js/main.js              opens the right part for the address (#home, #owner, #member, #pass=…, #in=…, #ci=…, #gym=…, #start)
-js/config.js            the two Firebase values for Gymzaro online (filled in for the gymzaro project)
-js/cloud.js             talks to Gymzaro online: the gym's account, members' codes and check-ins
+js/config.js            the two Firebase values for Gymzaro online (filled in for the gymzaro project), and Gymzaro's own price, free days, UPI ID and WhatsApp (billing)
+js/cloud.js             talks to Gymzaro online: the gym's account, members' codes, check-ins and Gymzaro plans
+js/plan.js              the gym's Gymzaro plan: free days, reminders, Pay, I've paid, and closing when it ends unpaid
+admin.html, js/admin.js the admin page for Gymzaro's owner: payments to check and every gym's plan
 js/scan.js              the QR scanner: camera or photo
 js/vendor/qrcode.js     QR code library (MIT license)
 js/vendor/jsQR.js       QR reader for phones without their own (Apache 2.0 license, see jsQR-LICENSE.txt)
 firestore.rules         who may read or write what in Gymzaro online (paste into Firebase)
-tools/publish-rules.py  publishes firestore.rules from Google Cloud Shell, for when the Rules box in Firebase won't load
+tools/publish-rules.py  publishes firestore.rules from Google Cloud Shell (and adds your admin ID), for when the Rules box in Firebase won't load
 ```
 
 Default plans, extras and rules for a new gym are at the top of `js/store.js` (`DEFAULT_PLANS`, `DEFAULT_ADDONS`, `DEFAULT_RULES`). Each gym changes its own in Settings. Workout plans and the foods in the sample diet are at the top of `js/train.js`.

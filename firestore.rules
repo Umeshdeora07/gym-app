@@ -1,8 +1,8 @@
 rules_version = '2';
 
 // Gymzaro online: who may read or write what.
-// Paste this whole file into Firebase console → Firestore Database → Rules, then press Publish.
-// Each gym can only see its own data, and a member can only add a check-in for themselves,
+// Publish it with tools/publish-rules.py (see the README), or paste it into Firebase console → Firestore Database →
+// Rules and press Publish. Each gym can only see its own data, and a member can only add a check-in for themselves,
 // with the key from the gym's QR and the secret code from their own app link.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -11,6 +11,45 @@ service cloud.firestore {
     function owns(gid) { return signedIn() && exists(gymDoc(gid)) && get(gymDoc(gid)).data.owner == request.auth.uid; }
     function text(v, lo, hi) { return v is string && v.size() >= lo && v.size() <= hi; }
     function code(v) { return v is string && v.matches('^[A-Za-z0-9]{2,40}$'); }
+    // Gymzaro's admin accounts: their IDs go between the brackets. tools/publish-rules.py fills them in
+    // (and keeps the ones already live when it's run without an ID). Only they can open the admin page.
+    function admin() { return signedIn() && request.auth.uid in []; }
+    function planCode(v) { return v is string && v.matches('^[A-Za-z0-9]{20,40}$'); }
+    function gymInfo(d) {
+      return text(d.n, 0, 60) && text(d.a, 0, 80) && d.p is string && d.p.matches('^[0-9]{0,15}$')
+        && d.c is int && d.c >= 0 && d.c <= 100000;
+    }
+
+    // Each gym's Gymzaro plan, under a long random plan code that only the gym's phone knows. The gym's app adds
+    // its name, area, WhatsApp number, member count and when its plan began; only Gymzaro's admin can set how long
+    // it has paid for (paid) or turn down a payment note (no).
+    match /billing/{bid} {
+      allow get: if true;
+      allow list, delete: if admin();
+      allow create: if planCode(bid)
+        && request.resource.data.keys().hasOnly(['n', 'a', 'p', 'c', 'st', 'made', 's'])
+        && request.resource.data.keys().hasAll(['n', 'a', 'p', 'c', 'st', 'made', 's'])
+        && gymInfo(request.resource.data)
+        && request.resource.data.st is int && request.resource.data.st > 0
+        && request.resource.data.made == request.time && request.resource.data.s == request.time;
+      allow update: if admin()
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['n', 'a', 'p', 'c', 's'])
+          && gymInfo(request.resource.data) && request.resource.data.s == request.time);
+    }
+
+    // A gym's "I've paid" note, until Gymzaro's admin has checked it. Only the admin can read them.
+    match /pays/{pid} {
+      allow read, delete: if admin();
+      allow create: if pid.matches('^[A-Za-z0-9]{16,40}$')
+        && request.resource.data.keys().hasOnly(['g', 'amt', 'mo', 'ref', 'n', 't'])
+        && request.resource.data.keys().hasAll(['g', 'amt', 'mo', 'ref', 'n', 't'])
+        && planCode(request.resource.data.g)
+        && exists(/databases/$(database)/documents/billing/$(request.resource.data.g))
+        && request.resource.data.amt is int && request.resource.data.amt >= 1 && request.resource.data.amt <= 500000
+        && request.resource.data.mo is int && request.resource.data.mo >= 1 && request.resource.data.mo <= 24
+        && text(request.resource.data.ref, 0, 30) && text(request.resource.data.n, 0, 60)
+        && request.resource.data.t == request.time;
+    }
 
     match /gyms/{gid} {
       // A gym's record holds its name and the key that is printed in its QR anyway. Anyone signed in can open

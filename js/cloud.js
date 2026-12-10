@@ -1,15 +1,19 @@
-/* Gymzaro — Gymzaro online: carries members' QR check-ins to their gym's phone.
+/* Gymzaro — Gymzaro online: carries members' QR check-ins to their gym's phone, and keeps each gym's Gymzaro plan.
    It talks to Firebase (Google's database for apps) with plain web requests, so no extra code is loaded.
    Only a little is kept online:
      gyms/{gym ID}                     the gym's name, the key printed in its QR and which account owns it
      gyms/{gym ID}/members/{member ID} one secret code per member, so only real members can check in
      gyms/{gym ID}/checkins/{ID_day}   a check-in, until the gym's phone picks it up and deletes it
-   Names, phone numbers, plans and payments never leave the gym's device.
+     billing/{plan code}               the gym's Gymzaro plan: its name, area, WhatsApp number, how many members it
+                                       has, and how long it has paid for (see js/plan.js)
+     pays/{ID}                         a gym's "I've paid" note, until Gymzaro's admin has checked it
+   Members' names, phone numbers, plans and payments never leave the gym's device.
    Who may read or write what is set by the rules in firestore.rules. */
 (function () {
   'use strict';
   const CB = window.CB, C = CB.config;
-  const AUTH_KEY = 'gymzaro-auth-v1';
+  // Gymzaro's admin page keeps its sign-in apart from the gym app's (it sets CB.authKey).
+  const AUTH_KEY = CB.authKey || 'gymzaro-auth-v1';
 
   const fb = () => C.firebase || {};
   // Is Gymzaro online set up (js/config.js filled in)?
@@ -171,5 +175,58 @@
     return when(r && r.commitTime) || Date.now();
   }
 
-  CB.cloud = { ready, session, signIn, signOut, resetPassword, claimGym, setGym, putMembers, dropMembers, inbox, clear, checkIn };
+  /* ---------- the gym's Gymzaro plan (js/plan.js) ----------
+     billing/{plan code}: the gym's name (n), area (a), WhatsApp number (p), member count (c) and when its plan began
+     on its phone (st); made is when the record was made, and s when the gym's app last looked in. Only Gymzaro's
+     admin sets paid (the plan runs until then) and no (when the admin turned down a payment note).
+     None of this needs the gym to sign in: the plan code is a long random code only the gym's phone knows. */
+  async function billGet(code) {
+    try { return plain(await db('GET', docUrl('billing/' + code), null, false)); } catch (e) { if (e.code === 'NOT_FOUND') return null; throw e; }
+  }
+  // Each resolves to the time Gymzaro online took it, which also tells the phone the right time.
+  async function billMake(code, info) {
+    const w = writeNew('billing/' + code, info, 'made');
+    w.updateTransforms.push({ fieldPath: 's', setToServerValue: 'REQUEST_TIME' });
+    const r = await commit([w], false);
+    return when(r && r.commitTime) || 0;
+  }
+  async function billInfo(code, info) {
+    const r = await commit([{ update: { name: docName('billing/' + code), fields: fields(info) }, updateMask: { fieldPaths: Object.keys(info) }, currentDocument: { exists: true }, updateTransforms: [{ fieldPath: 's', setToServerValue: 'REQUEST_TIME' }] }], false);
+    return when(r && r.commitTime) || 0;
+  }
+  // "I've paid": o is { g: plan code, amt, mo: months, ref: the UPI reference or '', n: the gym's name }.
+  const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+  function newId() {
+    const a = new Uint8Array(20);
+    crypto.getRandomValues(a);
+    return Array.from(a, (x) => ABC[x % ABC.length]).join('');
+  }
+  async function payNote(o) {
+    const r = await commit([writeNew('pays/' + newId(), o, 't')], false);
+    return when(r && r.commitTime) || 0;
+  }
+
+  /* ---------- Gymzaro's admin page (admin.html) ----------
+     Only accounts listed as admin in firestore.rules can do these. */
+  // Every record in billing or pays: [{ id, ...fields }].
+  async function adminList(col) {
+    const out = [];
+    let next = '';
+    do {
+      const r = await db('GET', docUrl(col) + '?pageSize=300' + (next ? '&pageToken=' + encodeURIComponent(next) : ''), null, true);
+      ((r && r.documents) || []).forEach((d) => out.push(Object.assign(plain(d), { id: String(d.name).split('/').pop() })));
+      next = (r && r.nextPageToken) || '';
+    } while (next && out.length < 10000);
+    return out;
+  }
+  // Sets paid or no on a gym's plan (o: { paid } or { no }), and removes the payment note it was for (pay: its ID).
+  function adminSet(code, o, pay) {
+    const w = [{ update: { name: docName('billing/' + code), fields: fields(o) }, updateMask: { fieldPaths: Object.keys(o) }, currentDocument: { exists: true } }];
+    if (pay) w.push({ delete: docName('pays/' + pay) });
+    return commit(w, true);
+  }
+  const adminDrop = (path) => commit([{ delete: docName(path) }], true);
+
+  CB.cloud = { ready, session, signIn, signOut, resetPassword, claimGym, setGym, putMembers, dropMembers, inbox, clear, checkIn,
+    billGet, billMake, billInfo, payNote, adminList, adminSet, adminDrop };
 })();
