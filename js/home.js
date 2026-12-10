@@ -8,6 +8,10 @@
     return { price: money(Math.max(1, n(b.price, 999))), free: n(b.trialDays, 7), remind: n(b.remindDays, 2), deals: CB.plan && CB.plan.deals ? CB.plan.deals() : [] }; };
   // “₹5,499 for 6 months or ₹9,999 for 12 months”: the lower prices for paying ahead (billing.deals in js/config.js).
   const dealWords = (g) => { const w = g.deals.map((d) => money(d.amt) + ' for ' + U.plural(d.mo, 'month')); return w.length < 2 ? w.join('') : w.slice(0, -1).join(', ') + ' or ' + w[w.length - 1]; };
+  // Gymzaro's support email (js/config.js → support.email), or '' when it's empty or doesn't look like an email.
+  const helpMail = () => { const e = String(((CB.config && CB.config.support) || {}).email || '').trim();
+    return /^[^\s@<>"'&?#]+@[^\s@<>"'&?#]+\.[a-z]{2,}$/i.test(e) ? e : ''; };
+  const mailLink = (e) => '<a class="mail" href="mailto:' + esc(e) + '?subject=' + encodeURIComponent('Gymzaro help') + '">' + esc(e) + '</a>';
   const startBtn = (cls) => '<a class="btn ' + cls + ' lg" href="#owner" data-act="start">' + (GZ().free ? 'Start free for ' + U.plural(GZ().free, 'day') : 'Set up your gym') + ' ' + icon('arrow') + '</a>';
 
   let storyObs = null, calcRaf = 0;
@@ -198,7 +202,7 @@
   }
 
   function faq() {
-    const g = GZ();
+    const g = GZ(), m = helpMail();
     const qs = [
       ['Do my members need to download an app?', 'No. You send each member their own link on WhatsApp. It opens in any phone browser. They scan your gym’s QR with it to check in, and see their plan dates and your prices. They can add it to their home screen to open it like an app.'],
       ['Where is my gym’s data kept?', 'On the phone or laptop where you set up Gymzaro, inside its browser. Nobody else can see it. Only members’ QR check-ins pass through Gymzaro online, on their way to your phone. Download a backup from Settings every week and keep it somewhere safe, like Google Drive or your email.'],
@@ -214,6 +218,7 @@
       ['How does check-in work?', 'Every gym gets its own check-in QR when it’s set up. Print the poster from Settings and put it up at the entrance. Members open their Gymzaro app, tap Scan to check in and point the camera at it, and the visit shows on your phone. At the desk, you can also type a member’s name and tap Check in.'],
       ['Does it work without internet?', 'Yes, once it has been opened on a phone or laptop. Add it to your home screen and it opens like an app, even with no internet. Check-ins and payments are saved on the device. A member’s QR check-in waits on their phone and is sent when it’s back online. Sending WhatsApp messages and paying by UPI need internet.'],
       ['What if I forget my PIN?', 'The PIN can’t be recovered. You can clear the data on that device and restore your latest backup, so keep your backups up to date.'],
+      ...(m ? [['How do I get help?', 'Email us at ' + mailLink(m) + ' with your gym’s name and your question. If something looks wrong, add a screenshot.']] : []),
     ];
     return '<section class="band" id="faq"><div class="wrap faq-wrap">' +
       '<div class="sec-h rv"><span class="eyebrow">Questions</span><h2>Asked by gym owners</h2></div>' +
@@ -230,10 +235,12 @@
   }
 
   function footer() {
-    return '<footer class="foot"><div class="wrap foot-in">' +
+    const m = helpMail();
+    return '<footer class="foot"><div class="wrap foot-in' + (m ? ' has-help' : '') + '">' +
       '<div><a class="logo" href="#home">' + CB.brand.mark + '<span>' + CB.brand.name + '</span></a><p class="muted">Simple gym software for India: check-ins, renewals, enquiries, UPI payments and a member app, all from one link.</p></div>' +
       '<nav aria-label="Website"><b>Gymzaro</b><a href="#how">How it works</a><a href="#features">Features</a><a href="#pricing">Pricing</a><a href="#faq">Questions</a></nav>' +
       '<nav aria-label="Apps"><b>Apps</b><a href="#owner">Gym app</a><a href="#member">Member app</a><a href="#home" data-act="example">Example gym</a><a href="#home" data-act="pageEx">Example gym page</a></nav>' +
+      (m ? '<div class="foot-help"><b>Help</b><p>Questions about Gymzaro? Email us.</p>' + mailLink(m) + '</div>' : '') +
       '</div><div class="wrap foot-base"><span>© ' + new Date().getFullYear() + ' Gymzaro</span><span>Made for gyms in India</span></div></footer>';
   }
 

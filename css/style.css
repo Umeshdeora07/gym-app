@@ -360,6 +360,14 @@ input[type=range]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 
 .foot nav a { color: var(--mute); padding: 4px 0; }
 .foot nav a:hover { color: var(--lime); }
 @media (max-width: 700px) { .foot-in { grid-template-columns: 1fr 1fr; } .foot-in > div:first-child { grid-column: 1 / -1; } }
+/* Help: Gymzaro's support email (js/config.js → support.email), a fourth footer column and the last question. */
+.foot-in.has-help { grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)); }
+.foot-help b { display: block; margin-bottom: 6px; }
+.foot-in .foot-help p { margin: 0 0 2px; font-size: 15px; color: var(--mute); }
+.mail { color: var(--lime); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.mail:hover { color: var(--ink); }
+.foot-help .mail { display: inline-block; padding: 4px 0; font-weight: 600; }
+@media (max-width: 700px) { .foot-in.has-help { grid-template-columns: 1fr 1fr; } .foot-help { grid-column: 1 / -1; } }
 
 /* hero responsive */
 @media (max-width: 960px) {

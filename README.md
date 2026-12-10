@@ -6,7 +6,7 @@ It is one website with four parts, and an admin page for Gymzaro itself:
 
 | Part | Address | Who uses it |
 | --- | --- | --- |
-| **Website** | `index.html` (or `#home`) | Anyone. Explains Gymzaro, with a savings calculator, pricing (7 days free, then ₹999 a month, less for 6 or 12 months) and questions. |
+| **Website** | `index.html` (or `#home`) | Anyone. Explains Gymzaro, with a savings calculator, pricing (7 days free, then ₹999 a month, less for 6 or 12 months), questions and an email for help. |
 | **Gym app** | `#owner` | The gym owner or front desk, on a phone or laptop. |
 | **Member app** | the member's personal link (`#pass=…`) | Each member, on their own phone. Nothing to install. |
 | **Gym page** | the gym's page link (`#gym=…`) | Anyone the gym shares it with: plans, prices, timings, classes and a form to ask about joining (or to book a free trial, if the gym offers them). |
@@ -202,6 +202,12 @@ The example gym is never charged. The plan needs Gymzaro online (above).
 **Who gets the money.** Every payment goes straight from the gym's UPI app to your UPI ID, the same as any UPI payment. Nothing passes through Gymzaro's code, Netlify or Firebase, and there are no fees.
 
 **AutoPay (later).** For ₹999 to be taken each month on its own, with the gym able to cancel from its UPI app, you need a payment company such as Razorpay or Cashfree: your own account (with PAN, Aadhaar and a bank account for KYC), about 2–3% in fees, money in your bank 2 working days after each payment, and a small server for its payment updates.
+
+## Your support email
+
+The website shows Gymzaro's support email, **gymzora@gmail.com**, so gym owners can write to you: in the footer under **Help**, and as the last question, **How do I get help?** Tapping it opens their email app with the subject "Gymzaro help". It's on the website only; the gym app and members' apps don't show it.
+
+To change it, edit `support` in `js/config.js`. Anyone can see it, so use an email meant for the business. Write `email: ''` to hide it. Then change `VERSION` in `sw.js` so the website publishes.
 
 ## Later
 
