@@ -106,7 +106,7 @@
     const paying = list.filter((x) => !x.a.trial && x.a.level !== 'locked').length;
     let h = '<div class="o-head"><div><h1>Gymzaro admin</h1><p>' + plural(gyms.length, 'gym') + ' · ' + plural(pays.length, 'payment') + ' to check</p></div><div class="o-head-acts">' + btn('load', 'Refresh', 'refresh') + '</div></div>';
     if (!C.billing.upi) h += '<div class="ex-bar">' + icon('alert') + '<span><b>The Gymzaro plan is switched off.</b> Gyms don’t see it and are never closed. Put your UPI ID in js/config.js (billing.upi) to switch it on.</span></div>';
-    h += '<div class="tiles"><div class="tile hi"><small>' + icon('rupee') + 'Paying gyms</small><b>' + paying + '</b><em>About ' + money(paying * P.price()) + ' a month</em></div>' +
+    h += '<div class="tiles"><div class="tile hi"><small>' + icon('rupee') + 'Paying gyms</small><b>' + paying + '</b><em>Up to ' + money(paying * P.price()) + ' a month</em></div>' +
       '<div class="tile"><small>' + icon('clock') + 'On free trial</small><b>' + count('trial') + '</b></div>' +
       '<div class="tile"><small>' + icon('alert') + 'Ending in ' + plural(P.remindDays(), 'day') + '</small><b>' + count('soon') + '</b></div>' +
       '<div class="tile"><small>' + icon('lock') + 'Closed</small><b>' + count('locked') + '</b></div></div>';
@@ -118,9 +118,9 @@
     if (!pays.length) return card('Payments to check', 'None right now. When a gym presses “I’ve paid”, it shows here.', '');
     const rows = pays.map((x) => {
       const d = gyms.find((g) => g.id === x.g);
-      const right = x.amt === P.price() * x.mo;
+      const right = x.amt === P.cost(x.mo);
       return '<div class="lrow adm-pay" data-pay="' + esc(x.id) + '"><div class="lrow-main"><i class="av">' + esc(U.initials(x.n || '?')) + '</i><span class="who"><b>' + esc(x.n || 'A gym') + '</b><small>' +
-        '<b class="adm-amt">' + money(x.amt) + '</b> for ' + plural(x.mo, 'month') + (right ? '' : ' (' + money(P.price() * x.mo) + ' expected)') + ' · ' + (x.ref ? 'UPI ref ' + esc(x.ref) : 'no UPI ref') + ' · sent ' + esc(U.ago(x.t)) + ' · code ' + esc(String(x.g).slice(0, 6)) + (d ? '' : ' · <em>no plan record</em>') + '</small></span></div>' +
+        '<b class="adm-amt">' + money(x.amt) + '</b> for ' + plural(x.mo, 'month') + (right ? '' : ' (' + money(P.cost(x.mo)) + ' expected)') + ' · ' + (x.ref ? 'UPI ref ' + esc(x.ref) : 'no UPI ref') + ' · sent ' + esc(U.ago(x.t)) + ' · code ' + esc(String(x.g).slice(0, 6)) + (d ? '' : ' · <em>no plan record</em>') + '</small></span></div>' +
         '<div class="acts">' + btn('payOk', 'Confirm', 'check', 'primary') + btn('payNo', 'Not received', 'x') + '</div></div>';
     }).join('');
     return card('Payments to check', 'Check each one reached your UPI or bank account (match the amount, time and UPI reference), then confirm it. The gym’s app updates within 6 hours, or straight away when they press “Check now” (or “Check for updates” in Settings).', '<div class="adm-list">' + rows + '</div>', 'admPays');

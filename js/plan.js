@@ -1,4 +1,5 @@
-/* Gymzaro — the gym's own Gymzaro plan: some days free (7), then a price a month (₹999), paid to Gymzaro by UPI.
+/* Gymzaro — the gym's own Gymzaro plan: some days free (7), then a price a month (₹999), paid to Gymzaro by UPI
+   for 1, 3, 6 or 12 months at a time, with a lower price for 6 and 12 months (billing.deals in js/config.js).
    It's switched on only once Gymzaro's UPI ID is in js/config.js (billing.upi), Gymzaro online is set up and its rules
    (firestore.rules) take plans. Until then nothing here shows and no gym is ever closed. The example gym is never charged, and members' apps never close.
 
@@ -28,6 +29,16 @@
   const B = () => C.billing || {};
   const num = (v, d) => (v === '' || v == null || !isFinite(+v) ? d : Math.max(0, Math.round(+v)));
   const price = () => Math.max(1, num(B().price, 999));
+  // What paying for mo months at once costs: the deal for it in js/config.js (billing.deals) when that's lower,
+  // otherwise the price a month times mo.
+  function cost(mo) {
+    mo = Math.max(1, Math.round(+mo) || 1);
+    const full = price() * mo, d = B().deals, v = d && typeof d === 'object' ? num(d[mo], 0) : 0;
+    return v > 0 && v < full ? v : full;
+  }
+  const saving = (mo) => price() * mo - cost(mo);
+  // The deals gyms can pick, as [{ mo, amt, save }], for the website.
+  const deals = () => MONTHS.filter((m) => saving(m) > 0).map((m) => ({ mo: m, amt: cost(m), save: saving(m) }));
   const trialDays = () => num(B().trialDays, 7);
   const remindDays = () => num(B().remindDays, 2);   // days before the end when the reminders start
   const gzWa = () => String(B().whatsapp || '').replace(/\D/g, '');
@@ -221,7 +232,7 @@
       wait: 'We’re checking your payment of ' + money(s.note ? s.note.amt : 0) + '. Gymzaro stays open meanwhile.',
       locked: 'Your ' + what(s) + ' ended on ' + dateY(s.end) + '.',
     }[s.level];
-    const body = '<dl class="facts plan-facts"><div><dt>Price</dt><dd>' + P + ' a month</dd></div><div><dt>' + (s.trial ? 'Free until' : 'Paid until') + '</dt><dd>' + dateY(s.end) + '</dd></div>' +
+    const body = '<dl class="facts plan-facts"><div><dt>Price</dt><dd>' + P + ' a month' + deals().map((d) => '<small>' + money(d.amt) + ' for ' + plural(d.mo, 'month') + '</small>').join('') + '</dd></div><div><dt>' + (s.trial ? 'Free until' : 'Paid until') + '</dt><dd>' + dateY(s.end) + '</dd></div>' +
       '<div class="wide"><dt>Pay to UPI ID</dt><dd>' + esc(B().upi) + '<small>Your plan code: ' + esc(short(p)) + '</small></dd></div></dl>' +
       '<div class="row-btns">' + actBtn('planPay', s.level === 'ok' || s.level === 'trial' ? 'Pay ahead' : 'Pay ' + P, s.level === 'ok' || s.level === 'trial' ? 'ghost' : 'primary', 'wallet') +
         actBtn('planCheck', 'Check for updates', 'ghost', 'refresh') +
@@ -250,9 +261,10 @@
     if (!on()) return;
     const p = get(), upiId = B().upi;
     let mo = 1;
-    const link = () => S.upiLink(upiId, B().name || 'Gymzaro', price() * mo, 'Gymzaro ' + short(p) + ' ' + mo + 'm');
-    const body = '<p class="muted">Gymzaro is <b>' + money(price()) + ' a month</b>. Pay by UPI, straight to Gymzaro.</p>' +
-      '<div class="seg plan-mo" role="radiogroup" aria-label="How many months">' + MONTHS.map((m) => '<label><input type="radio" name="pmo" value="' + m + '"' + (m === 1 ? ' checked' : '') + '><span>' + plural(m, 'month') + '</span></label>').join('') + '</div>' +
+    const link = () => S.upiLink(upiId, B().name || 'Gymzaro', cost(mo), 'Gymzaro ' + short(p) + ' ' + mo + 'm');
+    const body = '<p class="muted">Gymzaro is <b>' + money(price()) + ' a month</b>' + (deals().length ? ', and less when you pay for longer' : '') + '. Pay by UPI, straight to Gymzaro.</p>' +
+      '<div class="plan-mo" role="radiogroup" aria-label="How many months">' + MONTHS.map((m) => '<label><input type="radio" name="pmo" value="' + m + '"' + (m === 1 ? ' checked' : '') + '>' +
+        '<span><b>' + plural(m, 'month') + '</b><em>' + money(cost(m)) + '</em>' + (saving(m) > 0 ? '<i>Save ' + money(saving(m)) + '</i>' : '') + '</span></label>').join('') + '</div>' +
       '<a class="btn primary lg wide" id="plUpi" href="#">' + icon('wallet') + '<span></span></a>' +
       '<p class="fine c">Opens GPay, PhonePe, Paytm or your bank’s app.</p>' +
       '<div class="upi-qr" id="plQr"></div>' +
@@ -264,7 +276,7 @@
     U.modal('Pay for Gymzaro', body, (card, close) => {
       const a = $('#plUpi', card), qr = $('#plQr', card), f = $('#plSent', card), err = $('#plErr', card), go = $('#plSend', card);
       const upd = () => {
-        const amt = money(price() * mo);
+        const amt = money(cost(mo));
         a.href = link();
         $('span', a).textContent = 'Pay ' + amt + ' with a UPI app';
         qr.innerHTML = U.qrSvg(link(), 'UPI QR code for ' + amt) + '<small>Paying from another phone? Scan this with any UPI app.<span class="upi-id">UPI ID <b>' + esc(upiId) + '</b> <button class="link" type="button" data-copy>Copy</button></span></small>';
@@ -280,13 +292,13 @@
         go.disabled = true;
         $('span', go).textContent = 'Sending…';
         try {
-          const amt = price() * mo;
+          const amt = cost(mo);
           await sendNote(mo, ref);
           close();
           thanks(amt, mo, ref);
         } catch (x) {
           err.innerHTML = esc(x.code === 'offline' ? 'No internet. Connect, then press “I’ve paid” again.' : 'That didn’t reach Gymzaro just now. Try again in a minute.') +
-            (gzWa() ? ' <a href="' + esc(waLink(hello() + ' I’ve paid ' + money(price() * mo) + ' by UPI' + (ref ? ', reference ' + ref : '') + '.')) + '" target="_blank" rel="noopener">Or tell us on WhatsApp.</a>' : '');
+            (gzWa() ? ' <a href="' + esc(waLink(hello() + ' I’ve paid ' + money(cost(mo)) + ' by UPI' + (ref ? ', reference ' + ref : '') + '.')) + '" target="_blank" rel="noopener">Or tell us on WhatsApp.</a>' : '');
         } finally {
           go.disabled = false;
           $('span', go).textContent = 'I’ve paid';
@@ -296,7 +308,7 @@
   }
   async function sendNote(mo, ref) {
     if (!get().made) await pull(); // Gymzaro online must have the plan before a note can be added to it.
-    const p = get(), s = status(p), amt = price() * mo;
+    const p = get(), s = status(p), amt = cost(mo);
     const at = await CB.cloud.payNote({ g: p.code, amt, mo, ref, n: String(S.state.gym.name || '').slice(0, 60) });
     const t = Date.now(), same = p.first && Math.abs(p.first.end - s.end) < DAY;
     // A plan end gets its 3 days of waiting once, however many notes are sent for it.
@@ -349,5 +361,5 @@
     (c, close) => $('#plNagPay', c).addEventListener('click', () => { close(); pay(); }), { focus: false });
   }
 
-  CB.plan = { on, offered, calc, status, locked, bar, card, lockView, pay, check, popups, start, kick, sync, price, trialDays, remindDays };
+  CB.plan = { on, offered, calc, status, locked, bar, card, lockView, pay, check, popups, start, kick, sync, price, cost, deals, trialDays, remindDays };
 })();

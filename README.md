@@ -6,7 +6,7 @@ It is one website with four parts, and an admin page for Gymzaro itself:
 
 | Part | Address | Who uses it |
 | --- | --- | --- |
-| **Website** | `index.html` (or `#home`) | Anyone. Explains Gymzaro, with a savings calculator, pricing (7 days free, then ₹999 a month) and questions. |
+| **Website** | `index.html` (or `#home`) | Anyone. Explains Gymzaro, with a savings calculator, pricing (7 days free, then ₹999 a month, less for 6 or 12 months) and questions. |
 | **Gym app** | `#owner` | The gym owner or front desk, on a phone or laptop. |
 | **Member app** | the member's personal link (`#pass=…`) | Each member, on their own phone. Nothing to install. |
 | **Gym page** | the gym's page link (`#gym=…`) | Anyone the gym shares it with: plans, prices, timings, classes and a form to ask about joining (or to book a free trial, if the gym offers them). |
@@ -170,13 +170,13 @@ Gymzaro online is a free Firebase project that carries members' QR check-ins to 
 
 ## Get paid by gyms (the Gymzaro plan)
 
-Each gym gets **7 days free**, then pays **₹999 a month** to you by UPI. It's off until you put your UPI ID in `js/config.js`, so nothing changes for gyms before then.
+Each gym gets **7 days free**, then pays **₹999 a month** to you by UPI, or less when it pays ahead: **₹5,499 for 6 months** (saves ₹495) or **₹9,999 for 12 months** (saves ₹1,989). 3 months is ₹2,997. It's off until you put your UPI ID in `js/config.js`, so nothing changes for gyms before then.
 
 **How it works for a gym**
 
 1. A new gym gets 7 days free from the day it's set up. A gym that was already using Gymzaro gets its 7 days from the first time it opens Gymzaro after the plan is switched on. A line at the top of the gym app shows the days left.
 2. From **2 days before** the plan ends, that line turns into a reminder with a **Renew** button, and a reminder pops up once a day. Only the gym owner sees this. Members never see anything about the gym's Gymzaro plan, and their apps keep working.
-3. The gym taps **Pay**, chooses 1, 3, 6 or 12 months, and pays with any UPI app (or scans the QR from another phone). The money goes straight to your UPI ID. Then it taps **I've paid**, with the UPI reference number if it has it.
+3. The gym taps **Pay**, chooses 1, 3, 6 or 12 months (each shows its price and any saving), and pays with any UPI app (or scans the QR from another phone). The money goes straight to your UPI ID. Then it taps **I've paid**, with the UPI reference number if it has it.
 4. You see the payment on the admin page. Check it reached your UPI or bank account, then press **Confirm**. The gym's app picks it up within 6 hours, or straight away when it presses **Check now** (or **Check for updates** in Settings), and its plan runs on for the months paid.
 5. If the plan ends without a payment, Gymzaro **closes for that gym** until it pays: it sees a Renew screen with Pay, I've paid, Download a backup and WhatsApp. Its data stays safe on its phone. While a payment waits for you to check it, the gym stays open for up to 3 days. If you press **Not received**, the gym is told and that wait ends.
 
@@ -187,15 +187,15 @@ The example gym is never charged. The plan needs Gymzaro online (above).
 1. In `js/config.js`, put your UPI ID and your WhatsApp number (with 91 in front) in `billing`:
 
    ```js
-   billing: Object.assign({ upi: 'yourname@okhdfcbank', name: 'Gymzaro', whatsapp: '919876543210', price: 999, trialDays: 7, remindDays: 2 }, own.billing || {}),
+   billing: Object.assign({ upi: 'yourname@okhdfcbank', name: 'Gymzaro', whatsapp: '919876543210', price: 999, deals: { 6: 5499, 12: 9999 }, trialDays: 7, remindDays: 2 }, own.billing || {}),
    ```
 
-   Anyone can see these two, so use a UPI ID and WhatsApp number meant for the business. `price`, `trialDays` and `remindDays` change the price, the free days and when reminders start; the website follows them.
+   Anyone can see these two, so use a UPI ID and WhatsApp number meant for the business. `price`, `trialDays` and `remindDays` change the price a month, the free days and when reminders start. `deals` sets the price for paying several months at once: `{ 6: 5499, 12: 9999 }` means ₹5,499 for 6 months and ₹9,999 for 12. Remove a month to drop its deal, or write `deals: {}` for none. A deal that isn't lower than paying month by month is left out, so if you change `price`, change `deals` too. The website and the admin page follow all of them.
 2. Publish the new `firestore.rules` with the Cloud Shell line from step 4 above. They add `billing` (each gym's plan) and `pays` (payments waiting to be checked). Until they are published, the plan stays off by itself, so no gym is closed for a plan it had no way to pay; it comes on within 6 hours once they are, with at least 5 free days left.
 3. Put the website online (below), so gyms get the new version.
 4. Make yourself the admin: open `https://gymzaro.netlify.app/admin.html`, make an account with your email and a password, and it shows a line with your admin ID in it. Paste that line into Cloud Shell and press Enter (it's the same rules line, with your admin ID at the end). When it says **Done**, press **Check again** on the admin page.
 
-**The admin page** (`admin.html`) shows how many gyms are paying (and about how much a month), on free trial, ending in 2 days or closed. **Payments to check** lists each "I've paid", with the amount, months, UPI reference and when it was sent: press **Confirm** or **Not received**. **Gyms** lists every gym, with search and filters. Tap one to add 1 month or 7 days, set the paid-until date, send a WhatsApp reminder, copy its plan code or remove it.
+**The admin page** (`admin.html`) shows how many gyms are paying (and up to how much a month), on free trial, ending in 2 days or closed. **Payments to check** lists each "I've paid", with the amount, months, UPI reference and when it was sent (an amount that doesn't match the months, deals included, shows what was expected): press **Confirm** or **Not received**. **Gyms** lists every gym, with search and filters. Tap one to add 1 month or 7 days, set the paid-until date, send a WhatsApp reminder, copy its plan code or remove it.
 
 **What's kept online for each gym**: its name, area and WhatsApp number, how many members it has, when its plan began and until when it has paid, under a long random plan code only its phone knows. Members' details never leave the gym's phone. Each gym's app asks for news about every 6 hours, so the plan adds only a few reads a day to Firebase.
 

@@ -5,7 +5,9 @@
   const { $, $$, esc, icon, money } = U;
   // Gymzaro's own price and free days (js/config.js → billing), for the website text.
   const GZ = () => { const b = (CB.config && CB.config.billing) || {}, n = (v, d) => (v === '' || v == null || !isFinite(+v) ? d : Math.max(0, Math.round(+v)));
-    return { price: money(Math.max(1, n(b.price, 999))), free: n(b.trialDays, 7), remind: n(b.remindDays, 2) }; };
+    return { price: money(Math.max(1, n(b.price, 999))), free: n(b.trialDays, 7), remind: n(b.remindDays, 2), deals: CB.plan && CB.plan.deals ? CB.plan.deals() : [] }; };
+  // “₹5,499 for 6 months or ₹9,999 for 12 months”: the lower prices for paying ahead (billing.deals in js/config.js).
+  const dealWords = (g) => { const w = g.deals.map((d) => money(d.amt) + ' for ' + U.plural(d.mo, 'month')); return w.length < 2 ? w.join('') : w.slice(0, -1).join(', ') + ' or ' + w[w.length - 1]; };
   const startBtn = (cls) => '<a class="btn ' + cls + ' lg" href="#owner" data-act="start">' + (GZ().free ? 'Start free for ' + U.plural(GZ().free, 'day') : 'Set up your gym') + ' ' + icon('arrow') + '</a>';
 
   let storyObs = null, calcRaf = 0;
@@ -188,6 +190,7 @@
       '<div class="sec-h rv"><span class="eyebrow">Pricing</span><h2>One plan. Everything included.</h2><p>' + (g.free ? 'Try it free for ' + U.plural(g.free, 'day') + '. Then one' : 'One') + ' simple monthly price for your whole gym, with every feature.</p></div>' +
       '<article class="card price price-one hot rv"><div class="po-l"><h3>Gymzaro</h3><p class="muted">For one gym, with all its members</p>' +
         '<div class="amt">' + g.price + '<small>/month</small></div>' +
+        (g.deals.length ? '<div class="po-deals">' + g.deals.map((d) => '<span><b>' + money(d.amt) + '</b> for ' + U.plural(d.mo, 'month') + '<i>Save ' + money(d.save) + '</i></span>').join('') + '</div>' : '') +
         '<p class="po-note">' + (g.free ? 'First ' + U.plural(g.free, 'day') + ' free. ' : '') + 'Then pay by UPI for 1, 3, 6 or 12 months at a time. Nothing is taken from your account on its own.</p>' +
         startBtn('primary') + '</div>' +
         '<ul class="po-r">' + pts.map((p) => '<li>' + icon('check') + p + '</li>').join('') + '</ul></article>' +
@@ -200,7 +203,7 @@
       ['Do my members need to download an app?', 'No. You send each member their own link on WhatsApp. It opens in any phone browser. They scan your gym’s QR with it to check in, and see their plan dates and your prices. They can add it to their home screen to open it like an app.'],
       ['Where is my gym’s data kept?', 'On the phone or laptop where you set up Gymzaro, inside its browser. Nobody else can see it. Only members’ QR check-ins pass through Gymzaro online, on their way to your phone. Download a backup from Settings every week and keep it somewhere safe, like Google Drive or your email.'],
       ['Can I use it on two phones?', 'For now, Gymzaro keeps your gym on one device at a time. To move to a new phone or laptop, download a backup and restore it there. Using it on several devices at once is coming later.'],
-      ['How much does Gymzaro cost?', (g.free ? 'The first ' + U.plural(g.free, 'day') + ' are free. Then it’s ' : '') + g.price + ' a month for one gym. Every feature is included: unlimited members, check-ins, reminders, UPI payments, money to collect and expenses, personal training packs, the member app with workouts and diet, and your gym’s own page.'],
+      ['How much does Gymzaro cost?', (g.free ? 'The first ' + U.plural(g.free, 'day') + ' are free. Then it’s ' : '') + g.price + ' a month for one gym' + (g.deals.length ? ', or less when you pay ahead: ' + dealWords(g) : '') + '. Every feature is included: unlimited members, check-ins, reminders, UPI payments, money to collect and expenses, personal training packs, the member app with workouts and diet, and your gym’s own page.'],
       ['How do I pay for Gymzaro?', 'In the app, open Settings, then Your Gymzaro plan, and tap Pay. Pay with any UPI app, for 1, 3, 6 or 12 months, then tap “I’ve paid”. We check the money arrived and confirm it, usually within a day. Nothing is ever taken from your account on its own.'],
       ['What if I don’t renew in time?', 'From ' + U.plural(g.remind, 'day') + ' before your plan ends, the app reminds you to renew. If it isn’t paid by the end date, Gymzaro closes on your phone until you pay. Your gym’s data stays safe on your phone, you can still download a backup, and your members’ apps keep working. Your members never see your Gymzaro plan.'],
       ['How do members pay?', 'With any UPI app, straight to your own UPI ID. Gymzaro never touches the money. When it reaches you, record the payment in one tap and send the receipt on WhatsApp.'],

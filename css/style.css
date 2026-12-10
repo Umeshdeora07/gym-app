@@ -447,6 +447,10 @@ button.more-go { background: none; border: 0; margin-top: auto; }
 .po-l .amt { font-size: clamp(64px, 8vw, 96px); }
 .po-l .btn { margin-top: 6px; }
 .po-note { margin: 0; color: var(--mute); font-size: 15px; line-height: 1.5; max-width: 36ch; }
+.po-deals { display: grid; gap: 8px; width: 100%; max-width: 340px; }
+.po-deals span { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 10px 14px; border-radius: 14px; background: var(--card2); border: 1px solid var(--line2); color: var(--mute); font-size: 15px; }
+.po-deals b { color: var(--ink); font-weight: 700; }
+.po-deals i { margin-left: auto; padding: 2px 9px; border-radius: 999px; background: var(--lime-soft); color: var(--lime); font-style: normal; font-weight: 700; font-size: 12.5px; white-space: nowrap; }
 .price-one .po-r { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; margin: 0; }
 @media (max-width: 760px) { .price-one { grid-template-columns: 1fr; } .price-one .po-r { grid-template-columns: 1fr; } }
 .foot-base { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; margin-top: 36px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--dim); font-size: 14px; }
@@ -624,7 +628,20 @@ button.more-go { background: none; border: 0; margin-top: auto; }
 .plan-bar.wait > .ic { color: var(--blue); }
 .plan-facts { margin-bottom: 14px; }
 .plan-facts .wide { grid-column: 1 / -1; }
-.plan-mo { margin: 4px 0 14px; }
+/* How many months to pay for: a card each, two to a row, with the price and any saving */
+.plan-mo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 4px 0 14px; }
+.plan-mo label { position: relative; display: flex; cursor: pointer; }
+.plan-mo input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.plan-mo span { flex: 1; display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; gap: 4px 8px; padding: 10px 14px; border-radius: 16px; border: 1px solid var(--line2); color: var(--mute); transition: background .2s, color .2s, border-color .2s; }
+.plan-mo b { flex: 1 0 100%; color: var(--ink); font-weight: 600; font-size: 15px; }
+.plan-mo em { font-style: normal; font-weight: 500; font-size: 15px; }
+.plan-mo i { font-style: normal; font-weight: 700; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--lime-soft); color: var(--lime); white-space: nowrap; }
+.plan-mo label:hover span { border-color: #4a4a54; }
+.plan-mo input:checked + span { background: var(--lime); border-color: var(--lime); color: var(--lime-ink); }
+.plan-mo input:checked + span b { color: var(--lime-ink); }
+.plan-mo input:checked + span i { background: var(--lime-ink); color: var(--lime); }
+.plan-mo input:focus-visible + span { outline: 2px solid var(--lime); outline-offset: 3px; }
+@media (max-width: 440px) { .plan-mo em { flex: 1 0 100%; } }   /* on phones the saving goes on its own line, the same in every card */
 .lock-acts { display: grid; gap: 10px; margin: 6px 0 4px; }
 .o-sec.swap { animation: viewin .45s var(--ease) both; }
 .o-sec > * + *, #todayRest > * + * { margin-top: 14px; }
