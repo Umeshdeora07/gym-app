@@ -177,7 +177,7 @@ Each gym gets **7 days free**, then pays **₹999 a month** to you by UPI. It's 
 1. A new gym gets 7 days free from the day it's set up. A gym that was already using Gymzaro gets its 7 days from the first time it opens Gymzaro after the plan is switched on. A line at the top of the gym app shows the days left.
 2. From **2 days before** the plan ends, that line turns into a reminder with a **Renew** button, and a reminder pops up once a day. Only the gym owner sees this. Members never see anything about the gym's Gymzaro plan, and their apps keep working.
 3. The gym taps **Pay**, chooses 1, 3, 6 or 12 months, and pays with any UPI app (or scans the QR from another phone). The money goes straight to your UPI ID. Then it taps **I've paid**, with the UPI reference number if it has it.
-4. You see the payment on the admin page. Check it reached your UPI or bank account, then press **Confirm**. The gym's app picks it up when it next opens (or within 6 hours), or straight away when it presses **Check for updates**, and its plan runs on for the months paid.
+4. You see the payment on the admin page. Check it reached your UPI or bank account, then press **Confirm**. The gym's app picks it up within 6 hours, or straight away when it presses **Check now** (or **Check for updates** in Settings), and its plan runs on for the months paid.
 5. If the plan ends without a payment, Gymzaro **closes for that gym** until it pays: it sees a Renew screen with Pay, I've paid, Download a backup and WhatsApp. Its data stays safe on its phone. While a payment waits for you to check it, the gym stays open for up to 3 days. If you press **Not received**, the gym is told and that wait ends.
 
 The example gym is never charged. The plan needs Gymzaro online (above).

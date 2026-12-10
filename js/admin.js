@@ -123,7 +123,7 @@
         '<b class="adm-amt">' + money(x.amt) + '</b> for ' + plural(x.mo, 'month') + (right ? '' : ' (' + money(P.price() * x.mo) + ' expected)') + ' · ' + (x.ref ? 'UPI ref ' + esc(x.ref) : 'no UPI ref') + ' · sent ' + esc(U.ago(x.t)) + ' · code ' + esc(String(x.g).slice(0, 6)) + (d ? '' : ' · <em>no plan record</em>') + '</small></span></div>' +
         '<div class="acts">' + btn('payOk', 'Confirm', 'check', 'primary') + btn('payNo', 'Not received', 'x') + '</div></div>';
     }).join('');
-    return card('Payments to check', 'Check each one reached your UPI or bank account (match the amount, time and UPI reference), then confirm it. The gym’s app updates within a few hours, or straight away when they press “Check again”.', '<div class="adm-list">' + rows + '</div>', 'admPays');
+    return card('Payments to check', 'Check each one reached your UPI or bank account (match the amount, time and UPI reference), then confirm it. The gym’s app updates within 6 hours, or straight away when they press “Check now” (or “Check for updates” in Settings).', '<div class="adm-list">' + rows + '</div>', 'admPays');
   }
   function gymList(list) {
     const text = q.trim().toLowerCase();
