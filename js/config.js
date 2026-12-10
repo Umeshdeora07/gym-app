@@ -18,6 +18,6 @@
        While upi is empty the plan is switched off: no gym sees it, and no gym is ever closed.
        name is shown in the gym's UPI app when it pays. whatsapp (digits with the country code, like 919876543210)
        is where gyms can message Gymzaro about a payment. Both upi and whatsapp are shown to every gym. */
-    billing: Object.assign({ upi: '', name: 'Gymzaro', whatsapp: '', price: 999, trialDays: 7, remindDays: 2 }, own.billing || {}),
+    billing: Object.assign({ upi: 'umeshdeora739@oksbi', name: 'Gymzaro', whatsapp: '', price: 999, trialDays: 7, remindDays: 2 }, own.billing || {}),
   };
 })();
