@@ -469,8 +469,19 @@
     return head(hello, esc(date(Date.now(), { weekday: 'long', day: 'numeric', month: 'long' }))) +
       '<section class="card checkin"><label class="ci-label" for="ciQ">' + icon('scan') + ' Check in a member</label>' +
       '<div class="search">' + icon('search') + '<input id="ciQ" type="search" placeholder="Type a name, phone or member ID" autocomplete="off" enterkeyhint="go"></div>' +
-      '<div class="ci-res" id="ciRes" aria-live="polite"></div></section>' +
+      '<div class="ci-res" id="ciRes" aria-live="polite"></div>' + ciQr() + '</section>' +
       '<div id="todayRest">' + todayRest(S.stats()) + '</div>';
+  }
+  // Under "Check in a member": the gym's own QR, so members can check in themselves with their app.
+  function ciQr() {
+    const live = qrLive(), can = qrReady();
+    const [t, s] = live ? ['Or members scan your QR', 'In their Gymzaro app they tap Scan to check in. Tap the QR to show it big, or print it for the entrance.']
+      : can ? ['QR check-in is off', 'Turn it on, and members check in by scanning this QR with their Gymzaro app.']
+        : ex() ? ['Your gym’s check-in QR', 'In your own gym, members scan it with their Gymzaro app to check in.']
+          : ['Your gym’s check-in QR', 'Members can scan it to check in once Gymzaro online is connected.'];
+    return '<div class="ci-qr"><button class="ci-qr-img" type="button" data-act="qrPoster" aria-label="Show your gym’s check-in QR big">' + U.qrSvg(S.ciLink(), 'Your gym’s check-in QR', 'L') + '</button>' +
+      '<div class="ci-qr-t"><b>' + t + '</b><small>' + s + '</small><div class="row-btns">' +
+        (can && !live ? btn('go', 'Turn on', 'check', 'primary', ' data-to="settings:set-qr"') : '') + btn('qrPoster', 'Show QR', 'qr') + '</div></div></div>';
   }
   function todayRest(st) {
     const R = S.state.rules;
@@ -1606,7 +1617,7 @@
         '<p class="muted">Gymzaro made this QR for ' + esc(g.name) + ' just now. No other gym has the same one. Members scan it with their Gymzaro app to check in' + (can ? '.' : ', once Gymzaro online is connected.') + '</p>' +
         '<div class="ok-acts">' + (can ? '<button class="btn ghost" type="button" data-close>Later</button><button class="btn primary" type="button" id="rdOn">' + icon('check') + ' Turn on QR check-in</button>'
           : '<button class="btn ghost" type="button" data-close>OK</button><button class="btn primary" type="button" id="rdPoster">' + icon('qr') + ' See the QR poster</button>') + '</div>' +
-        '<p class="fine">It’s always in Settings → Check-in QR.</p></div>',
+        '<p class="fine">It’s always on Today, under Check in a member, and in Settings → Check-in QR.</p></div>',
       (card) => {
         const on = $('#rdOn', card), po = $('#rdPoster', card);
         if (on) on.addEventListener('click', qrOnModal);

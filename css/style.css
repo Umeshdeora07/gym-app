@@ -677,6 +677,16 @@ button.more-go { background: none; border: 0; margin-top: auto; }
 .ci-label { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; font-weight: 600; }
 .ci-label .ic { color: var(--lime); }
 .ci-res:not(:empty) { margin-top: 12px; }
+/* The gym's check-in QR under "Check in a member": tap it to show it big */
+.ci-qr { display: flex; align-items: center; gap: 14px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.ci-qr-img { flex: none; width: 96px; padding: 6px; border: 0; border-radius: 12px; background: #fff; cursor: zoom-in; }
+.ci-qr-img .qr { display: block; width: 100%; height: auto; }
+.ci-qr-img:focus-visible { outline: 2px solid var(--lime); outline-offset: 3px; }
+.ci-qr-t { flex: 1; min-width: 0; }
+.ci-qr-t b { display: block; font-weight: 600; }
+.ci-qr-t small { display: block; margin-top: 2px; color: var(--mute); font-size: 13.5px; line-height: 1.45; }
+.ci-qr-t .row-btns { margin-top: 10px; }
+@media (max-width: 380px) { .ci-qr-img { width: 84px; } }
 .ci-none { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 2px; color: var(--mute); }
 .in-today { display: inline-flex; align-items: center; justify-content: center; gap: 6px; color: var(--lime); font-weight: 600; font-size: 14px; white-space: nowrap; }
 .in-today.big { min-height: 44px; padding: 0 16px; border-radius: 999px; background: var(--lime-soft); }
