@@ -35,6 +35,7 @@ Gymzaro was called Gymora until December 2026. A phone or laptop that used it un
 
    Each row has Call, WhatsApp (with the message already written) and Done.
 6. **Getting paid**: the owner records cash, UPI, card or bank payments. For UPI, Gymzaro shows a QR with the amount filled in. Members can also pay from their app, in the ways the gym chooses in Settings: a UPI app (GPay, PhonePe, Paytm or any other), a QR, a bank transfer, or at the desk. The money goes straight to the gym; Gymzaro never touches it.
+   - **Bills (PDF)**: after a payment, **Send bill (PDF)** makes a one-page A4 bill with its own number, made from the gym's name and counting up (SF-0001, SF-0002…). It shows the member, what they paid for, the plan dates, the amount (also in words), how it was paid, any balance still due and until when the plan is valid. Press **Share bill** and choose WhatsApp and the member's chat, or **Download** it. Any older payment can send its bill too: tap it on the member's profile or in Money. A payment keeps its number, payments collected together share one bill, and numbers never go back, even after a backup is restored. There is no GST on bills: a bill only shows GST when the business has a GST number.
 7. **Money** shows what came in each month, what went out (rent, salaries, bills and other expenses), what's left, the money still to collect, and each trainer's share of personal training. Any month downloads as a spreadsheet.
 
 ## What the owner can change (Settings)
@@ -44,7 +45,7 @@ Everything important is editable from **Settings**, with no code:
 - **Gym details**: name, area, WhatsApp number, opening hours (one timing, morning and evening, or 24 hours, and what happens on Sunday) and the gym's Google review link.
 - **How members pay you**: the gym's UPI ID (or **Scan or upload your UPI QR**: scan the gym's UPI QR from PhonePe, Google Pay, Paytm or the bank, or choose a photo of it, and Gymzaro reads the UPI ID from it), and a switch for each way members can pay: a UPI app, a QR, a bank transfer (account holder's name, account number, IFSC and bank) and cash or card at the desk. Members see only the ways that are switched on, the next time they get their link.
   - The **QR code** isn't a picture the owner uploads: Gymzaro makes it from the UPI ID, with each member's amount filled in, so it pays the same account as the gym's own PhonePe or Google Pay QR. Settings shows the QR members get (it follows the UPI ID as it's typed; tap it to show it big), and in the member's app it says "Scan to pay (gym name)", with the amount and the UPI ID under it.
-- **Your Gymzaro plan** (once the plan is switched on, see "Get paid by gyms"): free or paid until when, Pay, and Check for updates.
+- **Your Gymzaro plan** (once the plan is switched on, see "Get paid by gyms"): free or paid until when, Pay, Check for updates, and **Your bills**: Gymzaro's bill (PDF) for each payment it confirmed.
 - **Plans and prices**: add, edit, delete, or switch a plan off. Members already on a plan keep their dates. A new price applies from their next renewal. A plan runs till the day before the same date: 1 month from 5 Dec is till 4 Jan. If that month is too short, it runs to its last day: 1 month from 31 Jan is till 28 Feb (29 Feb in a leap year).
 - **Extras you sell**: personal training, diet plans, supplements and more, with a price per month, per session or one time. Members see the ones switched on in the Extras tab of their app.
 - **Classes**: the class timetable (name, days, time, length and trainer). It shows on the gym page and in members' apps.
@@ -69,7 +70,7 @@ Everything important is editable from **Settings**, with no code:
 - **The gym's own page**: plans, prices, timings (morning and evening shown separately), classes and extras on one page, with "Open now" or "Closed now", Call, WhatsApp, Directions and a form that sends the gym a WhatsApp message: "I'd like to join" with the plan the person likes, or, when the gym offers free trials, a trial request. The trial form only offers times when the gym is open. Share the link anywhere, or print the QR poster, which shows the timings too.
 - **Enquiries**: add walk-ins and calls, reply on WhatsApp, then mark them **Joined** (the add-member form opens already filled in) or **Not interested**. Gyms that offer free trials can also book a trial for each enquiry.
 - **Pause a plan**: for a member who is travelling or unwell. The end date moves forward by the same number of days. Members can ask for a pause from their app.
-- **Member profile**: plan, dates, visits, payments, money to collect, training (goal, workout plan, personal training), notes, birthday and referrals.
+- **Member profile**: plan, dates, visits, payments (tap one to send its bill or change it), money to collect, training (goal, workout plan, personal training), notes, birthday and referrals.
 - **Goal calculator**: trainers can make a member's goal plan from their profile or an enquiry (**Goal plan**) and send it on WhatsApp.
 - **Refer a friend**: when a friend joins, choose **Referred by a member?** in the add-member form. Both get their free days added to their plan straight away.
 - **Undo**: check-ins, sessions and "Done" can be undone from the message at the bottom of the screen.
@@ -178,7 +179,7 @@ Each gym gets **7 days free**, then pays **₹999 a month** to you by UPI, or le
 1. A new gym gets 7 days free from the day it's set up. A gym that was already using Gymzaro gets its 7 days from the first time it opens Gymzaro after the plan is switched on. A line at the top of the gym app shows the days left.
 2. From **2 days before** the plan ends, that line turns into a reminder with a **Renew** button, and a reminder pops up once a day. Only the gym owner sees this. Members never see anything about the gym's Gymzaro plan, and their apps keep working.
 3. The gym taps **Pay**, chooses 1, 3, 6 or 12 months (each shows its price and any saving), and pays with any UPI app (or scans the QR from another phone). The money goes straight to your UPI ID. Then it taps **I've paid**, with the UPI reference number if it has it.
-4. You see the payment on the admin page. Check it reached your UPI or bank account, then press **Confirm**. The gym's app picks it up within 6 hours, or straight away when it presses **Check now** (or **Check for updates** in Settings), and its plan runs on for the months paid.
+4. You see the payment on the admin page. Check it reached your UPI or bank account, then press **Confirm**. The gym's app picks it up within 6 hours, or straight away when it presses **Check now** (or **Check for updates** in Settings), and its plan runs on for the months paid. Confirming also makes Gymzaro's bill for that payment, numbered GZ-0001, GZ-0002… across all gyms: the gym sees **Download bill** in Payment received and keeps every bill in Settings → Your Gymzaro plan. You can download a gym's bills from its popup on the admin page too.
 5. If the plan ends without a payment, Gymzaro **closes for that gym** until it pays: it sees a Renew screen with Pay, I've paid, Download a backup and WhatsApp. Its data stays safe on its phone. While a payment waits for you to check it, the gym stays open for up to 3 days. If you press **Not received**, the gym is told and that wait ends.
 
 The example gym is never charged. The plan needs Gymzaro online (above).
@@ -280,7 +281,8 @@ js/page.js              the gym's own page
 js/main.js              opens the right part for the address (#home, #owner, #member, #pass=…, #in=…, #ci=…, #gym=…, #start)
 js/config.js            the two Firebase values for Gymzaro online (filled in for the gymzaro project), and Gymzaro's own price, free days, UPI ID and WhatsApp (billing)
 js/cloud.js             talks to Gymzaro online: the gym's account, members' codes, check-ins and Gymzaro plans
-js/plan.js              the gym's Gymzaro plan: free days, reminders, Pay, I've paid, and closing when it ends unpaid
+js/plan.js              the gym's Gymzaro plan: free days, reminders, Pay, I've paid, bills, and closing when it ends unpaid
+js/bill.js              bills as PDF files: a gym's receipt for a member, and Gymzaro's receipt for a gym (drawn, then shared or downloaded)
 admin.html, js/admin.js the admin page for Gymzaro's owner: payments to check and every gym's plan
 js/scan.js              the QR scanner: camera or photo
 js/vendor/qrcode.js     QR code library (MIT license)

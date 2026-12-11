@@ -728,7 +728,7 @@
         trRow('pt', 'user', 'Personal training', m.pt ? ptLine(m) : 'Sell a pack of sessions with a trainer', m.pt ? 'Open' : 'Start') +
       '</div>' +
       '<h4 class="pf-h">Payments</h4>' +
-      (pays.length ? '<div class="pay-list">' + pays.slice(0, 6).map(payRow).join('') + '</div>' + (pays.length > 6 ? '<p class="fine">' + (pays.length - 6) + ' older payments are in Money.</p>' : '') : '<p class="muted sm">No payments recorded yet.</p>') +
+      (pays.length ? '<div class="pay-list">' + pays.slice(0, 6).map(payRow).join('') + '</div><p class="fine">Tap a payment to send its bill (PDF) or change it.' + (pays.length > 6 ? ' ' + (pays.length - 6) + ' older payments are in Money.' : '') + '</p>' : '<p class="muted sm">No payments recorded yet.</p>') +
       '<div class="pf-more">' +
         btnP('sell', 'Sell an extra', 'bag') + (fx.paused(m) ? '' : btnP('pause', 'Pause plan', 'pause')) + btnP('pay', 'Other payment', 'rupee') + btnP('edit', 'Edit details', 'edit') + btnP('delete', 'Delete', 'trash', 'danger') +
       '</div>';
@@ -1146,19 +1146,21 @@
         });
       }, { focus: false });
   }
-  function paidView(card, close, pay, o, due) {
+  // again: shown once more after the bill, without the confetti.
+  function paidView(card, close, pay, o, due, again) {
     const m = S.member(pay.mid);
     const line = pay.kind === 'plan' ? first(m.name) + '’s ' + m.planName + ' plan is valid till ' + dateY(m.expiry) + '.' : pay.label + ', ' + m.name + '.';
     $('#modalTitle', card).textContent = 'Payment saved';
     $('.modal-body', card).innerHTML = '<div class="ok-wrap">' + OK + '<b class="ok-t">' + money(pay.amount) + ' saved</b><p class="muted">' + esc(line) + '</p>' + (due ? dueLine(due, 'to collect later. It stays on Today until it’s paid.') : '') +
-      '<div class="ok-acts col"><button class="btn wa" type="button" data-ok="receipt">' + icon('chat') + ' Send receipt on WhatsApp</button>' +
+      '<div class="ok-acts col"><button class="btn wa" type="button" data-ok="receipt">' + icon('chat') + ' Send receipt on WhatsApp</button>' + '<button class="btn ghost" type="button" data-ok="bill">' + icon('receipt') + ' Send bill (PDF)</button>' +
       (o.thenCheckIn ? '<button class="btn primary" type="button" data-ok="checkin">' + icon('check') + ' Check in now</button>' : '') +
       '<button class="btn ghost" type="button" data-ok="done">Done</button></div></div>';
-    U.burstAt($('.ok-big', card));
+    if (!again) U.burstAt($('.ok-big', card));
     $('.modal-body', card).addEventListener('click', (e) => {
       const b = e.target.closest('[data-ok]');
       if (!b) return;
       if (b.dataset.ok === 'receipt') sendMsg(m, 'receipt', null, { amount: money(pay.amount), item: pay.label });
+      if (b.dataset.ok === 'bill') CB.bill.member(pay.id, { back: () => U.modal('Payment saved', '', (c2, close2) => paidView(c2, close2, pay, o, due, true), { focus: false }) });
       if (b.dataset.ok === 'checkin') { close(); doCheckIn(m.id); }
       if (b.dataset.ok === 'done') { if (o.back) o.back(); else close(); }
     });
@@ -1168,6 +1170,7 @@
     if (!p) return;
     U.modal('Edit payment',
       '<form class="form" id="fPe" novalidate><p class="muted">' + esc(p.name || 'Member') + (p.mid ? ' · ' + p.mid : '') + '</p>' +
+        '<button class="btn ghost wide" type="button" id="peBill">' + icon('receipt') + ' Send bill (PDF)' + (p.bn ? ' · ' + esc(p.bn) : '') + '</button>' +
         '<label class="fld"><span>For</span><input name="label" maxlength="60" value="' + esc(p.label) + '"></label>' +
         '<div class="two"><label class="fld"><span>Amount (₹)</span><input name="amount" inputmode="numeric" maxlength="9" value="' + p.amount + '"></label><label class="fld"><span>Paid on</span><input type="date" name="day" value="' + S.iso(p.t) + '"' + dlim(null, 0) + '></label></div>' +
         '<div class="fld"><span>Paid by</span>' + seg('method', METHOD_OPTS, p.method) + '</div>' +
@@ -1179,6 +1182,7 @@
         const f = $('#fPe', card), el = f.elements;
         const done = () => { refresh(); if (back) back(); else close(); };
         $('#peBack', card).addEventListener('click', () => { if (back) back(); else close(); });
+        $('#peBill', card).addEventListener('click', () => CB.bill.member(pid, { back: () => payEditModal(pid, back) }));
         $('#peDel', card).addEventListener('click', () => U.confirm({ title: 'Delete this payment?', text: esc(money(p.amount) + ' · ' + p.label + ' · ' + dateY(p.t)) + '. It’s removed from your totals.', ok: 'Delete payment', danger: true, onOk: () => { S.deletePayment(pid); U.toast('Payment deleted'); refresh(); if (back) back(); } }));
         f.addEventListener('submit', (e) => {
           e.preventDefault();
@@ -1239,12 +1243,13 @@
           $('#modalTitle', card).textContent = 'Payment saved';
           $('.modal-body', card).innerHTML = '<div class="ok-wrap">' + OK + '<b class="ok-t">' + money(r.total) + ' collected</b><p class="muted">' + esc(m.name) + ' · ' + esc(what) + '</p>' +
             (r.left ? dueLine(r.left, 'still to pay') : '<p class="muted">Nothing left to pay.</p>') +
-            '<div class="ok-acts col"><button class="btn wa" type="button" data-ok="receipt">' + icon('chat') + ' Send receipt on WhatsApp</button><button class="btn ghost" type="button" data-ok="done">Done</button></div></div>';
+            '<div class="ok-acts col"><button class="btn wa" type="button" data-ok="receipt">' + icon('chat') + ' Send receipt on WhatsApp</button>' + '<button class="btn ghost" type="button" data-ok="bill">' + icon('receipt') + ' Send bill (PDF)</button>' + '<button class="btn ghost" type="button" data-ok="done">Done</button></div></div>';
           U.burstAt($('.ok-big', card));
           $('.modal-body', card).addEventListener('click', (ev) => {
             const b = ev.target.closest('[data-ok]');
             if (!b) return;
             if (b.dataset.ok === 'receipt') sendMsg(m, 'receipt', null, { amount: money(r.total), item: 'your ' + what + ' balance' });
+            if (b.dataset.ok === 'bill') CB.bill.member(r.pays[0].id, { back });
             if (b.dataset.ok === 'done') { if (back) back(); else close(); }
           });
         });
@@ -1316,7 +1321,7 @@
           $('#modalTitle', card).textContent = 'Training pack started';
           $('.modal-body', card).innerHTML = '<div class="ok-wrap">' + OK + '<b class="ok-t">' + plural(k.n, 'session') + (k.coach ? ' with ' + esc(k.coach) : '') + '</b><p class="muted">Mark each session on Today or on ' + fn + '’s profile. ' + fn + ' sees the sessions left in their app.</p>' +
             (due ? dueLine(due, 'to collect later') : '') +
-            '<div class="ok-acts col">' + (r.pay ? '<button class="btn wa" type="button" data-ok="receipt">' + icon('chat') + ' Send receipt on WhatsApp</button>' : '') +
+            '<div class="ok-acts col">' + (r.pay ? '<button class="btn wa" type="button" data-ok="receipt">' + icon('chat') + ' Send receipt on WhatsApp</button>' + '<button class="btn ghost" type="button" data-ok="bill">' + icon('receipt') + ' Send bill (PDF)</button>' : '') +
             (fx.inToday(r.m) && !fx.ptToday(r.m) ? '<button class="btn primary" type="button" data-ok="session">' + icon('check') + ' Mark today’s session</button>' : '') +
             '<button class="btn ghost" type="button" data-ok="done">Done</button></div></div>';
           U.burstAt($('.ok-big', card));
@@ -1324,6 +1329,7 @@
             const b = ev.target.closest('[data-ok]');
             if (!b) return;
             if (b.dataset.ok === 'receipt') sendMsg(r.m, 'receipt', null, { amount: money(r.pay.amount), item: r.pay.label.toLowerCase() });
+            if (b.dataset.ok === 'bill') CB.bill.member(r.pay.id, { back });
             if (b.dataset.ok === 'session') { S.ptSession(id); refresh(); U.toast('Session marked. ' + plural(fx.ptLeft(r.m), 'session') + ' left'); if (back) back(); else close(); }
             if (b.dataset.ok === 'done') { if (back) back(); else close(); }
           });
@@ -2243,6 +2249,7 @@
       case 'backup': backup(); break;
       case 'planPay': CB.plan.pay(); break;
       case 'planCheck': CB.plan.check(); break;
+      case 'planBill': CB.plan.bill(+b.dataset.i || 0); break;
       case 'restore': restore(false); break;
       case 'wipe': U.confirm({ title: 'Delete all data on this device?', text: 'Every member, payment, enquiry and setting is removed. This can’t be undone. Download a backup first if you might need it.', ok: 'Delete everything', danger: true, onOk: startOver }); break;
       case 'leaveExample': U.confirm({ title: 'Leave the example gym?', text: 'The example members and payments are removed, and you can set up your own gym.', ok: 'Set up my own gym', onOk: startOver }); break;

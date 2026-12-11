@@ -226,7 +226,7 @@
       gym: { name: '', area: '', phone: '', upi: '', hrs: 'one', open: '06:00', close: '22:00', open2: '', close2: '', sun: 'same', code: '', review: '', pay: cleanPay() },
       plans: clone(DEFAULT_PLANS), addons: clone(DEFAULT_ADDONS), rules: clone(DEFAULT_RULES), msgs: {},
       members: [], payments: [], leads: [], expenses: [], classes: [],
-      seq: { m: 1001, r: 1, e: 1, p: 5, a: 7, x: 1, c: 1 },
+      seq: { m: 1001, r: 1, e: 1, p: 5, a: 7, x: 1, c: 1, b: 1 },
       // The gym's check-in QR: an ID and a key, made at setup. online: QR check-in is turned on (see qrOn).
       qr: null, online: null,
     };
@@ -280,6 +280,8 @@
     s.seq.a = Math.max(s.seq.a, num(s.addons, /^a(\d+)$/) + 1);
     s.seq.x = Math.max(s.seq.x, num(s.expenses, /^X(\d+)$/) + 1);
     s.seq.c = Math.max(s.seq.c, num(s.classes, /^c(\d+)$/) + 1);
+    // Bill numbers only count up, so a restored backup never gives a number that was already used.
+    s.seq.b = Math.max(+s.seq.b || 1, s.payments.reduce((mx, p) => { const n = +(/-(\d+)$/.exec(p.bn || '') || [])[1]; return n > mx ? n : mx; }, 0) + 1);
     if (s.setup && !s.gym.code) { s.gym.code = makeCode(s.gym.name); madeCodes = true; }
     if (!s.qr || !goodCode(s.qr.id, 12) || !goodCode(s.qr.key, 8)) { s.qr = s.setup ? newQr() : null; if (s.qr) madeCodes = true; }
     const on = s.online;
@@ -506,8 +508,29 @@
       kind: o.kind || 'other', item: o.item || '', label: String(o.label || 'Payment').trim(),
       amount: Math.max(0, int(o.amount) || 0), method: METHODS[o.method] ? o.method : 'cash', note: String(o.note || '').trim(),
     };
+    // For the bill: the dates a plan payment covers.
+    if (o.from && o.to) { p.from = o.from; p.to = o.to; }
     S.payments.push(p);
     return p;
+  }
+  // For the bill: what the member still has to pay, once this payment is in.
+  const dueAfter = (pay, m) => { if (pay && m) pay.due = fx.due(m); };
+  /* A bill's number, given the first time a bill is made for a payment: letters from the gym's name and a number
+     that counts up (SF-0001, SF-0002…). Payments made together (one collection of dues) share one bill.
+     Returns { no, pays }, or null. */
+  function billPrefix() {
+    const w = String(S.gym.name || '').replace(/['’]/g, '').split(/[^A-Za-z0-9]+/).filter(Boolean);
+    return ((w.length > 1 ? w.slice(0, 3).map((x) => x[0]).join('') : (w[0] || '').slice(0, 3)) || 'GYM').toUpperCase();
+  }
+  function billFor(id) {
+    const p = payment(id);
+    if (!p) return null;
+    if (!p.bn) {
+      const bn = billPrefix() + '-' + String(S.seq.b++).padStart(4, '0');
+      S.payments.forEach((x) => { if (x === p || (p.grp && x.grp === p.grp && !x.bn)) x.bn = bn; });
+      save();
+    }
+    return { no: p.bn, pays: S.payments.filter((x) => x.bn === p.bn).sort((a, b) => a.t - b.t || (+a.id.slice(1) || 0) - (+b.id.slice(1) || 0)) };
   }
   // A payment dated today keeps the time; an earlier date is filed at noon that day.
   const payTime = (day) => (day == null || sod(day) === sod(Date.now()) ? Date.now() : sod(day) + 12 * 36e5);
@@ -538,8 +561,9 @@
     S.members.push(m);
     let pay = null, reward = null;
     if (o.pay) {
-      pay = addPayment({ mid: m.id, kind: 'plan', item: p.id, label: p.name + ' plan', amount: o.amount, method: o.method, note: o.note, t: payTime(o.payDay) });
+      pay = addPayment({ mid: m.id, kind: 'plan', item: p.id, label: p.name + ' plan', amount: o.amount, method: o.method, note: o.note, t: payTime(o.payDay), from: m.start, to: m.expiry });
       if (o.due > 0) addDue(m, o.due, 'plan', p.name + ' plan');
+      dueAfter(pay, m);
     }
     if (l) { l.stage = 'joined'; l.mid = m.id; }
     if (by) {
@@ -617,8 +641,9 @@
     const start = o.start != null ? sod(o.start) : fx.renewStart(m);
     m.plan = p.id; m.planName = p.name; m.start = start; m.expiry = endFor(start, p.months);
     m.reminded = null; m.wb = null;
-    const pay = addPayment({ mid: m.id, kind: 'plan', item: p.id, label: p.name + ' plan', amount: o.amount, method: o.method, note: o.note, t: payTime(o.day) });
+    const pay = addPayment({ mid: m.id, kind: 'plan', item: p.id, label: p.name + ' plan', amount: o.amount, method: o.method, note: o.note, t: payTime(o.day), from: m.start, to: m.expiry });
     if (o.due > 0) addDue(m, o.due, 'plan', p.name + ' plan');
+    dueAfter(pay, m);
     save();
     return pay;
   }
@@ -628,6 +653,7 @@
     if (!m.addons.includes(a.id)) m.addons.push(a.id);
     const pay = addPayment({ mid: m.id, kind: 'addon', item: a.id, label: a.name, amount: o.amount, method: o.method, note: o.note, t: payTime(o.day) });
     if (o.due > 0) addDue(m, o.due, 'addon', a.name);
+    dueAfter(pay, m);
     save();
     return pay;
   }
@@ -644,6 +670,7 @@
       d.amt -= take; left -= take;
       if (d.amt <= 0) m.dues.shift();
     }
+    pays.forEach((p) => { dueAfter(p, m); if (pays.length > 1) p.grp = pays[0].id; });
     m.dueAsked = null;
     save();
     return { pays, total: pays.reduce((n, p) => n + p.amount, 0), left: fx.due(m) };
@@ -664,6 +691,7 @@
       const a = S.addons.find((x) => x.cat === 'training' && /personal|pt\b/i.test(x.name));
       pay = addPayment({ mid: id, kind: 'addon', item: a ? a.id : '', label: 'Personal training, ' + m.pt.n + ' sessions', amount: o.amount, method: o.method, note: o.note, t: payTime(o.day) });
       if (o.due > 0) addDue(m, o.due, 'addon', 'Personal training');
+      dueAfter(pay, m);
     }
     save(); keep();
     return { m, pay };
@@ -742,6 +770,7 @@
   function deleteClass(id) { S.classes = S.classes.filter((c) => c.id !== id); save(); }
   function otherPayment(id, o) {
     const pay = addPayment({ mid: id, kind: 'other', label: o.label, amount: o.amount, method: o.method, note: o.note, t: payTime(o.day) });
+    dueAfter(pay, member(id));
     save();
     return pay;
   }
@@ -1240,7 +1269,10 @@
         m.visits.push(lastT);
       }
       m.visits.sort((a, b) => a - b);
-      for (let s = start, k = 0; s >= joined && s > addDays(today, -400) && k < 12; s = addMonths(s, -p.months), k++) pay(m, 'plan', p.id, p.name + ' plan', p.price, s + rnd(7, 20) * 36e5);
+      for (let s = start, k = 0; s >= joined && s > addDays(today, -400) && k < 12; s = addMonths(s, -p.months), k++) {
+        pay(m, 'plan', p.id, p.name + ' plan', p.price, s + rnd(7, 20) * 36e5);
+        Object.assign(payments[payments.length - 1], { from: s, to: endFor(s, p.months) });
+      }
       if (g !== 'me' && r() < 0.38) {
         const n = r() < 0.7 ? 1 : 2;
         for (let k = 0; k < n; k++) {
@@ -1424,7 +1456,7 @@
     DEFAULT_MSGS, CATS, UNITS, METHODS, SOURCES, GOALS, EXP_CATS, WEEK, DAY_NAMES,
     plan, plans, addon, addons, member, lead, payment, msg, defMsg, saving, perMonthBase, lowestPrice, search,
     fx, stats, moneyFor: (y, m) => moneyFor(S, y, m), monthsBack: (y, m, n) => monthsBack(S, y, m, n), csv,
-    addMember, updateMember, deleteMember, checkIn, undoCheckIn, renew, sell, otherPayment, updatePayment, deletePayment,
+    addMember, updateMember, deleteMember, checkIn, undoCheckIn, renew, sell, otherPayment, updatePayment, deletePayment, billFor,
     collectDue, clearDue, setDueAsked,
     startPT, ptSession, undoPtSession, ptSeen, endPT, coaches, lastPT,
     setWorkout, setWinback, setAsked,

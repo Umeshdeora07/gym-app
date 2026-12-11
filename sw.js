@@ -6,10 +6,10 @@
    keeps using the version it has. (netlify.toml publishes the website only when this file changes.)
    The gym's data never passes through here: it's kept in the browser's own storage, and Gymzaro online
    (check-ins sent with the gym's QR) is always asked directly. */
-const VERSION = 'gymzaro-v11';
+const VERSION = 'gymzaro-v12';
 const CACHE = VERSION;
 const FILES = ['./index.html', './css/style.css', './js/vendor/qrcode.js', './js/vendor/jsQR.js', './js/store.js', './js/ui.js', './js/config.js',
-  './js/cloud.js', './js/scan.js', './js/goal.js', './js/train.js', './js/home.js', './js/plan.js', './js/owner.js', './js/member.js', './js/page.js', './js/main.js',
+  './js/bill.js', './js/cloud.js', './js/scan.js', './js/goal.js', './js/train.js', './js/home.js', './js/plan.js', './js/owner.js', './js/member.js', './js/page.js', './js/main.js',
   './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'];
 
 // A copy that can be kept and used to open the app. (A copy that came through a redirect can't be used to open a page.)

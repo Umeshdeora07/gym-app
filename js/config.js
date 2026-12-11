@@ -23,7 +23,8 @@
        that isn't lower than that is left out. If you change price, change deals to match. */
     billing: Object.assign({ upi: 'umeshdeora739@oksbi', name: 'Gymzaro', whatsapp: '', price: 999, deals: { 6: 5499, 12: 9999 }, trialDays: 7, remindDays: 2 }, own.billing || {}),
     /* Gymzaro's support email. The website shows it (in the footer under Help, and as the last question) so gym
-       owners can write to you; the gym app and members' apps don't. Anyone can see it. Leave it empty ('') to hide it. */
+       owners can write to you, and so do Gymzaro's bills to gyms (js/bill.js). Members' apps don't. Anyone can see it.
+       Leave it empty ('') to hide it. */
     support: Object.assign({ email: 'gymzora@gmail.com' }, own.support || {}),
   };
 })();

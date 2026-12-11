@@ -54,8 +54,17 @@
        no: when Gymzaro turned down a payment note, seen: the latest time known (so turning the phone's clock back
        doesn't help), check: when Gymzaro online was last asked, sent: the latest payment note waiting to be checked,
        first: when the first note for this plan end was sent, nag: the day the reminder last showed,
-       news: 'paid', 'more' or 'no', to tell the gym when it next looks } */
+       news: 'paid', 'more' or 'no', to tell the gym when it next looks,
+       bills: Gymzaro's bills for the payments it confirmed, newest first (see bill below) } */
   const n = (v) => (isFinite(+v) && +v > 0 ? Math.round(+v) : 0);
+  const txt = (v, max) => String(v == null ? '' : v).slice(0, max);
+  /* A bill, as the admin page saves it when it confirms a payment (billing/{code}, fields b1, b2…, each JSON):
+     { no: 'GZ-0001', t: when confirmed, pt: when the gym said it paid, amt, mo: months, ref: UPI reference,
+       from, to: the time it paid for, n, a, p: the gym's name, area and phone then }. */
+  function bill(b) {
+    if (!b || typeof b !== 'object' || !/^GZ-\d{1,9}$/.test(String(b.no)) || !n(b.amt)) return null;
+    return { no: String(b.no), t: n(b.t), pt: n(b.pt), amt: n(b.amt), mo: n(b.mo) || 1, ref: txt(b.ref, 30), from: n(b.from), to: n(b.to), n: txt(b.n, 60), a: txt(b.a, 80), p: txt(b.p, 20) };
+  }
   function clean(o) {
     o = o || {};
     const s = o.sent && typeof o.sent === 'object' && n(o.sent.t) ? o.sent : null;
@@ -65,6 +74,7 @@
       sent: s ? { t0: n(s.t0) || n(s.t), t: n(s.t), at: n(s.at) || n(s.t), amt: n(s.amt), mo: n(s.mo) || 1, ref: String(s.ref || '').slice(0, 30), end: n(s.end) } : null,
       first: f ? { end: n(f.end), t0: n(f.t0) } : null,
       nag: String(o.nag || ''), news: ['paid', 'more', 'no'].includes(o.news) ? o.news : '',
+      bills: (Array.isArray(o.bills) ? o.bills : []).map(bill).filter(Boolean).sort((a, b) => b.t - a.t).slice(0, 60),
     };
   }
   // The plan, made the first time it's needed: the free days start then.
@@ -141,6 +151,8 @@
     }
     const p = get(); // another tab may have changed it meanwhile
     const o = { made: n(doc.made) || p.made, paid: n(doc.paid), no: n(doc.no), check: Date.now(), denied: 0 };
+    const bills = Object.keys(doc).filter((k) => /^b\d+$/.test(k)).map((k) => { try { return JSON.parse(doc[k]); } catch (e) { return null; } }).filter(Boolean);
+    if (bills.length) o.bills = bills;
     // Gymzaro online's clock is right, so it replaces the phone's (and puts right a phone clock that ran ahead).
     if (at) o.seen = at;
     const was = calc(p, Date.now()).end, now = calc(Object.assign({}, p, o), Date.now()).end;
@@ -237,6 +249,7 @@
       '<div class="row-btns">' + actBtn('planPay', s.level === 'ok' || s.level === 'trial' ? 'Pay ahead' : 'Pay ' + P, s.level === 'ok' || s.level === 'trial' ? 'ghost' : 'primary', 'wallet') +
         actBtn('planCheck', 'Check for updates', 'ghost', 'refresh') +
         (wa ? '<a class="btn sm wa" href="' + esc(waLink(hello())) + '" target="_blank" rel="noopener">' + icon('chat') + '<span>WhatsApp Gymzaro</span></a>' : '') + '</div>' +
+      (p.bills.length ? '<h4 class="pf-h">Your bills</h4><div class="bill-list">' + p.bills.slice(0, 12).map((b, i) => '<button class="bill-row" type="button" data-act="planBill" data-i="' + i + '"><span><b>' + esc(b.no) + ' · ' + money(b.amt) + '</b><small>' + plural(b.mo, 'month') + ' · paid ' + dateY(b.pt || b.t) + '</small></span><em>' + icon('download') + ' PDF</em></button>').join('') + '</div>' : '') +
       '<p class="fine">Pay by UPI, then press “I’ve paid”. We check that the money arrived and confirm it, usually within a day. ' +
         'We remind you ' + plural(remindDays(), 'day') + ' before your plan ends. If it isn’t renewed by then, Gymzaro closes until it’s paid. Your data always stays safe on this device.</p>' +
       '<p class="fine">To run your plan, Gymzaro keeps your gym’s name, area, WhatsApp number and how many members you have online. Your members’ details never leave this device. ' +
@@ -346,8 +359,11 @@
           '<div class="modal-actions">' + (wa ? '<a class="btn wa" href="' + esc(waLink(hello() + ' About my payment:')) + '" target="_blank" rel="noopener">' + icon('chat') + ' WhatsApp Gymzaro</a>' : '') +
           '<button class="btn primary" type="button" id="plAgain">Pay again</button></div>', (c, close) => $('#plAgain', c).addEventListener('click', () => { close(); pay(); }), { focus: false });
       } else {
+        const b = p.news === 'paid' && p.bills[0];
         U.modal(p.news === 'paid' ? 'Payment received' : 'Your plan was updated', U.okMark + '<p class="muted c">' + (p.news === 'paid' ? 'Thank you! ' : '') + 'Your Gymzaro plan now runs until <b>' + dateY(s.end) + '</b>.</p>' +
-          '<div class="modal-actions"><button class="btn primary" type="button" data-close>OK</button></div>', null, { focus: false });
+          (b ? '<p class="fine c">Your bill ' + esc(b.no) + ' is ready. You can also find it later in Settings → Your Gymzaro plan.</p>' : '') +
+          '<div class="modal-actions">' + (b ? '<button class="btn ghost" type="button" id="plBill">' + icon('download') + ' Download bill</button>' : '') + '<button class="btn primary" type="button" data-close>OK</button></div>',
+        (c) => { const x = $('#plBill', c); if (x) x.addEventListener('click', () => showBill(0)); }, { focus: false });
       }
       return;
     }
@@ -361,5 +377,11 @@
     (c, close) => $('#plNagPay', c).addEventListener('click', () => { close(); pay(); }), { focus: false });
   }
 
-  CB.plan = { on, offered, calc, status, locked, bar, card, lockView, pay, check, popups, start, kick, sync, price, cost, deals, trialDays, remindDays };
+  // Gymzaro's bill for one of the gym's payments (i: 0 is the newest), as a PDF.
+  function showBill(i) {
+    const p = get(), b = p.bills[i];
+    if (b && CB.bill) CB.bill.gymzaro(b, p.code);
+  }
+
+  CB.plan = { on, offered, calc, status, locked, bar, card, lockView, pay, check, popups, start, kick, sync, price, cost, deals, trialDays, remindDays, bill: showBill, cleanBill: bill };
 })();

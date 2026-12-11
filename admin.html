@@ -28,7 +28,7 @@ window.CB = { authKey: 'gymzaro-admin-auth-v1' };
 // Load the page's files. A device that has used Gymzaro keeps a copy of the app (sw.js), and an older copy could hand
 // this page old files. So first ask for the newest copy: if there is one, this page opens again once it's in place.
 (function () {
-  var files = ['js/store.js', 'js/ui.js', 'js/config.js', 'js/cloud.js', 'js/plan.js', 'js/admin.js'];
+  var files = ['js/store.js', 'js/ui.js', 'js/config.js', 'js/bill.js', 'js/cloud.js', 'js/plan.js', 'js/admin.js'];
   var loaded = false;
   function load() {
     if (loaded) return;

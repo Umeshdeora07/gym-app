@@ -815,6 +815,15 @@ button.tile:hover { border-color: var(--line2); transform: translateY(-2px); }
 .ok-t { display: block; margin-bottom: 6px; font-family: var(--fd); font-stretch: 75%; font-weight: 800; font-size: 32px; line-height: 1.05; text-transform: uppercase; }
 .ok-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 20px; }
 .ok-acts.col { flex-direction: column; align-items: stretch; }
+/* A bill's preview before it's shared (js/bill.js). */
+.bill-prev { display: grid; place-items: center; min-height: 160px; padding: 12px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); }
+.bill-prev img { display: block; max-width: 100%; max-height: min(58vh, 560px); border-radius: 6px; background: #fff; box-shadow: 0 10px 30px rgba(0, 0, 0, .45); }
+.bill-modal .fine.c { margin-top: 10px; }
+.bill-list { display: grid; gap: 8px; margin-top: 10px; }
+.bill-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border-radius: 14px; background: var(--card2); border: 1px solid var(--line); text-align: left; }
+.bill-row span { flex: 1; display: grid; }
+.bill-row small { color: var(--mute); font-size: 13px; }
+.bill-row em { font-style: normal; color: var(--lime); font-weight: 600; font-size: 14px; display: inline-flex; align-items: center; gap: 6px; }
 .ok-row { display: flex; gap: 10px; }
 .ok-row .btn { flex: 1; }
 .var-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }

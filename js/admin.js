@@ -6,7 +6,7 @@
   'use strict';
   const CB = window.CB, S = CB.store, U = CB.ui, Q = CB.cloud, P = CB.plan, C = CB.config;
   // Files from an older Gymzaro, kept on this device by sw.js: wait for the newest (admin.html opens the page again).
-  if (!(S && S.planGet && U && Q && Q.adminList && P && P.offered && C && C.billing)) {
+  if (!(S && S.planGet && U && Q && Q.adminList && P && P.offered && P.cleanBill && CB.bill && C && C.billing)) {
     window.gzAdminOld = true;
     document.getElementById('admin').innerHTML = '<div class="adm-body"><section class="card set adm-in"><div class="set-h"><h3>Getting the newest Gymzaro…</h3>' +
       '<p>This device has an older version saved. This page opens again by itself in a moment. If it doesn’t, press Reload.</p></div>' +
@@ -151,6 +151,7 @@
       '<div><dt>Last opened Gymzaro</dt><dd>' + (d.s ? esc(U.ago(d.s)) : '—') + '</dd></div><div><dt>Plan code</dt><dd>' + esc(d.id) + '</dd></div></dl>' +
       '<h4 class="pf-h">Add time</h4><div class="row-btns">' + btn('add', '+1 month', 'plus', 'primary', ' data-mo="1"') + btn('add', '+7 days', 'plus', 'ghost', ' data-days="7"') + '</div>' +
       '<form class="form adm-date" id="fDate" novalidate><label class="fld"><span>Or set the last day of the plan</span><input name="day" type="date" value="' + S.iso(a.end) + '"></label><button class="btn ghost" type="submit">Set date</button></form>' +
+      (billsOf(d).length ? '<h4 class="pf-h">Bills</h4><div class="bill-list">' + billsOf(d).map((b, i) => '<button class="bill-row" type="button" data-act="bill" data-i="' + i + '"><span><b>' + esc(b.no) + ' · ' + money(b.amt) + '</b><small>' + plural(b.mo, 'month') + ' · confirmed ' + dateY(b.t) + '</small></span><em>' + icon('download') + ' PDF</em></button>').join('') + '</div>' : '') +
       '<h4 class="pf-h">More</h4><div class="row-btns">' + waBtn(d, a, 'WhatsApp reminder') + btn('copyCode', 'Copy plan code', 'copy') + btn('drop', 'Remove', 'trash', 'danger') + '</div>' +
       '<p class="fine">Adding time counts from the day the plan ends, or from today if it has already ended. Remove is for test or duplicate gyms: if that gym opens Gymzaro again, it comes back here as a new gym on a free trial.</p>';
     U.modal(d.n || 'Gym', body, (box, close) => {
@@ -163,6 +164,7 @@
           close();
           setPaid(d, to, (b.dataset.mo ? 'Added 1 month' : 'Added 7 days') + ' for ' + (d.n || 'the gym'));
         } else if (b.dataset.act === 'copyCode') U.copy(d.id, 'Plan code');
+        else if (b.dataset.act === 'bill') { const bl = billsOf(d)[+b.dataset.i || 0]; if (bl && CB.bill) CB.bill.gymzaro(bl, d.id, { back: () => gymModal(code) }); }
         else if (b.dataset.act === 'drop') {
           U.confirm({ title: 'Remove ' + (d.n || 'this gym') + '?', text: 'Its plan record and payment notes are removed. Use this for test or duplicate gyms only.', ok: 'Remove', danger: true,
             onOk: () => act(async () => { await Promise.all(pays.filter((x) => x.g === d.id).map((x) => Q.adminDrop('pays/' + x.id))); await Q.adminDrop('billing/' + d.id); }, 'Removed') });
@@ -178,6 +180,19 @@
     }, { focus: false });
   }
   const setPaid = (d, to, done) => act(() => Q.adminSet(d.id, { paid: to }), done);
+
+  /* Bills. Confirming a payment saves Gymzaro's bill for it on the gym's plan record (fields b1, b2… in
+     billing/{code}), where the gym's app finds it. Their numbers count up across all gyms: GZ-0001, GZ-0002… */
+  const NO_KEY = 'gymzaro-admin-billno';
+  const billKeys = (d) => Object.keys(d).filter((k) => /^b\d+$/.test(k));
+  const billsOf = (d) => billKeys(d).map((k) => { try { return P.cleanBill(JSON.parse(d[k])); } catch (e) { return null; } }).filter(Boolean).sort((a, b) => b.t - a.t);
+  function billFor(d, x, from, to) {
+    let top = +(localStorage.getItem(NO_KEY) || 0) || 0;
+    gyms.forEach((g) => billsOf(g).forEach((b) => { top = Math.max(top, +b.no.slice(3) || 0); }));
+    const n = top + 1, key = 'b' + (billKeys(d).reduce((mx, k) => Math.max(mx, +k.slice(1) || 0), 0) + 1);
+    const bill = { no: 'GZ-' + String(n).padStart(4, '0'), t: Date.now(), pt: x.t, amt: x.amt, mo: x.mo, ref: x.ref || '', from, to, n: d.n || '', a: d.a || '', p: d.p || '' };
+    return { n, no: bill.no, field: { [key]: JSON.stringify(bill) } };
+  }
 
   // Runs one change, then loads everything again.
   async function act(fn, done) {
@@ -235,9 +250,15 @@
         }
         if (b.dataset.act === 'payOk') {
           // Paid early: the months count from when the plan ends. Paid after it ended: from when they paid.
-          const a = about(d, Date.now()), to = S.addMonths(Math.max(a.end, x.t), x.mo);
-          U.confirm({ title: 'Confirm ' + money(x.amt) + ' from ' + (d.n || 'this gym') + '?', text: 'First check that it reached your account' + (x.ref ? ' (UPI ref <b>' + esc(x.ref) + '</b>)' : '') + '. Their plan will then run until <b>' + dateY(to) + '</b>.', ok: 'Confirm',
-            onOk: () => act(() => Q.adminSet(d.id, { paid: to }, x.id), 'Confirmed. ' + (d.n || 'The gym') + ' is paid until ' + dateY(to)) });
+          const a = about(d, Date.now()), from = Math.max(a.end, x.t), to = S.addMonths(from, x.mo);
+          U.confirm({ title: 'Confirm ' + money(x.amt) + ' from ' + (d.n || 'this gym') + '?', text: 'First check that it reached your account' + (x.ref ? ' (UPI ref <b>' + esc(x.ref) + '</b>)' : '') + '. Their plan will then run until <b>' + dateY(to) + '</b>, and their app gets a bill (PDF) for it.', ok: 'Confirm',
+            onOk: () => {
+              const bl = billFor(d, x, from, to);
+              act(async () => {
+                await Q.adminSet(d.id, Object.assign({ paid: to }, bl.field), x.id);
+                try { localStorage.setItem(NO_KEY, String(bl.n)); } catch (e) { /* the gyms' bills still give the number */ }
+              }, 'Confirmed. ' + (d.n || 'The gym') + ' is paid until ' + dateY(to) + '. Bill ' + bl.no + ' is ready for them.');
+            } });
         } else {
           U.confirm({ title: 'Payment not received?', text: 'The note is removed and ' + esc(d.n || 'the gym') + ' is told we couldn’t find the payment. If their plan has ended, Gymzaro closes for them until they pay.', ok: 'Not received', danger: true,
             onOk: () => act(() => Q.adminSet(d.id, { no: Math.max(Date.now(), x.t + 1) }, x.id), 'Done. The gym will be told.') });
