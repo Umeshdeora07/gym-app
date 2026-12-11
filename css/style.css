@@ -695,9 +695,7 @@ button.more-go { background: none; border: 0; margin-top: auto; }
 .ci-qr-t small { display: block; margin-top: 2px; color: var(--mute); font-size: 13.5px; line-height: 1.45; }
 .ci-qr-t .row-btns { margin-top: 10px; }
 @media (max-width: 380px) { .ci-qr-img { width: 84px; } }
-/* Settings → How members pay you: scan or upload the gym's UPI QR, and the QR members get (made from the UPI ID). */
-.pay-scan { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: -4px 0 16px; }
-.pay-scan small { flex: 1 1 220px; color: var(--mute); font-size: 13px; line-height: 1.45; }
+/* Settings → How members pay you: the gym's own UPI QR, uploaded by the owner, which members get. */
 .pay-qr-prev { display: flex; align-items: center; gap: 14px; padding-bottom: 12px; }
 .pq-img { flex: none; width: 104px; padding: 6px; border: 0; border-radius: 12px; background: #fff; cursor: zoom-in; }
 .pq-img .qr, .pq-big .qr { display: block; width: 100%; height: auto; }
@@ -706,8 +704,14 @@ button.more-go { background: none; border: 0; margin-top: auto; }
 .pq-t > b { display: block; font-weight: 600; }
 .pq-t small { display: block; margin: 2px 0 4px; color: var(--mute); font-size: 13px; line-height: 1.45; }
 .pq-t small b { color: var(--ink); overflow-wrap: anywhere; }
-.pq-none { display: flex; align-items: center; gap: 8px; padding-bottom: 12px; }
-.pq-none .ic { flex: none; width: 20px; height: 20px; color: var(--dim); }
+/* The gym's own QR, before it's uploaded: what to upload, and the button. */
+.pq-up { display: flex; align-items: flex-start; gap: 12px; padding-bottom: 12px; }
+.pq-up > .ic { flex: none; width: 26px; height: 26px; margin-top: 2px; color: var(--dim); }
+.pq-up .btn { margin-top: 6px; }
+.pq-links { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.pq-say { margin: -4px 0 10px; color: var(--lime); font-size: 13px; font-weight: 600; line-height: 1.45; }
+.pq-say:empty { display: none; }
+.pq-say.bad { color: var(--amber); }
 .pq-big { width: min(280px, 100%); margin: 0 auto 16px; padding: 12px; border-radius: 18px; background: #fff; }
 @media (max-width: 380px) { .pq-img { width: 88px; } }
 /* Today: install the Gymzaro app, like the member's "Add to home screen" card. */

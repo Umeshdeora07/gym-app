@@ -575,7 +575,7 @@
       [true, 'Gym details, plans and prices', 'Saved. Change them any time in Settings.', ''],
       [st.members.length > 0, 'Add your members', 'Already have members? Add them with the date their current plan started.', btn('add', 'Add member', 'userPlus', 'primary')],
       qrReady() ? [qrLive(), 'Turn on QR check-in', 'Members check in by scanning your gym’s QR with their app. Print the poster and put it up.', btn('go', 'Turn on', 'qr', 'ghost', ' data-to="settings:set-qr"')] : null,
-      [!!st.gym.upi || S.payWays().bank, 'Choose how members pay you', 'Your UPI ID, QR or bank details, so members can pay you from their app.', btn('go', 'Add UPI ID', 'wallet', 'ghost', ' data-to="settings:set-pay"')],
+      [!!st.gym.upi || S.payWays().bank || S.payWays().qr, 'Choose how members pay you', 'Your UPI ID, QR or bank details, so members can pay you from their app.', btn('go', 'Add UPI ID', 'wallet', 'ghost', ' data-to="settings:set-pay"')],
       [!!st.gym.review, 'Add your Google review link', 'Gymzaro then tells you which happy members to ask for a review.', btn('go', 'Add link', 'star', 'ghost', ' data-to="settings:set-gym"')],
       [st.addons.some((a) => a.active), 'Switch on the extras you sell', 'Personal training, diet plans, protein. Optional.', btn('go', 'Choose extras', 'bag', 'ghost', ' data-to="settings:set-addons"')],
       [!!st.backupAt, 'Download a backup', 'Your data lives on this device. Keep a copy safe.', btn('backup', 'Download backup', 'download', 'ghost')],
@@ -1039,10 +1039,14 @@
 
   /* One form for every payment: renewing a plan, selling an extra, or anything else.
      o: { mid, kind: 'plan' | 'addon' | 'other', back, thenCheckIn } */
+  /* The gym's own UPI QR (uploaded in Settings), shown on the owner's phone for a member at the desk to scan.
+     It has no amount in it, so it says how much to enter. */
+  const deskQr = (qi, amt) => '<div class="upi-qr">' + U.qrSvg(qi.text, 'Your UPI QR') + '<small>The member scans your QR with any UPI app and enters <b>' + money(amt) + '</b>' +
+    (qi.name ? ' to pay ' + esc(qi.name) : '') + '. Save once the money reaches you.</small></div>';
   function payModal(o) {
     o = o || {};
     let mid = o.mid || null;
-    const pl = S.plans(), ad = S.addons(), g = S.state.gym;
+    const pl = S.plans(), ad = S.addons(), g = S.state.gym, myQr = S.payQrInfo(g.pay && g.pay.qrText);
     if (!pl.length && (o.kind || 'plan') === 'plan') { U.toast('Switch on at least one plan in Settings first', 'warn'); return; }
     const m0 = mid && S.member(mid);
     const title = !m0 ? 'Record a payment' : o.kind === 'addon' ? 'Sell an extra to ' + first(m0.name) : o.kind === 'other' ? 'Payment from ' + first(m0.name) : 'Renew ' + first(m0.name) + '’s plan';
@@ -1100,9 +1104,9 @@
           const box = $('#pyUpi', card);
           if (method() === 'bank') box.innerHTML = bankFacts(amt);
           else if (method() !== 'upi') box.innerHTML = '';
-          else if (!g.upi || ex()) box.innerHTML = '<p class="fine">' + (ex() ? 'The example gym has no UPI ID.' : 'Add your UPI ID in Settings to show a QR the member can scan to pay.') + '</p>';
-          else if (!qrOn) box.innerHTML = '<button class="btn ghost sm" type="button" data-py="qr">' + icon('qr') + ' Show QR for the member to scan</button>';
-          else box.innerHTML = '<div class="upi-qr">' + U.qrSvg(S.upiLink(g.upi, g.name, amt, ((mid || '') + ' ' + (k === 'plan' ? 'plan renewal' : 'payment')).trim()), 'UPI QR code') + '<small>Scan with any UPI app to pay <b>' + money(amt) + '</b> to ' + esc(g.upi) + '. Save once the money reaches you.</small></div>';
+          else if (!myQr || ex()) box.innerHTML = '<p class="fine">' + (ex() ? 'The example gym has no QR.' : 'Upload your UPI QR in Settings → How members pay you, to show it here for the member to scan.') + '</p>';
+          else if (!qrOn) box.innerHTML = '<button class="btn ghost sm" type="button" data-py="qr">' + icon('qr') + ' Show your QR for the member to scan</button>';
+          else box.innerHTML = deskQr(myQr, amt);
         };
         who(); setStart(); upd(true);
         card.addEventListener('change', (e) => { const n = e.target.name; if (n === 'kind' || n === 'plan' || n === 'addon') upd(true); else if (n === 'method' || n === 'start') upd(false); });
@@ -1201,7 +1205,7 @@
     const m = S.member(id), due = m ? fx.due(m) : 0;
     if (!m) return;
     if (!due) { U.toast(first(m.name) + ' has nothing left to pay'); return; }
-    const g = S.state.gym, what = fx.dueFor(m);
+    const g = S.state.gym, what = fx.dueFor(m), myQr = S.payQrInfo(g.pay && g.pay.qrText);
     U.modal('Collect from ' + first(m.name),
       '<form class="form" id="fCol" novalidate><div class="py-who">' + av(m.name) + '<span class="who"><b>' + esc(m.name) + '</b><small>' + money(due) + ' still to pay for ' + esc(what) + '</small></span></div>' +
         '<div class="two"><label class="fld"><span>Amount paid now (₹)</span><input name="amount" inputmode="numeric" maxlength="9" autocomplete="off" value="' + due + '"></label><label class="fld"><span>Paid on</span><input type="date" name="day" value="' + S.iso(Date.now()) + '"' + dlim(-730, 0) + '></label></div>' +
@@ -1219,9 +1223,9 @@
           $('#colLeft', card).textContent = a > 0 && a < due ? money(due - a) + ' will still be left to pay.' : '';
           const box = $('#colUpi', card);
           if (method() === 'bank') box.innerHTML = bankFacts(Math.min(a, due));
-          else if (method() !== 'upi' || !g.upi || ex()) box.innerHTML = '';
-          else if (!qrOn) box.innerHTML = '<button class="btn ghost sm" type="button" id="colQr">' + icon('qr') + ' Show QR for the member to scan</button>';
-          else box.innerHTML = '<div class="upi-qr">' + U.qrSvg(S.upiLink(g.upi, g.name, a, m.id + ' balance'), 'UPI QR code') + '<small>Scan with any UPI app to pay <b>' + money(a) + '</b> to ' + esc(g.upi) + '. Save once the money reaches you.</small></div>';
+          else if (method() !== 'upi' || !myQr || ex()) box.innerHTML = '';
+          else if (!qrOn) box.innerHTML = '<button class="btn ghost sm" type="button" id="colQr">' + icon('qr') + ' Show your QR for the member to scan</button>';
+          else box.innerHTML = deskQr(myQr, Math.min(a, due));
         };
         upd();
         el.amount.addEventListener('input', upd);
@@ -1969,35 +1973,48 @@
     return setCard('set-pay', 'How members pay you', 'Choose what members see when they pay in their app. The money comes straight to you; Gymzaro never touches it.',
       '<form class="form" id="fPay" novalidate>' +
       fld('upi', 'Your UPI ID', g.upi, ' maxlength="60" placeholder="e.g. irontemple@okaxis" autocapitalize="off" autocomplete="off" spellcheck="false"') +
-      '<div class="pay-scan"><button class="btn ghost sm" type="button" data-act="payScan">' + icon('scan') + ' Scan or upload your UPI QR</button>' +
-        '<small>Have a QR from PhonePe, Google Pay, Paytm or your bank? Gymzaro reads your UPI ID from it.</small></div>' +
       '<div class="set-list">' +
       row('pUpi', 'Pay with a UPI app', 'One tap opens their UPI app with the amount filled in. Needs your UPI ID.', p.upi) +
-      row('pQr', 'QR code', 'Gymzaro makes it from your UPI ID, with the amount filled in. Members scan it from another phone.', p.qr, '<div id="payQrPrev">' + payQrPrev(g.upi) + '</div>') +
+      row('pQr', 'Your QR code', 'Upload the UPI QR you show customers. Members scan it from another phone, then enter the amount.', p.qr,
+        '<div id="payQrPrev">' + payQrPrev(p.qrText) + '</div><input type="hidden" name="qrText" value="' + esc(p.qrText) + '">' +
+        '<input type="file" id="payQrFile" accept="image/*" hidden><p class="pq-say" id="payQrSay" role="status" aria-live="polite"></p>') +
       row('pBank', 'Bank transfer', 'Your account details, for IMPS or NEFT.', p.bank, bank) +
       row('pDesk', 'Cash or card at the desk', 'Members can pay at the front desk.', p.desk, desk) +
       '</div><p class="fine">Members see your choices the next time you send them their link.</p>' +
       '<p class="err" id="payErr" role="alert"></p><div class="form-foot"><button class="btn primary" type="submit">Save payment options</button></div></form>');
   }
-  /* "QR code" in How members pay you: the QR members get, made from the UPI ID in the card (it follows what's typed),
-     with the gym's lowest plan price as the example amount. It pays the same account as the gym's own UPI QR. */
-  function payQrPrev(upi) {
-    const id = String(upi || '').trim(), amt = S.lowestPrice();
-    if (!UPI_RE.test(id)) return '<p class="fine pq-none">' + icon('qr') + '<span>Type your UPI ID above to see the QR your members get.</span></p>';
-    return '<div class="pay-qr-prev"><button class="pq-img" type="button" data-act="payQrBig" aria-label="Show the QR your members get, big">' +
-      U.qrSvg(S.upiLink(id, S.state.gym.name, amt, 'Example'), 'The QR your members get') + '</button>' +
-      '<div class="pq-t"><b>This is the QR your members get</b><small>It pays your UPI ID <b>' + esc(id) + '</b>, the same account as your PhonePe or Google Pay QR. ' +
-      'Gymzaro fills in each member’s amount' + (amt ? ', like ' + money(amt) + ' here' : '') + '.</small>' +
-      '<button class="link" type="button" data-act="payQrBig">Show it big</button></div></div>';
+  /* "Your QR code" in How members pay you: the gym's own UPI QR, uploaded from a photo or screenshot. Members get this
+     same QR (Gymzaro keeps the text inside it, since their app comes as a link, which can't carry a photo).
+     Gymzaro never makes a QR from the typed UPI ID: until the owner uploads theirs, members see no QR. */
+  function payQrPrev(text) {
+    const qi = S.payQrInfo(text);
+    if (!qi) return '<div class="pq-up">' + icon('qr') + '<div class="pq-t"><b>No QR yet</b><small>Upload a photo or screenshot of your UPI QR from PhonePe, Google Pay, Paytm or your bank. Members see that same QR when they pay.</small>' +
+      '<button class="btn primary sm" type="button" data-act="payQrPick">' + icon('upload') + ' Upload your QR</button></div></div>';
+    const who = qi.name ? 'Pays <b>' + esc(qi.name) + '</b>' + (qi.id ? ' · ' + esc(qi.id) : '') : qi.id ? 'Pays <b>' + esc(qi.id) + '</b>' : 'Read from your photo';
+    return '<div class="pay-qr-prev"><button class="pq-img" type="button" data-act="payQrBig" aria-label="Show your QR big">' + U.qrSvg(qi.text, 'Your UPI QR') + '</button>' +
+      '<div class="pq-t"><b>Your QR</b><small>' + who + '. Members see this QR when they pay, and enter the amount themselves.</small>' +
+      '<span class="pq-links"><button class="link" type="button" data-act="payQrBig">Show it big</button><button class="link" type="button" data-act="payQrPick">Change</button>' +
+      '<button class="link red-t" type="button" data-act="payQrDel">Remove</button></span></div></div>';
   }
-  // A UPI QR holds a link like upi://pay?pa=name@bank&pn=Name. The UPI ID is its pa.
-  function upiFromQr(text) {
-    const m = /^upi:\/\/pay\?(.*)$/i.exec(String(text || '').trim());
-    if (!m) return '';
-    const pa = /(?:^|&)pa=([^&]+)/i.exec(m[1]);
-    let id = '';
-    try { id = pa ? decodeURIComponent(pa[1].replace(/\+/g, ' ')).trim() : ''; } catch (e) { id = ''; }
-    return UPI_RE.test(id) ? id : '';
+  /* Reads the owner's QR from the photo they chose. It must be a UPI QR (or a Bharat QR) with no fixed amount.
+     It goes into the form, with the UPI ID in it filled in above; Save keeps both. */
+  async function payQrRead(file, f) {
+    const say = $('#payQrSay', f);
+    const tell = (t, bad) => { if (say) { say.textContent = t; say.classList.toggle('bad', !!bad); } };
+    tell('Reading the photo…');
+    let text = '';
+    try { text = String((await CB.scan.readPhoto(file)) || '').trim(); } catch (e) { tell((e && e.text) || 'That photo couldn’t be opened. Try another one.', true); return; }
+    if (!f.isConnected) return;
+    if (!text) { tell('No QR code found in that photo. Take it closer, with the whole QR in the picture.', true); return; }
+    const qi = S.payQrInfo(text);
+    if (!qi) { tell(text.length > 600 ? 'That QR has too much in it to use. Try the QR from your UPI app.' : 'That isn’t a UPI payment QR. Upload the QR you show customers to get paid.', true); return; }
+    if (qi.fixed) { tell('That QR asks for one fixed amount (' + money(qi.fixed) + '). Upload your shop’s QR, which has no amount in it.', true); return; }
+    f.elements.qrText.value = qi.text;
+    $('#payQrPrev', f).innerHTML = payQrPrev(qi.text);
+    const inp = f.elements.upi, fill = !!(qi.id && inp && inp.value.trim() !== qi.id);
+    if (fill) inp.value = qi.id;
+    tell(fill ? 'Your UPI ID above is filled in from it too.' : '');
+    U.toast('Your QR is ready. Press Save to keep it.');
   }
   const setCard = (id, title, sub, body) => '<section class="card set" id="' + id + '"><div class="set-h"><h3>' + title + '</h3><p>' + sub + '</p></div>' + body + '</section>';
   function setRow(name, sub, kind, id, on) {
@@ -2226,22 +2243,21 @@
       case 'install': U.install.run().then((ok) => { if (!ok) U.toast('Not installed. You can do it later from Settings.', 'warn'); paint(false); }); break;
       case 'pinSet': pinModal(); break;
       case 'pinOff': U.confirm({ title: 'Turn off the PIN?', text: 'Anyone with this device can then open the app.', ok: 'Turn off', onOk: () => { S.setPin(''); U.toast('PIN turned off'); draw(); } }); break;
-      case 'payScan': {
-        const inp = $('#fPay [name=upi]', host);
-        CB.scan.open({ title: 'Scan your UPI QR', tip: 'Point the camera at the UPI QR you show customers, or choose a photo of it.', onText: (text) => {
-          const id = upiFromQr(text);
-          if (!id) return 'That QR has no UPI ID in it. Try your shop’s UPI QR, or type the UPI ID printed under it.';
-          if (inp) { inp.value = id; inp.dispatchEvent(new Event('input', { bubbles: true })); }
-          U.toast('UPI ID found: ' + id + '. Press Save to keep it.');
-          return '';
-        } });
+      case 'payQrPick': { const f = b.closest('form'), inp = f && $('#payQrFile', f); if (inp) inp.click(); break; }
+      case 'payQrDel': {
+        const f = b.closest('form');
+        if (!f) break;
+        f.elements.qrText.value = '';
+        $('#payQrPrev', f).innerHTML = payQrPrev('');
+        $('#payQrSay', f).textContent = '';
+        U.toast('QR removed. Press Save to keep this.');
         break;
       }
       case 'payQrBig': {
-        const inp = $('#fPay [name=upi]', host), id = (inp ? inp.value : S.state.gym.upi || '').trim();
-        if (!UPI_RE.test(id)) break;
-        U.modal('The QR your members get', '<div class="pq-big">' + U.qrSvg(S.upiLink(id, S.state.gym.name, S.lowestPrice(), 'Example'), 'The QR your members get') + '</div>' +
-          '<p class="muted">When a member taps Pay in their app, they see this QR with their own amount filled in. Scanning it with Google Pay, PhonePe, Paytm or any UPI app pays <b>' + esc(id) + '</b>, your own account.</p>' +
+        const f = b.closest('form'), qi = S.payQrInfo(f ? f.elements.qrText.value : S.state.gym.pay.qrText);
+        if (!qi) break;
+        U.modal('Your QR', '<div class="pq-big">' + U.qrSvg(qi.text, 'Your UPI QR') + '</div>' +
+          '<p class="muted">Members see this QR when they tap Pay in their app. It’s the QR you uploaded' + (qi.name ? ', and it pays <b>' + esc(qi.name) + '</b>' : '') + '. They enter the amount in their UPI app.</p>' +
           '<div class="modal-actions"><button class="btn primary" type="button" data-close>OK</button></div>', null, { focus: false });
         break;
       }
@@ -2265,6 +2281,11 @@
       if (t.value !== 'two' && am && am.checked) $('input[name=sun][value=same]', box).checked = true;
     }
     if (t.name === 'wizTrials' && wiz) wiz.trials = t.checked;
+    if (t.id === 'payQrFile' && t.form) {
+      const file = t.files && t.files[0];
+      t.value = '';
+      if (file) payQrRead(file, t.form);
+    }
     if (t.form && t.form.id === 'fPay' && t.type === 'checkbox') {
       const r = t.closest('.pay-way'), more = $('.pay-more[data-for="' + t.name + '"]', t.form);
       if (r) r.classList.toggle('off', !t.checked);
@@ -2277,7 +2298,6 @@
   function onInput(e) {
     const t = e.target;
     if (t.id === 'ciQ') ciRender();
-    if (t.name === 'upi' && t.form && t.form.id === 'fPay') { const pv = $('#payQrPrev', host); if (pv) pv.innerHTML = payQrPrev(t.value); }
     if (t.id === 'memQ') { vs.memQ = t.value; vs.memN = 50; $('#memList', host).innerHTML = memRows(); }
     if (t.id === 'pinIn') {
       t.value = t.value.replace(/\D/g, '').slice(0, 4);
@@ -2324,9 +2344,15 @@
     }
     if (f.id === 'fPay') {
       const el = f.elements, err = (t, n) => formErr(f, '#payErr', t, n);
-      const upi = el.upi.value.trim(), on = (n) => el[n].checked;
+      const upi = el.upi.value.trim(), on = (n) => el[n].checked, qrText = S.payQrText(el.qrText.value);
       if (upi && !UPI_RE.test(upi)) return err('That doesn’t look like a UPI ID. It should look like name@bank.', 'upi');
-      if ((on('pUpi') || on('pQr')) && !upi) return err('Type your UPI ID, or switch off “Pay with a UPI app” and “QR code”.', 'upi');
+      if (on('pUpi') && !upi) return err('Type your UPI ID, or switch off “Pay with a UPI app”.', 'upi');
+      if (on('pQr') && !qrText) {
+        err('Upload your QR, or switch off “Your QR code”.');
+        const pick = $('[data-act=payQrPick]', f);
+        if (pick) pick.focus();
+        return;
+      }
       const acc = el.account.value.replace(/[\s-]/g, ''), ifsc = el.ifsc.value.trim().toUpperCase();
       if (on('pBank') || acc || ifsc || el.holder.value.trim()) {
         if (on('pBank') && !el.holder.value.trim()) return err('Type the name on the bank account.', 'holder');
@@ -2334,7 +2360,7 @@
         if ((on('pBank') || ifsc) && !S.IFSC_RE.test(ifsc)) return err('An IFSC has 11 letters and numbers, like HDFC0001234. It’s on your cheque book or bank app.', 'ifsc');
       }
       if (!on('pUpi') && !on('pQr') && !on('pBank') && !on('pDesk')) return err('Switch on at least one way to pay, so members know how to pay you.', 'pDesk');
-      S.savePay({ upi, pay: { upi: on('pUpi'), qr: on('pQr'), bank: on('pBank'), desk: on('pDesk'), holder: el.holder.value, account: acc, ifsc, bankName: el.bankName.value, deskNote: el.deskNote.value } });
+      S.savePay({ upi, pay: { upi: on('pUpi'), qr: on('pQr'), qrText, bank: on('pBank'), desk: on('pDesk'), holder: el.holder.value, account: acc, ifsc, bankName: el.bankName.value, deskNote: el.deskNote.value } });
       U.toast('Payment options saved. Members see them with their next link.');
       paint(false);
       requestAnimationFrame(() => { const c = document.getElementById('set-pay'); if (c) c.scrollIntoView({ block: 'start' }); });

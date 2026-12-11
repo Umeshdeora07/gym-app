@@ -980,9 +980,11 @@
       U.modal(title, '<p class="muted">This is the example gym, so payments are switched off. In your gym’s app, this is where you pay ' + money(amount) + ' with any UPI app, straight to the gym.</p><div class="modal-actions"><button class="btn primary" type="button" data-close>OK</button></div>', null, { focus: false });
       return;
     }
-    // Links made before gyms chose their ways show a UPI app and the QR when there's a UPI ID, else the desk.
+    // Links made before gyms chose their ways show a UPI app when there's a UPI ID, else the desk. The QR is the gym's
+    // own, uploaded by the owner (qi): a link without one shows no QR, as Gymzaro no longer makes one from the UPI ID.
     const pm = g.pm || (g.u ? [1, 1, 0, 0] : [0, 0, 0, 1]);
-    const w = { upi: !!(pm[0] && g.u), qr: !!(pm[1] && g.u), bank: !!(pm[2] && g.bk), desk: !!pm[3] };
+    const qi = S.payQrInfo(g.qr);
+    const w = { upi: !!(pm[0] && g.u), qr: !!(pm[1] && qi && !qi.fixed), bank: !!(pm[2] && g.bk), desk: !!pm[3] };
     const deskLine = 'at the front desk, by cash, UPI or card.' + (g.dn ? '</p><p class="muted sm">' + esc(g.dn) : '');
     if (!w.upi && !w.qr && !w.bank) {
       U.modal(title, '<p class="muted">' + (w.desk ? 'Pay <b>' + money(amount) + '</b> for ' + esc(what) + ' ' + deskLine : 'Ask ' + esc(g.n) + ' how to pay <b>' + money(amount) + '</b> for ' + esc(what) + '.') + '</p>' +
@@ -992,16 +994,16 @@
     }
     const upi = g.u ? S.upiLink(g.u, g.n, amount, d.m.i + ' ' + what) : '';
     const tell = iAm(d) + ' I’ve paid ' + money(amount) + ' for ' + what + '.';
-    const idLine = '<span class="upi-id">UPI ID <b>' + esc(g.u) + '</b> <button class="link" type="button" data-copy="u">Copy</button></span>';
+    const idLine = (id, k) => '<span class="upi-id">UPI ID <b>' + esc(id) + '</b> <button class="link" type="button" data-copy="' + k + '">Copy</button></span>';
     let h = '<p class="muted">Pay <b>' + money(amount) + '</b> to ' + esc(g.n) + '. The money goes straight to the gym' + (w.upi || w.qr ? '’s UPI account' : '') + '.</p>';
     if (w.upi) {
       h += (preview() ? '<button class="btn primary lg wide" type="button" id="mpUpi">' + icon('wallet') + ' Pay with a UPI app</button>' : '<a class="btn primary lg wide" href="' + esc(upi) + '">' + icon('wallet') + ' Pay with a UPI app</a>') +
         '<p class="fine c">Opens GPay, PhonePe, Paytm or your bank’s app.</p>';
     }
-    if (w.qr) h += '<div class="upi-qr"><b class="upi-qr-h">Scan to pay ' + esc(g.n) + '</b>' + U.qrSvg(upi, 'UPI QR code to pay ' + g.n + ' ' + money(amount)) + '<small>' +
+    if (w.qr) h += '<div class="upi-qr"><b class="upi-qr-h">Scan to pay ' + esc(g.n) + '</b>' + U.qrSvg(qi.text, g.n + '’s UPI QR') + '<small>' +
       (w.upi ? 'Paying from another phone? Scan this with Google Pay, PhonePe, Paytm or any UPI app.' : 'Scan this with Google Pay, PhonePe, Paytm or any UPI app. On this phone? Take a screenshot, then choose it in your UPI app’s scanner.') +
-      ' ' + money(amount) + ' is already filled in.' + idLine + '</small></div>';
-    else if (w.upi) h += '<p class="fine c pay-id">' + idLine + '</p>';
+      ' Then enter <b>' + money(amount) + '</b> and pay.' + (qi.id ? idLine(qi.id, 'q') : w.upi ? idLine(g.u, 'u') : '') + '</small></div>';
+    else if (w.upi) h += '<p class="fine c pay-id">' + idLine(g.u, 'u') + '</p>';
     if (w.bank) {
       const b = g.bk;
       h += '<div class="pay-bank"><h4 class="pf-h">' + icon('bank') + ' Bank transfer</h4><dl class="facts one">' + bankRow('Name', b[0]) + bankRow('Account number', b[1], 'acc') + bankRow('IFSC', b[2], 'ifsc') + (b[3] ? bankRow('Bank', b[3]) : '') + '</dl>' +
@@ -1018,6 +1020,7 @@
         if (!c) return;
         const k = c.dataset.copy;
         if (k === 'u') U.copy(g.u, 'UPI ID');
+        else if (k === 'q') U.copy(qi.id, 'UPI ID');
         else if (k === 'acc') U.copy(g.bk[1], 'Account number');
         else if (k === 'ifsc') U.copy(g.bk[2], 'IFSC');
       });

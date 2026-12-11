@@ -388,11 +388,14 @@
   }
   const burstAt = (el) => { if (!el) return; const r = el.getBoundingClientRect(); confetti(r.left + r.width / 2, r.top + r.height / 2); };
 
-  /* QR code as crisp SVG (qrcode-generator, MIT). */
+  /* QR code as crisp SVG (qrcode-generator, MIT). The text goes in as UTF-8 bytes, so a gym's own uploaded QR with
+     letters beyond English comes out exactly as it was (plain English text is the same either way). */
   function qrSvg(text, label, level) {
     if (typeof window.qrcode !== 'function') return '<svg class="qr" viewBox="0 0 10 10"><rect width="10" height="10" fill="#fff"/></svg>';
     const q = window.qrcode(0, level || 'M');
-    q.addData(text);
+    let bin = '';
+    new TextEncoder().encode(String(text == null ? '' : text)).forEach((b) => { bin += String.fromCharCode(b); });
+    q.addData(bin);
     q.make();
     const n = q.getModuleCount();
     let d = '';

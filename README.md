@@ -34,7 +34,7 @@ Gymzaro was called Gymora until December 2026. A phone or laptop that used it un
    - **When you have time**: invite old members back, ask regulars for a Google review, and thank the most regular members.
 
    Each row has Call, WhatsApp (with the message already written) and Done.
-6. **Getting paid**: the owner records cash, UPI, card or bank payments. For UPI, Gymzaro shows a QR with the amount filled in. Members can also pay from their app, in the ways the gym chooses in Settings: a UPI app (GPay, PhonePe, Paytm or any other), a QR, a bank transfer, or at the desk. The money goes straight to the gym; Gymzaro never touches it.
+6. **Getting paid**: the owner records cash, UPI, card or bank payments. For UPI, the owner can show the gym's own UPI QR (the one uploaded in Settings) for the member to scan. Members can also pay from their app, in the ways the gym chooses in Settings: a UPI app (GPay, PhonePe, Paytm or any other), the gym's own QR, a bank transfer, or at the desk. The money goes straight to the gym; Gymzaro never touches it.
    - **Bills (PDF)**: after a payment, **Send bill (PDF)** makes a one-page A4 bill with its own number, made from the gym's name and counting up (SF-0001, SF-0002…). It shows the member, what they paid for, the plan dates, the amount (also in words), how it was paid, any balance still due and until when the plan is valid. Press **Share bill** and choose WhatsApp and the member's chat, or **Download** it. Any older payment can send its bill too: tap it on the member's profile or in Money. A payment keeps its number, payments collected together share one bill, and numbers never go back, even after a backup is restored. There is no GST on bills: a bill only shows GST when the business has a GST number.
 7. **Money** shows what came in each month, what went out (rent, salaries, bills and other expenses), what's left, the money still to collect, and each trainer's share of personal training. Any month downloads as a spreadsheet.
 
@@ -43,8 +43,9 @@ Gymzaro was called Gymora until December 2026. A phone or laptop that used it un
 Everything important is editable from **Settings**, with no code:
 
 - **Gym details**: name, area, WhatsApp number, opening hours (one timing, morning and evening, or 24 hours, and what happens on Sunday) and the gym's Google review link.
-- **How members pay you**: the gym's UPI ID (or **Scan or upload your UPI QR**: scan the gym's UPI QR from PhonePe, Google Pay, Paytm or the bank, or choose a photo of it, and Gymzaro reads the UPI ID from it), and a switch for each way members can pay: a UPI app, a QR, a bank transfer (account holder's name, account number, IFSC and bank) and cash or card at the desk. Members see only the ways that are switched on, the next time they get their link.
-  - The **QR code** isn't a picture the owner uploads: Gymzaro makes it from the UPI ID, with each member's amount filled in, so it pays the same account as the gym's own PhonePe or Google Pay QR. Settings shows the QR members get (it follows the UPI ID as it's typed; tap it to show it big), and in the member's app it says "Scan to pay (gym name)", with the amount and the UPI ID under it.
+- **How members pay you**: the gym's UPI ID, and a switch for each way members can pay: a UPI app, **your QR code**, a bank transfer (account holder's name, account number, IFSC and bank) and cash or card at the desk. Members see only the ways that are switched on, the next time they get their link.
+  - **Your QR code** is the gym's own UPI QR: the owner presses **Upload your QR** and chooses a photo or screenshot of the QR from PhonePe, Google Pay, Paytm or the bank. Gymzaro reads it, shows the name and UPI ID in it, and fills in the UPI ID above from it. A QR that isn't a UPI payment QR, or one that asks for a fixed amount, is turned down. Gymzaro never makes a QR from a typed UPI ID: until the owner uploads theirs, members see no QR.
+  - Members get the very same QR: their app comes as a link, which can't carry a photo, so Gymzaro keeps the text inside the QR and draws it again from that. In the member's app it says "Scan to pay (gym name)", with the amount to enter and the UPI ID under it. The owner can also show it at the desk while recording a UPI payment.
 - **Your Gymzaro plan** (once the plan is switched on, see "Get paid by gyms"): free or paid until when, Pay, Check for updates, and **Your bills**: Gymzaro's bill (PDF) for each payment it confirmed.
 - **Plans and prices**: add, edit, delete, or switch a plan off. Members already on a plan keep their dates. A new price applies from their next renewal. A plan runs till the day before the same date: 1 month from 5 Dec is till 4 Jan. If that month is too short, it runs to its last day: 1 month from 31 Jan is till 28 Feb (29 Feb in a leap year).
 - **Extras you sell**: personal training, diet plans, supplements and more, with a price per month, per session or one time. Members see the ones switched on in the Extras tab of their app.
@@ -117,7 +118,7 @@ Gymzaro is online at `https://gymzaro.netlify.app` (see "Put it online").
 **Works today, for real:**
 - Setup, members, check-ins, renewals, money to collect, expenses, personal training, workouts, classes, extras, enquiries, trials, pauses, money, settings, messages, PIN, backup and restore.
 - The gym page, the member app, the goal calculator, the diet, measurements, photos, badges and refer-a-friend rewards.
-- UPI payment links and QR codes that open real UPI apps and pay the gym's real UPI ID.
+- UPI payment links that open real UPI apps and pay the gym's real UPI ID, and the gym's own uploaded UPI QR.
 - WhatsApp buttons that open the chat with the message written. The owner presses Send.
 - Member links, installing the app and opening it without internet.
 - The gym's check-in QR and poster, and checking in at the desk with the member's pass.

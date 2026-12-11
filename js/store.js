@@ -197,14 +197,69 @@
     return { id: String(c.id || ''), name: String(c.name).trim().slice(0, 30), days, time, mins: Math.min(240, Math.max(10, int(c.mins) || 60)), coach: String(c.coach || '').trim().slice(0, 30) };
   }
 
-  /* How members pay the gym: which ways they see in their app (a UPI app, a QR, bank transfer, the desk) and the
-     bank details and desk note. The UPI ID itself is gym.upi. Gyms from before these choices see what they saw then. */
+  /* The gym's own UPI QR, as the owner uploaded it (a photo or screenshot of the QR from PhonePe, Google Pay, Paytm
+     or their bank). Gymzaro keeps the exact text inside it, so members get the very same QR; it never makes a QR
+     from a typed UPI ID. A UPI QR holds a link like upi://pay?pa=name@bank&pn=Name; a Bharat QR holds 000201…6304XXXX.
+     Returns { text, id (the UPI ID in it, if any), name (the name in it), fixed (an amount it asks for, else 0) },
+     or null for a QR that isn't a way to pay. */
+  const QR_MAX = 600, VPA_RE = /^[\w.\-]{2,}@[A-Za-z][\w]{1,}$/;
+  function payQrInfo(text) {
+    const t = typeof text === 'string' ? text.trim() : '';
+    if (!t || t.length > QR_MAX || /[\u0000-\u001f]/.test(t)) return null;
+    const u = /^upi:\/\/pay\?(.*)$/i.exec(t);
+    if (u) {
+      const q = {};
+      u[1].split('&').forEach((kv) => {
+        const i = kv.indexOf('=');
+        if (i < 1) return;
+        const v = kv.slice(i + 1).replace(/\+/g, ' ');
+        let d = v;
+        try { d = decodeURIComponent(v); } catch (e) { d = v; }
+        q[kv.slice(0, i).toLowerCase()] = d.trim();
+      });
+      if (!VPA_RE.test(q.pa || '')) return null;
+      const am = parseFloat(q.am || '');
+      return { text: t, id: q.pa, name: (q.pn || '').replace(/\s+/g, ' ').slice(0, 60), fixed: am > 0 ? am : 0 };
+    }
+    // Bharat QR: two-digit tag, two-digit length, value. Tags 26 to 51 hold how to pay (the UPI ID is one of their
+    // parts), 54 a fixed amount and 59 the shop's name. One with no UPI ID in it can't be paid from a UPI app.
+    if (/^000201/.test(t) && /6304[0-9A-Fa-f]{4}$/.test(t)) {
+      const tlv = (s) => {
+        const o = {};
+        for (let i = 0; i < s.length;) {
+          const tag = s.substr(i, 2), len = s.substr(i + 2, 2);
+          if (!/^\d\d$/.test(tag) || !/^\d\d$/.test(len) || i + 4 + +len > s.length) return null;
+          o[tag] = s.substr(i + 4, +len);
+          i += 4 + +len;
+        }
+        return o;
+      };
+      const tags = tlv(t);
+      if (!tags) return null;
+      let id = '';
+      for (let n = 26; n <= 51 && !id; n++) {
+        const part = tags[String(n)] ? tlv(tags[String(n)]) : null;
+        if (part) id = Object.keys(part).map((k) => part[k]).find((v) => VPA_RE.test(v)) || '';
+      }
+      if (!id) return null;
+      const am = parseFloat(tags['54'] || '');
+      return { text: t, id, name: (tags['59'] || '').replace(/\s+/g, ' ').trim().slice(0, 60), fixed: am > 0 ? am : 0 };
+    }
+    return null;
+  }
+  // The uploaded QR's text when members can use it (any QR for a fixed amount is left out), else ''.
+  const payQrText = (text) => { const i = payQrInfo(text); return i && !i.fixed ? i.text : ''; };
+
+  /* How members pay the gym: which ways they see in their app (a UPI app, the gym's own QR, bank transfer, the
+     desk), the QR's text and the bank details and desk note. The UPI ID itself is gym.upi. The QR is shown only once
+     the owner has uploaded theirs: before, Gymzaro made one from the UPI ID, so gyms from then start with it off. */
   const IFSC_RE = /^[A-Z]{4}0[A-Z0-9]{6}$/;
   function cleanPay(p) {
     p = p && typeof p === 'object' ? p : {};
     const on = (v, d) => (v == null ? d : !!v);
+    const qrText = payQrText(p.qrText);
     return {
-      upi: on(p.upi, true), qr: on(p.qr, true), bank: on(p.bank, false), desk: on(p.desk, true),
+      upi: on(p.upi, true), qr: on(p.qr, true) && !!qrText, qrText, bank: on(p.bank, false), desk: on(p.desk, true),
       holder: String(p.holder || '').trim().replace(/\s+/g, ' ').slice(0, 60),
       account: digits(p.account).slice(0, 20),
       ifsc: String(p.ifsc || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 11),
@@ -216,7 +271,7 @@
   function payWays(g) {
     g = g || S.gym;
     const p = g.pay || cleanPay(), bankOk = !!(p.holder && p.account.length >= 6 && IFSC_RE.test(p.ifsc));
-    return { upi: !!(p.upi && g.upi), qr: !!(p.qr && g.upi), bank: !!(p.bank && bankOk), desk: !!p.desk, bankOk };
+    return { upi: !!(p.upi && g.upi), qr: !!(p.qr && payQrText(p.qrText)), bank: !!(p.bank && bankOk), desk: !!p.desk, bankOk };
   }
 
   /* ---------- state ---------- */
@@ -1014,12 +1069,14 @@
   const appUrl = () => String(location.href).split('#')[0];
   // Classes in a short form: [name, days as bits (1 is Sunday, 2 Monday…), 'HH:MM', minutes, coach].
   const packClasses = () => S.classes.slice().sort(byTime).map((c) => [c.name, c.days.reduce((b, x) => b | (1 << x), 0), c.time, c.mins, c.coach]);
-  /* How to pay, for the member's link: u (the UPI ID, when a UPI app or the QR is shown), pm [UPI app, QR, bank,
-     desk] as 1 or 0, bk [name, account, IFSC, bank] when bank transfer is shown, and dn, the note for the desk. */
+  /* How to pay, for the member's link: u (the UPI ID, when a UPI app is shown), qr (the text of the gym's own QR,
+     when the QR is shown), pm [UPI app, QR, bank, desk] as 1 or 0, bk [name, account, IFSC, bank] when bank
+     transfer is shown, and dn, the note for the desk. */
   function payLink(g) {
     if (S.example) return { pm: [0, 0, 0, 1] };
     const w = payWays(g), p = g.pay, o = { pm: [w.upi, w.qr, w.bank, w.desk].map(Number) };
-    if (w.upi || w.qr) o.u = g.upi;
+    if (w.upi) o.u = g.upi;
+    if (w.qr) o.qr = payQrText(p.qrText);
     if (w.bank) o.bk = [p.holder, p.account, p.ifsc, p.bankName];
     if (w.desk && p.deskNote) o.dn = p.deskNote;
     return o;
@@ -1110,6 +1167,9 @@
       if (bk[0] && bk[1].length >= 6 && IFSC_RE.test(bk[2])) d.g.bk = bk;
     }
     if (g.dn) d.g.dn = lstr(g.dn, 120);
+    // The gym's own UPI QR, exactly as it was uploaded (a QR that isn't a way to pay, or asks a fixed amount, is dropped).
+    const qr = payQrText(g.qr);
+    if (qr) d.g.qr = qr;
     if (o.cl != null) d.cl = larr(o.cl, 40).map((c) => [lstr(c[0], 40), lnum(c[1], 0, 127), lhm(c[2]) || '00:00', lnum(c[3], 5, 300), lstr(c[4], 40)]).filter((c) => c[0] && c[1]);
     if (o.f != null) d.f = lnum(o.f, 0, 365);
     if (o.tr) d.tr = 1;
@@ -1466,7 +1526,7 @@
     setup, saveGym, savePlan, deletePlan, setPlanActive, saveAddon, deleteAddon, setAddonActive, saveRules, saveMsg, setPin,
     cleanBody, setBody, setLeadBody,
     exportData, markBackup, checkBackup, importData, wipe, planGet, planPut, example, loadExample, examplePass, examplePage, subscribe,
-    passData, passLink, pageData, pageLink, encode, decode, decodePage, checkinUrl, upiLink, fill, appUrl, savePay, payWays, cleanPay, IFSC_RE,
+    passData, passLink, pageData, pageLink, encode, decode, decodePage, checkinUrl, upiLink, fill, appUrl, savePay, payWays, cleanPay, IFSC_RE, payQrInfo, payQrText,
     ciLink, parseCi, qrOn, qrOff, newQrKey, qrUploads, qrUploaded, qrDeleted, qrSynced, qrCheckins, rand, dayKey,
     sod, addDays, addMonths, endFor, diffDays, iso, fromIso, digits, waNum, validPhone, int,
     phoneInfo, phoneProblem, cleanPhone, nameProblem, tidyName,
