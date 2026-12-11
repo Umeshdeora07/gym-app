@@ -170,6 +170,27 @@
     }, 60);
   }
 
+  /* A warning at the top when this browser stops saving the gym's data (its storage for Gymzaro has no more room,
+     or it's a private window), or when the data has grown close to the most a browser keeps for a site. */
+  const BIG = 3600000;
+  function saveBar() {
+    const none = '<div id="saveBar" hidden></div>';
+    if (!S.state.setup || ex()) return none;
+    const mail = (CB.config && CB.config.support && CB.config.support.email) || '', write = mail ? ', then email ' + esc(mail) : '';
+    let cls = 'last', text;
+    if (!S.storageOk && S.storageWhy === 'full') text = '<b>Your latest changes aren’t saved.</b> This phone’s browser has no more room for Gymzaro. Download a backup now' + write + '.';
+    else if (!S.storageOk) text = '<b>This browser isn’t saving your data.</b> Open Gymzaro in a normal window, not a private one, and download a backup now.';
+    else if (S.savedChars > BIG) { cls = 'soon'; text = '<b>Your gym’s data is getting too big for this phone’s browser.</b> Download a backup' + write + ', so we can make room in time.'; }
+    else return none;
+    return '<div id="saveBar" class="plan-bar ' + cls + '" role="alert">' + icon('alert') + '<span>' + text + '</span>' + btn('backup', 'Download backup', 'download', 'primary') + '</div>';
+  }
+  function onSaved() {
+    const b = host && $('#saveBar', host);
+    if (!b) return;
+    const h = saveBar();
+    if (b.outerHTML !== h) b.outerHTML = h;
+  }
+
   function shell() {
     const g = S.state.gym;
     const tabs = (cls) => SECTIONS.map((s) => '<button class="' + cls + '" type="button" data-sec="' + s.id + '">' + icon(s.icon) + '<span>' + s.label + '</span><em class="badge" hidden></em></button>').join('');
@@ -182,7 +203,7 @@
       '<div class="o-wrap"><header class="o-top"><a class="o-brand" href="#home" aria-label="Gymzaro website">' + CB.brand.mark + '</a><b>' + esc(g.name) + '</b>' +
         (S.state.pin ? '<button class="icon-btn" type="button" data-act="lock" aria-label="Lock the app">' + icon('lock') + '</button>' : '') + '</header>' +
         (ex() ? '<div class="ex-bar">' + icon('alert') + '<span><b>Example gym.</b> Try anything. None of these people are real.</span><button class="btn sm primary" type="button" data-act="leaveExample">Set up my own gym</button></div>' : '') +
-        CB.plan.bar() +
+        CB.plan.bar() + saveBar() +
         '<main class="o-main" id="oMain"></main></div>' +
       '<nav class="o-bottom" aria-label="Sections">' + tabs('o-btab') + '</nav></div>';
   }
@@ -359,8 +380,9 @@
           (CB.plan.offered() && CB.plan.trialDays() ? ' Your first ' + plural(CB.plan.trialDays(), 'day') + ' are free, then ' + money(CB.plan.price()) + ' a month.' : '') + '</p>' +
         '<ul class="wiz-list"><li>' + icon('check') + 'Check members in and see who has stopped coming</li><li>' + icon('check') + 'Know whose plan is ending, and renew in a tap</li><li>' + icon('check') + 'Members get their own app link on WhatsApp</li></ul>' +
         '<button class="btn primary lg wide" type="button" data-act="wizNext">Start setup ' + icon('arrow') + '</button>' +
-        '<div class="wiz-alt"><button class="link" type="button" data-act="wizExample">Just looking? Open an example gym</button><button class="link" type="button" data-act="wizRestore">Moving from another phone or laptop? Restore a backup</button></div>' +
-        '<p class="fine">Your gym’s data is saved on this device and isn’t sent anywhere.</p>';
+        '<div class="wiz-alt"><button class="link" type="button" data-act="wizExample">Just looking? Open an example gym</button><button class="link" type="button" data-act="wizRestore">Moving from another phone, laptop or browser? Restore a backup</button></div>' +
+        '<p class="fine">Your gym’s data is saved on this device and isn’t sent anywhere.</p>' +
+        (U.install.ios() ? '<p class="fine">On an iPhone? First tap the Share button, then <b>Add to Home Screen</b>, and set up your gym in that app. It keeps its own data, separate from Safari.</p>' : '');
       return '<div class="wiz"><div class="wiz-card">' + body + '</div></div>';
     }
     if (w.step === 1) {
@@ -440,7 +462,7 @@
       if (pin && !/^\d{4}$/.test(pin)) return bad('The PIN must be exactly 4 digits.', 'pin');
       wiz.gym.upi = upi; wiz.pin = pin;
       S.setup({ gym: wiz.gym, plans: wiz.plans, pin, trials: wiz.trials });
-      wiz = null;
+      wiz = null; U.setPref('pinGone', '');
       setUnlocked(true);
       sec = 'today'; U.setPref('osec', 'today');
       draw();
@@ -565,8 +587,8 @@
     const can = I.can();
     if (!can && !I.ios()) return '';
     return '<section class="card inst-o"><span class="m-ic lime">' + icon('download') + '</span><div class="inst-t"><b>Install the Gymzaro app</b><small>' +
-      (can ? 'Open it from your home screen like any other app, even without internet.' : 'In Safari, tap the Share button, then <b>Add to Home Screen</b>. It then opens like any other app.') + '</small>' +
-      '<div class="row-btns">' + (can ? btn('install', 'Install app', 'download', 'primary') : '') + '<button class="link" type="button" data-act="instHide">Not now</button></div></div></section>';
+      (can ? 'Open it from your home screen like any other app, even without internet.' : 'In Safari, tap the Share button, then <b>Add to Home Screen</b>. The app there keeps its own data, separate from Safari, so it starts empty: download a backup here first, then open the app and tap Restore a backup.') + '</small>' +
+      '<div class="row-btns">' + (can ? btn('install', 'Install app', 'download', 'primary') : btn('backup', 'Download backup', 'download', 'primary')) + '<button class="link" type="button" data-act="instHide">Not now</button></div></div></section>';
   }
   function checklist() {
     const st = S.state;
@@ -1944,7 +1966,7 @@
       setCard('set-pin', 'PIN lock', st.pin ? 'On. The app asks for the PIN when it’s opened in a new tab or window.' : 'Off. Set a PIN if staff or members can see this device.',
         '<div class="row-btns">' + (st.pin ? btn('pinSet', 'Change PIN', 'lock') + btn('pinOff', 'Turn off', 'x') + btn('lock', 'Lock now', 'lock') : btn('pinSet', 'Set a PIN', 'lock', 'primary')) + '</div>') +
       setCard('set-backup', 'Backup', 'Everything is saved in this browser on this device. Download a backup every week and keep it somewhere safe, like your email or Google Drive. Restore it to move to a new phone or laptop.',
-        '<p class="muted sm">Last backup: <b>' + (st.backupAt ? dateY(st.backupAt) + ' (' + U.ago(st.backupAt) + ')' : 'never') + '</b>' + (S.storageOk ? '' : ' · <span class="red-t">This browser isn’t saving data. Use a normal window, not a private one.</span>') + '</p>' +
+        '<p class="muted sm">Last backup: <b>' + (st.backupAt ? dateY(st.backupAt) + ' (' + U.ago(st.backupAt) + ')' : 'never') + '</b>' + (S.storageOk ? '' : ' · <span class="red-t">' + (S.storageWhy === 'full' ? 'This phone’s browser has no more room for Gymzaro, so new changes aren’t saved. Download a backup now.' : 'This browser isn’t saving data. Use a normal window, not a private one.') + '</span>') + '</p>' +
         '<div class="row-btns">' + btn('backup', 'Download backup', 'download', 'primary') + btn('restore', 'Restore from a file', 'upload') + '</div>') +
       appCard() +
       setCard('set-danger', ex() ? 'Leave the example gym' : 'Start again', ex() ? 'Remove the example gym and set up your own.' : 'Delete every member, payment and setting on this device. Download a backup first if you might need it.',
@@ -1955,9 +1977,9 @@
     const I = U.install, off = 'serviceWorker' in navigator && navigator.serviceWorker.controller ? ' and works without internet' : '';
     if (I.installed()) return setCard('set-app', 'Use it like an app', 'Gymzaro is open as an app on this device' + (off ? off.replace(' and', ', and it') : '') + '.', '');
     const how = I.can() ? 'Install Gymzaro on this device. It opens from your home screen like an app' + off + '.' :
-      I.ios() ? 'On an iPhone or iPad, tap the Share button in Safari, then “Add to Home Screen”. It then opens like an app' + off + '.' :
+      I.ios() ? 'On an iPhone or iPad, tap the Share button in Safari, then “Add to Home Screen”. It then opens like an app' + off + '. The app there keeps its own data, separate from Safari: download a backup here first, then open the app and tap Restore a backup.' :
       'In Chrome, tap the ⋮ menu and choose “Install app” or “Add to Home screen”. It then opens like an app' + off + '.';
-    return setCard('set-app', 'Use it like an app', how, I.can() ? '<div class="row-btns">' + btn('install', 'Install Gymzaro', 'download', 'primary') + '</div>' : '');
+    return setCard('set-app', 'Use it like an app', how, I.can() ? '<div class="row-btns">' + btn('install', 'Install Gymzaro', 'download', 'primary') + '</div>' : I.ios() ? '<div class="row-btns">' + btn('backup', 'Download backup', 'download') + '</div>' : '');
   }
   /* How members pay the gym: the UPI ID and which ways members see in their app. Each way has its own switch;
      bank transfer and the desk have their own details, shown while their switch is on. */
@@ -2131,9 +2153,13 @@
       const run = () => {
         const r = S.importData(text);
         if (!r.ok) { U.toast(r.why, 'warn'); return; }
+        // After "Forgot the PIN?", the backup's PIN (the forgotten one) is left out, or the gym would lock again.
+        const noPin = U.pref('pinGone', '') === '1' && !!S.state.pin;
+        U.setPref('pinGone', '');
+        if (noPin) S.setPin('');
         wiz = null; setUnlocked(true); sec = 'today'; U.setPref('osec', 'today');
         draw();
-        U.toast('Backup restored: ' + plural(r.members, 'member'));
+        U.toast('Backup restored: ' + plural(r.members, 'member') + (noPin ? '. The old PIN is off: set a new one in Settings.' : ''));
       };
       if (fromWizard) run();
       else U.confirm({ title: 'Restore this backup?', text: (c.name ? '<b>' + esc(c.name) + '</b>, ' : '') + plural(c.members, 'member') + (c.saved ? ', saved ' + dateY(c.saved) : '') + '. Everything on this device is replaced by what’s in this file.', ok: 'Restore', danger: true, onOk: run });
@@ -2171,8 +2197,8 @@
       case 'wizRestore': restore(true); break;
       case 'wizAddPlan': { const f = $('#wizForm', host); wiz.plans = readPlans(f).concat([{ name: '', months: 1, price: '' }]); draw(); const ins = $$('.pe-row [name=pn]', host); if (ins.length) ins[ins.length - 1].focus(); break; }
       case 'wizDelPlan': { const f = $('#wizForm', host), i = +b.closest('.pe-row').dataset.i; wiz.plans = readPlans(f).filter((x, k) => k !== i); draw(); break; }
-      case 'forgotPin': U.modal('Forgot the PIN?', '<p class="muted">For your security the PIN can’t be shown or reset. You can delete the data on this device and then restore your latest backup file.</p><div class="modal-actions"><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn red" type="button" id="fpGo">Delete data on this device</button></div>',
-        (card, close) => $('#fpGo', card).addEventListener('click', () => { close(); U.confirm({ title: 'Delete all data on this device?', text: 'This can’t be undone. You can restore a backup file afterwards.', ok: 'Delete everything', danger: true, onOk: startOver }); }), { focus: false }); break;
+      case 'forgotPin': U.modal('Forgot the PIN?', '<p class="muted">For your security the PIN can’t be shown or reset. You can delete the data on this device and then restore your latest backup file. The restored gym opens without the old PIN, and you can set a new one in Settings.</p><div class="modal-actions"><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn red" type="button" id="fpGo">Delete data on this device</button></div>',
+        (card, close) => $('#fpGo', card).addEventListener('click', () => { close(); U.confirm({ title: 'Delete all data on this device?', text: 'This can’t be undone. You can restore a backup file afterwards.', ok: 'Delete everything', danger: true, onOk: () => { U.setPref('pinGone', '1'); startOver(); } }); }), { focus: false }); break;
       case 'lock': setUnlocked(false); draw(); break;
       // navigation
       case 'go': go(b.dataset.to); break;
@@ -2401,9 +2427,10 @@
       else if (sec === 'today') refresh();
     };
     document.addEventListener('gymzaro-installable', onInstall);
+    window.addEventListener('gymzaro-saved', onSaved);
     qrStart();
     const offPlan = CB.plan.start(planChanged);
-    return () => { off(); qrStop(); offPlan(); document.removeEventListener('gymzaro-installable', onInstall); host = null; };
+    return () => { off(); qrStop(); offPlan(); document.removeEventListener('gymzaro-installable', onInstall); window.removeEventListener('gymzaro-saved', onSaved); host = null; };
   }
 
   CB.owner = { render, queueCheckin, leaveExample };

@@ -56,7 +56,9 @@
   }
   const until = (d, a) => (a.level === 'locked' ? 'Ended ' + dateY(a.end) : (a.trial ? 'Free until ' : 'Paid until ') + dateY(a.end));
   const tag = (lv) => '<span class="tag ' + LEVELS[lv][1] + '">' + LEVELS[lv][0] + '</span>';
-  const phoneText = (p) => (p ? '+' + p : '');
+  // A gym's WhatsApp number as its app sends it: digits with the country code. Anything else isn't used.
+  const waDigits = (p) => { const x = String(p || '').replace(/\D/g, ''); return x.length >= 10 && x.length <= 15 ? x : ''; };
+  const phoneText = (p) => (waDigits(p) ? '+' + waDigits(p) : '');
   // The WhatsApp reminder for a gym, in words that suit where its plan stands.
   function remindText(d, a) {
     const hi = 'Hi ' + (d.n || 'there') + ', this is Gymzaro. ', P1 = money(P.price());
@@ -66,7 +68,7 @@
     if (a.level === 'wait') return hi + 'We got your payment note, and we’re checking it now.';
     return hi + 'Thank you for using Gymzaro! Your plan is paid until ' + dateY(a.end) + '.';
   }
-  const waBtn = (d, a, label) => (d.p ? '<a class="btn sm wa" href="' + esc(U.waHref(d.p, remindText(d, a))) + '" target="_blank" rel="noopener">' + icon('chat') + '<span>' + (label || 'WhatsApp') + '</span></a>' : '');
+  const waBtn = (d, a, label) => (waDigits(d.p) ? '<a class="btn sm wa" href="' + esc(U.waHref(waDigits(d.p), remindText(d, a))) + '" target="_blank" rel="noopener">' + icon('chat') + '<span>' + (label || 'WhatsApp') + '</span></a>' : '');
 
   /* ---------- screens ---------- */
   function draw() {

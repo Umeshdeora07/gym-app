@@ -1,6 +1,6 @@
 # Netlify settings for the Gymzaro website. There is nothing to build: the files are published as they are.
 # The safety headers are in _headers, which Netlify and Cloudflare Pages both read. (Only the camera is allowed,
-# for Gymzaro's own QR scanner.)
+# for Gymzaro's own QR scanner, and other websites can't show Gymzaro inside a frame of theirs.)
 [build]
   publish = "."
   # Publish only when sw.js (its VERSION changes for every new version of the app), this file or _headers changes.

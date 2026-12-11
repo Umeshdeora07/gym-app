@@ -346,11 +346,16 @@
   }
   const looksLikeState = (s) => !!(s && typeof s === 'object' && s.gym && Array.isArray(s.members) && Array.isArray(s.plans));
 
-  let storageOk = true;
+  /* Saving. storageOk is false when the last save failed: storageWhy is then 'full' (this browser's storage for
+     Gymzaro has no more room) or 'off' (a private window, or storage switched off). savedChars is how big the saved
+     data is: browsers keep about 5 million characters for a site, which a busy gym reaches after some years. */
+  let storageOk = true, storageWhy = '', savedChars = 0;
+  const FULL_AT = 1e6;   // a "no room" error with less saved than this means storage is off, not full
   function read() {
     try {
       const raw = localStorage.getItem(KEY);
       if (raw) {
+        savedChars = raw.length;
         const s = JSON.parse(raw);
         if (looksLikeState(s)) {
           madeCodes = false;
@@ -359,12 +364,22 @@
           return u;
         }
       }
-    } catch (e) { storageOk = false; }
+    } catch (e) { storageOk = false; storageWhy = 'off'; }
     return blank();
   }
   let S = read();
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(S)); storageOk = true; } catch (e) { storageOk = false; }
+    let json = '';
+    try {
+      json = JSON.stringify(S);
+      localStorage.setItem(KEY, json);
+      savedChars = json.length; storageOk = true; storageWhy = '';
+    } catch (e) {
+      const quota = !!e && (e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED' || e.code === 22 || e.code === 1014);
+      storageOk = false; storageWhy = quota && json.length >= FULL_AT ? 'full' : 'off';
+    }
+    // The gym's app shows a warning at the top when saving fails or the data grows big.
+    try { window.dispatchEvent(new Event('gymzaro-saved')); } catch (e) { /* ignore */ }
   }
   // Ask the browser not to clear this site's storage when space runs low.
   function keep() { try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) { /* ignore */ } }
@@ -1513,6 +1528,8 @@
   CB.store = {
     get state() { return S; },
     get storageOk() { return storageOk; },
+    get storageWhy() { return storageWhy; },
+    get savedChars() { return savedChars; },
     DEFAULT_MSGS, CATS, UNITS, METHODS, SOURCES, GOALS, EXP_CATS, WEEK, DAY_NAMES,
     plan, plans, addon, addons, member, lead, payment, msg, defMsg, saving, perMonthBase, lowestPrice, search,
     fx, stats, moneyFor: (y, m) => moneyFor(S, y, m), monthsBack: (y, m, n) => monthsBack(S, y, m, n), csv,

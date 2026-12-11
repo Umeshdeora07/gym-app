@@ -350,14 +350,13 @@
       (preview() ? '<button class="btn primary" type="button" data-act="rvGo">' + icon('star') + ' Write a review</button>' : '<a class="btn primary" href="' + esc(d.rv) + '" target="_blank" rel="noopener" data-act="rvGo">' + icon('star') + ' Write a review</a>') + '</div></section>';
   }
 
-  // Keep the app on the home screen. Shown when the phone offers it, or on an iPhone.
+  /* Keep the app on the home screen, when the phone offers it (Android). Not on an iPhone: an app added to its Home
+     Screen keeps its own data, apart from Safari, so it would open without the member's pass, and the gym's new links
+     (after a renewal) always open in Safari. There the WhatsApp link opens the app. */
   function installCard() {
-    if (preview() || U.install.installed()) return '';
-    const can = U.install.can();
-    if (!can && !U.install.ios()) return '';
-    return '<section class="m-card inst"><div class="m-row"><span class="m-ic lime">' + icon('download') + '</span><div><b>Keep this app on your phone</b><small>' +
-      (can ? 'Open it from your home screen, like any other app.' : 'Tap the Share button below, then <b>Add to Home Screen</b>.') + '</small></div></div>' +
-      (can ? '<button class="btn primary wide" type="button" data-act="install">' + icon('download') + ' Add to home screen</button>' : '') + '</section>';
+    if (preview() || U.install.installed() || !U.install.can()) return '';
+    return '<section class="m-card inst"><div class="m-row"><span class="m-ic lime">' + icon('download') + '</span><div><b>Keep this app on your phone</b><small>Open it from your home screen, like any other app.</small></div></div>' +
+      '<button class="btn primary wide" type="button" data-act="install">' + icon('download') + ' Add to home screen</button></section>';
   }
 
   function weightCard(d) {
