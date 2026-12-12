@@ -381,7 +381,7 @@
         '<ul class="wiz-list"><li>' + icon('check') + 'Check members in and see who has stopped coming</li><li>' + icon('check') + 'Know whose plan is ending, and renew in a tap</li><li>' + icon('check') + 'Members get their own app link on WhatsApp</li></ul>' +
         '<button class="btn primary lg wide" type="button" data-act="wizNext">Start setup ' + icon('arrow') + '</button>' +
         '<div class="wiz-alt"><button class="link" type="button" data-act="wizExample">Just looking? Open an example gym</button><button class="link" type="button" data-act="wizRestore">Moving from another phone, laptop or browser? Restore a backup</button></div>' +
-        '<p class="fine">Your gym’s data is saved on this device and isn’t sent anywhere.</p>' +
+        '<p class="fine">Your members’ names, phone numbers and payments are saved on this device, not online. By setting up, you agree to Gymzaro’s <a href="terms.html" target="_blank" rel="noopener">Terms of use</a> and <a href="privacy.html" target="_blank" rel="noopener">Privacy policy</a>.</p>' +
         (U.install.ios() ? '<p class="fine">On an iPhone? First tap the Share button, then <b>Add to Home Screen</b>, and set up your gym in that app. It keeps its own data, separate from Safari.</p>' : '');
       return '<div class="wiz"><div class="wiz-card">' + body + '</div></div>';
     }
@@ -1970,7 +1970,9 @@
         '<div class="row-btns">' + btn('backup', 'Download backup', 'download', 'primary') + btn('restore', 'Restore from a file', 'upload') + '</div>') +
       appCard() +
       setCard('set-danger', ex() ? 'Leave the example gym' : 'Start again', ex() ? 'Remove the example gym and set up your own.' : 'Delete every member, payment and setting on this device. Download a backup first if you might need it.',
-        '<div class="row-btns">' + (ex() ? btn('leaveExample', 'Set up my own gym', 'arrow', 'primary') : btn('wipe', 'Delete all data on this device', 'trash', 'danger')) + '</div>');
+        '<div class="row-btns">' + (ex() ? btn('leaveExample', 'Set up my own gym', 'arrow', 'primary') : btn('wipe', 'Delete all data on this device', 'trash', 'danger')) + '</div>') +
+      // In a new tab: an installed app on an iPhone has no Back button to come back from another page.
+      '<p class="set-legal"><a href="privacy.html" target="_blank" rel="noopener">Privacy policy</a><a href="terms.html" target="_blank" rel="noopener">Terms of use</a></p>';
   }
   // Installing Gymzaro on this phone or laptop.
   function appCard() {

@@ -212,7 +212,16 @@ The example gym is never charged. The plan needs Gymzaro online (above).
 
 The website shows Gymzaro's support email, **gymzora@gmail.com**, so gym owners can write to you: in the footer under **Help**, and as the last question, **How do I get help?** Tapping it opens their email app with the subject "Gymzaro help". It's on the website only; the gym app and members' apps don't show it.
 
-To change it, edit `support` in `js/config.js`. Anyone can see it, so use an email meant for the business. Write `email: ''` to hide it. Then change `VERSION` in `sw.js` so the website publishes.
+To change it, edit `support` in `js/config.js`. Anyone can see it, so use an email meant for the business. Write `email: ''` to hide it. Then change `VERSION` in `sw.js` so the website publishes. The privacy policy and terms (below) show the same email: change the email written in `privacy.html` and `terms.html` too, for anyone who opens them without JavaScript.
+
+## Privacy policy and terms
+
+`privacy.html` (Privacy policy) and `terms.html` (Terms of use) say in plain English what Gymzaro keeps and where, and what gyms agree to: the free days and price, paying by UPI, closing when a plan ends unpaid, refunds, their members' data, and the limits of Gymzaro's responsibility. They're linked from the website's footer, the first setup screen ("By setting up, you agree to…"), the bottom of Settings and the member app (under "Gym app by Gymzaro").
+
+- They're a simple starting point, not legal advice. Have a lawyer read them as Gymzaro grows.
+- The support email and the Gymzaro plan's free days, price, deals and reminder days come from `js/config.js` (filled in by `js/legal.js`), so they always match the app.
+- When you change their words, change **Last updated** at the top of the page, and `VERSION` in `sw.js` so the website publishes.
+- They name Netlify as the host and Google Firebase as Gymzaro online. If you move the website to another host, change that line in `privacy.html`.
 
 ## Later
 
@@ -288,6 +297,8 @@ js/cloud.js             talks to Gymzaro online: the gym's account, members' cod
 js/plan.js              the gym's Gymzaro plan: free days, reminders, Pay, I've paid, bills, and closing when it ends unpaid
 js/bill.js              bills as PDF files: a gym's receipt for a member, and Gymzaro's receipt for a gym (drawn, then shared or downloaded)
 admin.html, js/admin.js the admin page for Gymzaro's owner: payments to check and every gym's plan
+privacy.html, terms.html the privacy policy and terms of use (see "Privacy policy and terms")
+js/legal.js             fills in the support email and the plan's prices on those two pages, from js/config.js
 js/scan.js              the QR scanner: camera or photo
 js/vendor/qrcode.js     QR code library (MIT license)
 js/vendor/jsQR.js       QR reader for phones without their own (Apache 2.0 license, see jsQR-LICENSE.txt)

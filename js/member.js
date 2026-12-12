@@ -161,7 +161,7 @@
 
     out += reviewCard(d) + referCard(d) + installCard();
 
-    out += '<p class="m-foot">Plan dates and prices as of ' + dateY(S.fromIso(d.t) || Date.now()) + '. ' + esc(d.g.n) + ' sends you a new link when they change.</p><p class="m-pow">Gym app by <b>' + CB.brand.name + '</b></p>';
+    out += '<p class="m-foot">Plan dates and prices as of ' + dateY(S.fromIso(d.t) || Date.now()) + '. ' + esc(d.g.n) + ' sends you a new link when they change.</p><p class="m-pow">Gym app by <b>' + CB.brand.name + '</b> · <a href="privacy.html" target="_blank" rel="noopener">Privacy</a></p>';
     return out;
   }
 

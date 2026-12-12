@@ -1575,3 +1575,28 @@ button.pass-tip { width: 100%; margin-top: 2px; }
 .adm-date { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-top: 14px; }
 .adm-date .fld { flex: 1 1 200px; margin: 0; }
 @media (max-width: 600px) { .adm-who { display: none; } }
+
+/* ---------- Privacy policy and terms (privacy.html, terms.html), and the links to them ---------- */
+.lg-in { max-width: 760px; margin: 0 auto; padding: 0 max(5vw, 16px); }
+.lg-top { border-bottom: 1px solid var(--line); }
+.lg-top .lg-in { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 68px; }
+.lg-back { color: var(--lime); font-weight: 600; font-size: 15px; padding: 8px 0; }
+.lg-doc { padding-top: clamp(32px, 6vw, 56px); padding-bottom: 56px; }
+.lg-doc h1 { font-size: clamp(42px, 9vw, 68px); }
+.lg-date { margin-top: 12px; color: var(--dim); font-size: 14px; }
+.lg-lead { margin-top: 20px; font-size: 18px; }
+.lg-doc h2 { margin-top: 40px; font-size: clamp(24px, 4.6vw, 30px); }
+.lg-doc p:not(.lg-lead):not(.lg-date), .lg-doc li { color: var(--mute); }
+.lg-doc p:not(.lg-date) { margin-top: 12px; }
+.lg-doc ul { margin: 12px 0 0; padding-left: 22px; }
+.lg-doc li { margin-top: 8px; }
+.lg-doc b { color: var(--ink); }
+.lg-doc a, .set-legal a, .wiz .fine a, .m-pow a { color: var(--lime); text-decoration: underline; text-underline-offset: 3px; }
+.lg-box { margin-top: 28px; padding: 20px 22px 22px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); }
+.lg-box h2 { margin-top: 0; }
+.lg-foot { border-top: 1px solid var(--line); padding: 24px 0 calc(40px + var(--below)); color: var(--dim); font-size: 14px; }
+.lg-foot .lg-in { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 20px; }
+.lg-links, .foot-legal { display: inline-flex; flex-wrap: wrap; gap: 4px 18px; }
+.lg-links a, .foot-legal a { color: var(--mute); }
+.lg-links a:hover, .foot-legal a:hover, .lg-links a[aria-current] { color: var(--lime); }
+.set-legal { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 20px; margin: 8px 0 4px; font-size: 14px; }

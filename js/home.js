@@ -241,7 +241,7 @@
       '<nav aria-label="Website"><b>Gymzaro</b><a href="#how">How it works</a><a href="#features">Features</a><a href="#pricing">Pricing</a><a href="#faq">Questions</a></nav>' +
       '<nav aria-label="Apps"><b>Apps</b><a href="#owner">Gym app</a><a href="#member">Member app</a><a href="#home" data-act="example">Example gym</a><a href="#home" data-act="pageEx">Example gym page</a></nav>' +
       (m ? '<div class="foot-help"><b>Help</b><p>Questions about Gymzaro? Email us.</p>' + mailLink(m) + '</div>' : '') +
-      '</div><div class="wrap foot-base"><span>© ' + new Date().getFullYear() + ' Gymzaro</span><span>Made for gyms in India</span></div></footer>';
+      '</div><div class="wrap foot-base"><span>© ' + new Date().getFullYear() + ' Gymzaro</span><span class="foot-legal"><a href="privacy.html">Privacy policy</a><a href="terms.html">Terms of use</a></span><span>Made for gyms in India</span></div></footer>';
   }
 
   /* ---------- behaviour ---------- */
