@@ -514,7 +514,7 @@
       ['Collected this month', money(st.month.total), 'rupee', 'go', 'money'],
     ];
     let out = '<div class="tiles">' + tiles.map((t) => '<button class="tile" type="button" data-act="' + t[3] + '"' + (t[4] ? ' data-to="' + t[4] + '"' : '') + '><small>' + icon(t[2]) + t[0] + '</small><b>' + t[1] + '</b></button>').join('') + '</div>';
-    out += installCard() + checklist();
+    out += installCard() + checklist() + backupCard();
     const blocks = [];
     if (st.toCall.length) {
       blocks.push(todo('red', 'Call these members', st.toCall.length, 'No visit for ' + R.awayDays + '+ days. A call or message brings many back.',
@@ -589,6 +589,20 @@
     return '<section class="card inst-o"><span class="m-ic lime">' + icon('download') + '</span><div class="inst-t"><b>Install the Gymzaro app</b><small>' +
       (can ? 'Open it from your home screen like any other app, even without internet.' : 'In Safari, tap the Share button, then <b>Add to Home Screen</b>. The app there keeps its own data, separate from Safari, so it starts empty: download a backup here first, then open the app and tap Restore a backup.') + '</small>' +
       '<div class="row-btns">' + (can ? btn('install', 'Install app', 'download', 'primary') : btn('backup', 'Download backup', 'download', 'primary')) + '<button class="link" type="button" data-act="instHide">Not now</button></div></div></section>';
+  }
+  /* Settings tells owners to download a backup every week: this card reminds them when a week has gone by.
+     Until the first backup, the Getting started list asks for it instead (unless it's hidden). "Later" waits 3 days. */
+  function backupCard() {
+    const st = S.state, now = Date.now(), DAY = 864e5;
+    if (ex() || !st.members.length || +U.pref('bkLater', '0') > now) return '';
+    if (!st.backupAt && U.pref('chkHide', '') !== '1') return '';
+    if (!U.install.can() && installCard()) return '';   // the iPhone install card already offers Download backup
+    const last = st.backupAt || st.created || now, days = Math.floor((now - last) / DAY);
+    if (days < 7) return '';
+    return '<section class="card inst-o" id="bkCard"><span class="m-ic amber">' + icon('download') + '</span><div class="inst-t"><b>Time for a backup</b><small>' +
+      (st.backupAt ? 'Your last backup was ' + plural(days, 'day') + ' ago. ' : 'You haven’t downloaded a backup yet. ') +
+      'Your gym’s data is only on this device. Download a backup and send the file to your email or Google Drive, so it’s safe even if this device is lost or reset.</small>' +
+      '<div class="row-btns">' + btn('backup', 'Download backup', 'download', 'primary') + '<button class="link" type="button" data-act="bkLater">Later</button></div></div></section>';
   }
   function checklist() {
     const st = S.state;
@@ -2290,6 +2304,7 @@
         break;
       }
       case 'instHide': U.setPref('instHide', '1'); refresh(); U.toast('You can install it any time in Settings → Use it like an app.'); break;
+      case 'bkLater': U.setPref('bkLater', String(Date.now() + 3 * 864e5)); refresh(); U.toast('OK. We’ll remind you again in 3 days.'); break;
       case 'backup': backup(); break;
       case 'planPay': CB.plan.pay(); break;
       case 'planCheck': CB.plan.check(); break;

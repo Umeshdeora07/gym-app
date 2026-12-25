@@ -1426,7 +1426,7 @@ button.tile:hover { border-color: var(--line2); transform: translateY(-2px); }
 .modal { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px 16px calc(16px + var(--badge)); }
 .modal[hidden] { display: none; }
 .modal-back { position: absolute; inset: 0; background: rgba(0, 0, 0, .6); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); opacity: 0; transition: opacity .25s; }
-.modal-card { position: relative; width: min(520px, 100%); max-height: calc(100dvh - 32px - var(--badge)); overflow: auto; overscroll-behavior: contain; padding: 0 22px 24px; border-radius: 26px; background: var(--bg2); border: 1px solid var(--line2); box-shadow: 0 40px 80px -20px rgba(0, 0, 0, .8); opacity: 0; transform: translateY(24px) scale(.96); transition: transform .4s var(--ease), opacity .25s; }
+.modal-card { position: relative; width: min(520px, 100%); max-height: calc(100vh - 32px - var(--badge)); max-height: calc(100dvh - 32px - var(--badge)); overflow: auto; overscroll-behavior: contain; padding: 0 22px 24px; border-radius: 26px; background: var(--bg2); border: 1px solid var(--line2); box-shadow: 0 40px 80px -20px rgba(0, 0, 0, .8); opacity: 0; transform: translateY(24px) scale(.96); transition: transform .4s var(--ease), opacity .25s; }
 .modal-card.sheet { width: min(640px, 100%); }
 .modal.open .modal-back { opacity: 1; }
 .modal.open .modal-card { opacity: 1; transform: none; }
@@ -1437,7 +1437,7 @@ button.tile:hover { border-color: var(--line2); transform: translateY(-2px); }
 .modal-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 18px; }
 @media (max-width: 640px) {
   .modal { place-items: end center; padding: 0; }
-  .modal-card, .modal-card.sheet { width: 100%; max-height: 92dvh; padding: 0 18px calc(22px + var(--below)); border-radius: 26px 26px 0 0; border-bottom: 0; transform: translateY(100%); }
+  .modal-card, .modal-card.sheet { width: 100%; max-height: 92vh; max-height: 92dvh; padding: 0 18px calc(22px + var(--below)); border-radius: 26px 26px 0 0; border-bottom: 0; transform: translateY(100%); }
   .modal-head { margin: 0 -18px 8px; padding: 22px 18px 10px; }
   .modal-head::before { content: ''; position: absolute; top: 8px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 4px; background: var(--line2); }
   .modal-actions { flex-direction: column-reverse; align-items: stretch; }

@@ -721,7 +721,7 @@
     try { localStorage.setItem(PIC_KEY, JSON.stringify(all)); return true; } catch (e) { return false; }
   }
   const thumb = (p, i, label) => '<button class="ph-t" type="button" data-act="phView" data-i="' + i + '"><img src="' + esc(p.src) + '" alt="Progress photo from ' + date(p.t) + '" loading="lazy">' +
-    (label ? '<small>' + label + ' · ' + date(p.t) + '</small>' : '') + '</button>';
+    (label ? '<small>' + label + ' · ' + date(p.t, { day: 'numeric', month: 'short' }) + '</small>' : '') + '</button>';
 
   function photoCard(d) {
     const ps = picsOf(d);

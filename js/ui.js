@@ -10,7 +10,12 @@
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ESC[c]);
   const money = (n) => '₹' + Math.round(n || 0).toLocaleString('en-IN');
   const moneyShort = (n) => (n >= 1e5 ? '₹' + (n / 1e5).toFixed(1).replace(/\.0$/, '') + 'L' : n >= 1e3 ? '₹' + (n / 1e3).toFixed(n >= 1e4 ? 0 : 1).replace(/\.0$/, '') + 'k' : money(n));
-  const date = (t, o) => new Date(t).toLocaleDateString('en-IN', o || { day: 'numeric', month: 'short' });
+  // "4 Jan". A date in another year and more than 4 months away gets its year, so a yearly plan bought on
+  // 15 Jan doesn't look like it ended yesterday: "Valid till 14 Jan 2028".
+  const date = (t, o) => {
+    const d = new Date(t), far = d.getFullYear() !== new Date().getFullYear() && Math.abs(d.getTime() - Date.now()) > 120 * 864e5;
+    return d.toLocaleDateString('en-IN', o || (far ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short' }));
+  };
   const dateY = (t) => date(t, { day: 'numeric', month: 'short', year: 'numeric' });
   const time = (t) => new Date(t).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
   // "06:30" → "6:30 am"

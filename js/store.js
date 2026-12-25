@@ -1026,6 +1026,9 @@
     if (!looksLikeState(s)) return { ok: false, why: 'This file isn’t a Gymzaro backup.' };
     S = upgrade(s);
     S.setup = true;
+    // The file is itself a backup, so its date is this gym's last backup.
+    const at = Date.parse((o && o.saved) || '');
+    if (!isNaN(at) && at <= Date.now() + 864e5 && !(S.backupAt > at)) S.backupAt = at;
     if (!S.gym.code) S.gym.code = makeCode(S.gym.name);
     if (!S.qr) S.qr = newQr();
     // The backup's Gymzaro plan comes with it. A backup made before there was one keeps this device's.
