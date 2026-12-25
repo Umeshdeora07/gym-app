@@ -1,13 +1,15 @@
 /* Gymzaro — Gymzaro online: carries members' QR check-ins to their gym's phone, and keeps each gym's Gymzaro plan.
    It talks to Firebase (Google's database for apps) with plain web requests, so no extra code is loaded.
-   Only a little is kept online:
+   What it keeps online:
      gyms/{gym ID}                     the gym's name, the key printed in its QR and which account owns it
      gyms/{gym ID}/members/{member ID} one secret code per member, so only real members can check in
      gyms/{gym ID}/checkins/{ID_day}   a check-in, until the gym's phone picks it up and deletes it
      billing/{plan code}               the gym's Gymzaro plan: its name, area, WhatsApp number, how many members it
                                        has, and how long it has paid for (see js/plan.js)
      pays/{ID}                         a gym's "I've paid" note, until Gymzaro's admin has checked it
-   Members' names, phone numbers, plans and payments never leave the gym's device.
+     owners/{account}/…                with owner login only: the gym's own data (members, payments and the rest),
+                                       which only the owner's account can read (see js/sync.js)
+   Without owner login, members' names, phone numbers, plans and payments never leave the gym's device.
    Who may read or write what is set by the rules in firestore.rules. */
 (function () {
   'use strict';
@@ -31,10 +33,18 @@
     e.status = status || 0;
     return e;
   }
+  // How long a request may take: a minute, and more for a big save (at least 20 KB a second), even on a weak signal.
+  const WAIT = 60e3, PER_BYTE = 1 / 20;
   async function call(url, opts) {
+    // A request that hangs (the signal dropped) is given up after that, like no internet, and tried again later.
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    const len = opts && typeof opts.body === 'string' ? opts.body.length : 0;
+    const tm = ctl ? setTimeout(() => ctl.abort(), WAIT + len * PER_BYTE) : 0;
     let res, body = null;
-    try { res = await fetch(url, Object.assign({ cache: 'no-store' }, opts)); } catch (e) { throw fail('offline'); }
-    try { body = await res.json(); } catch (e) { body = null; }
+    try {
+      try { res = await fetch(url, Object.assign({ cache: 'no-store' }, opts, ctl ? { signal: ctl.signal } : null)); } catch (e) { throw fail('offline'); }
+      try { body = await res.json(); } catch (e) { if (ctl && ctl.signal.aborted) throw fail('offline'); body = null; }
+    } finally { clearTimeout(tm); }
     if (!res.ok) {
       const er = (body && body.error) || {}, msg = String(er.message || ''), first = msg.split(/[\s:]/)[0];
       // The sign-in service puts its reason in the message ("WEAK_PASSWORD : Password should be…"); the database in status.
@@ -227,6 +237,44 @@
   }
   const adminDrop = (path) => commit([{ delete: docName(path) }], true);
 
+  /* ---------- owner login: the gym's data, kept online under the owner's account (js/sync.js) ----------
+     owners/{account}               n (how many times it changed), parts (JSON: { part: its fingerprint }), dev (the
+                                    phone that changed it last), t (when), v (the format), gym (name), mem (members)
+     owners/{account}/parts/{part}  d (the part's records, JSON) and h (its fingerprint)
+     Only the account itself can read or change them (firestore.rules). */
+  // The list of parts, or null when nothing is online for this account. ut is Firestore's updateTime for it.
+  async function ownHead(uid) {
+    let d;
+    try { d = await db('GET', docUrl('owners/' + uid), null, true); } catch (e) { if (e.code === 'NOT_FOUND') return null; throw e; }
+    return Object.assign(plain(d), { ut: String(d.updateTime || '') });
+  }
+  // Some parts: { part: { d, h } or null }. A few at a time.
+  async function ownParts(uid, keys) {
+    const out = {};
+    for (let i = 0; i < keys.length; i += 6) {
+      await Promise.all(keys.slice(i, i + 6).map(async (k) => {
+        try { out[k] = plain(await db('GET', docUrl('owners/' + uid + '/parts/' + k), null, true)); } catch (e) { if (e.code !== 'NOT_FOUND') throw e; out[k] = null; }
+      }));
+    }
+    return out;
+  }
+  /* Saves changed parts (put: { part: { d, h } }), removes empty ones (drop: [part]) and the new list (head), all at
+     once, and only if the list is still the one this phone last saw (ut, its updateTime; '' when there was none).
+     If another phone saved first, it's refused (FAILED_PRECONDITION, ALREADY_EXISTS or NOT_FOUND) and nothing changes.
+     Resolves to { ut: the list's new updateTime, at: when Gymzaro online took it }. */
+  async function ownSave(uid, put, drop, head, ut) {
+    const w = Object.keys(put).map((k) => ({ update: { name: docName('owners/' + uid + '/parts/' + k), fields: fields(put[k]) } }));
+    drop.forEach((k) => w.push({ delete: docName('owners/' + uid + '/parts/' + k) }));
+    w.push({ update: { name: docName('owners/' + uid), fields: fields(head) }, currentDocument: ut ? { updateTime: ut } : { exists: false }, updateTransforms: [{ fieldPath: 't', setToServerValue: 'REQUEST_TIME' }] });
+    const r = await commit(w, true), res = (r && r.writeResults) || [];
+    return { ut: String((res[res.length - 1] || {}).updateTime || ''), at: when(r && r.commitTime) || 0 };
+  }
+  // Removes everything this account keeps online: its parts first, then the list.
+  async function ownDrop(uid, parts) {
+    for (let i = 0; i < parts.length; i += 200) await commit(parts.slice(i, i + 200).map((k) => ({ delete: docName('owners/' + uid + '/parts/' + k) })), true);
+    await commit([{ delete: docName('owners/' + uid) }], true);
+  }
+
   CB.cloud = { ready, session, signIn, signOut, resetPassword, claimGym, setGym, putMembers, dropMembers, inbox, clear, checkIn,
-    billGet, billMake, billInfo, payNote, adminList, adminSet, adminDrop };
+    billGet, billMake, billInfo, payNote, adminList, adminSet, adminDrop, ownHead, ownParts, ownSave, ownDrop };
 })();

@@ -185,6 +185,8 @@
       document.removeEventListener('keydown', onKey);
       setTimeout(() => { if (seq === modalSeq) { box.hidden = true; box.innerHTML = ''; } }, 260);
       if (lastFocus && lastFocus.focus && document.contains(lastFocus)) lastFocus.focus();
+      // Lets a screen show changes that arrived while the popup was open (owner login).
+      setTimeout(() => { try { document.dispatchEvent(new CustomEvent('gymzaro-modal-closed')); } catch (e) { /* ignore */ } }, 0);
     };
     if (onKey) document.removeEventListener('keydown', onKey);
     onKey = (e) => { if (e.key === 'Escape') close(); };

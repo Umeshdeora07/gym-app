@@ -370,8 +370,8 @@
   /* ---------- first-time setup ---------- */
   function wizardView() {
     if (!wiz) wiz = { step: 0, gym: { name: '', area: '', phone: '', hrs: 'one', open: '06:00', close: '22:00', open2: '', close2: '', sun: 'same', upi: '' }, plans: S.state.plans.map((p) => ({ name: p.name, months: p.months, price: p.price })), pin: '', trials: false };
-    const w = wiz, g = w.gym;
-    const dots = '<ol class="wiz-steps" aria-label="Step ' + w.step + ' of 3">' + [1, 2, 3].map((i) => '<li class="' + (i < w.step ? 'done' : i === w.step ? 'on' : '') + '"></li>').join('') + '</ol>';
+    const w = wiz, g = w.gym, last = loginReady() ? 4 : 3;
+    const dots = '<ol class="wiz-steps" aria-label="Step ' + w.step + ' of ' + last + '">' + [1, 2, 3, 4].slice(0, last).map((i) => '<li class="' + (i < w.step ? 'done' : i === w.step ? 'on' : '') + '"></li>').join('') + '</ol>';
     const nav = (next) => '<p class="err" id="wizErr" role="alert"></p><div class="wiz-acts"><button class="btn ghost" type="button" data-act="wizBack">' + icon('back') + ' Back</button><button class="btn primary" type="submit">' + next + '</button></div>';
     let body;
     if (w.step === 0) {
@@ -380,9 +380,11 @@
           (CB.plan.offered() && CB.plan.trialDays() ? ' Your first ' + plural(CB.plan.trialDays(), 'day') + ' are free, then ' + money(CB.plan.price()) + ' a month.' : '') + '</p>' +
         '<ul class="wiz-list"><li>' + icon('check') + 'Check members in and see who has stopped coming</li><li>' + icon('check') + 'Know whose plan is ending, and renew in a tap</li><li>' + icon('check') + 'Members get their own app link on WhatsApp</li></ul>' +
         '<button class="btn primary lg wide" type="button" data-act="wizNext">Start setup ' + icon('arrow') + '</button>' +
-        '<div class="wiz-alt"><button class="link" type="button" data-act="wizExample">Just looking? Open an example gym</button><button class="link" type="button" data-act="wizRestore">Moving from another phone, laptop or browser? Restore a backup</button></div>' +
-        '<p class="fine">Your members’ names, phone numbers and payments are saved on this device, not online. By setting up, you agree to Gymzaro’s <a href="terms.html" target="_blank" rel="noopener">Terms of use</a> and <a href="privacy.html" target="_blank" rel="noopener">Privacy policy</a>.</p>' +
-        (U.install.ios() ? '<p class="fine">On an iPhone? First tap the Share button, then <b>Add to Home Screen</b>, and set up your gym in that app. It keeps its own data, separate from Safari.</p>' : '');
+        '<div class="wiz-alt">' + (loginReady() ? '<button class="link" type="button" data-act="wizSignIn">Already use Gymzaro? Sign in with your owner login</button>' : '') +
+          '<button class="link" type="button" data-act="wizRestore">Moving from another phone, laptop or browser? Restore a backup</button><button class="link" type="button" data-act="wizExample">Just looking? Open an example gym</button></div>' +
+        '<p class="fine">' + (loginReady() ? 'Your gym’s data is saved on this device. With an owner login (the last step), a copy is also kept online, so nothing is lost if the device is.' : 'Your members’ names, phone numbers and payments are saved on this device, not online.') +
+          ' By setting up, you agree to Gymzaro’s <a href="terms.html" target="_blank" rel="noopener">Terms of use</a> and <a href="privacy.html" target="_blank" rel="noopener">Privacy policy</a>.</p>' +
+        (U.install.ios() ? '<p class="fine">On an iPhone? First tap the Share button, then <b>Add to Home Screen</b>, and set up your gym in that app' + (loginReady() ? ' (or sign in there)' : '') + '. It keeps its own data, separate from Safari.</p>' : '');
       return '<div class="wiz"><div class="wiz-card">' + body + '</div></div>';
     }
     if (w.step === 1) {
@@ -402,12 +404,24 @@
         '<p class="fine">Leave it unticked if you don’t. You can change this later in Settings.</p>';
       return '<div class="wiz"><form class="wiz-card form" id="wizForm" novalidate>' + dots + body + nav('Next ' + icon('arrow')) + '</form></div>';
     }
-    body = '<h2>Payments and privacy</h2><p class="lead-s">Both are optional. You can add them later in Settings.</p>' +
-      '<label class="fld"><span>Your UPI ID</span><input name="upi" maxlength="60" value="' + esc(g.upi) + '" placeholder="e.g. irontemple@okaxis" autocapitalize="off" autocomplete="off" spellcheck="false"></label>' +
-      '<p class="fine">Members can then pay you straight from their app with GPay, PhonePe or Paytm. The money goes directly to you.</p>' +
-      '<label class="fld"><span>4-digit PIN to open the app</span><input name="pin" type="password" inputmode="numeric" maxlength="4" value="' + esc(w.pin) + '" placeholder="Leave empty for no PIN" autocomplete="new-password"></label>' +
-      '<p class="fine">Useful if staff or members can see this phone or laptop.</p>';
-    return '<div class="wiz"><form class="wiz-card form" id="wizForm" novalidate>' + dots + body + nav(icon('check') + ' Finish setup') + '</form></div>';
+    if (w.step === 3) {
+      body = '<h2>Payments and privacy</h2><p class="lead-s">Both are optional. You can add them later in Settings.</p>' +
+        '<label class="fld"><span>Your UPI ID</span><input name="upi" maxlength="60" value="' + esc(g.upi) + '" placeholder="e.g. irontemple@okaxis" autocapitalize="off" autocomplete="off" spellcheck="false"></label>' +
+        '<p class="fine">Members can then pay you straight from their app with GPay, PhonePe or Paytm. The money goes directly to you.</p>' +
+        '<label class="fld"><span>4-digit PIN to open the app</span><input name="pin" type="password" inputmode="numeric" maxlength="4" value="' + esc(w.pin) + '" placeholder="Leave empty for no PIN" autocomplete="new-password"></label>' +
+        '<p class="fine">Useful if staff or members can see this phone or laptop.</p>';
+      return '<div class="wiz"><form class="wiz-card form" id="wizForm" novalidate>' + dots + body + nav(last > 3 ? 'Next ' + icon('arrow') : icon('check') + ' Finish setup') + '</form></div>';
+    }
+    // The owner login: signed in already (at the start), or an email and password to make one.
+    const s = w.login && Q.session();
+    body = '<h2>Keep your gym safe online</h2>' + (s ? '<p class="lead-s">Your gym will be saved online with your owner login, <b>' + esc(s.email) + '</b>. Sign in with it on another phone or laptop to use the same gym there.</p>' :
+      '<p class="lead-s">Make an owner login with your email. Your gym is then saved online too, so nothing is lost if this phone is lost or reset. Sign in with it on another phone or laptop to use the same gym there.</p>' +
+      '<label class="fld"><span>Your email</span><input name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="120" value="' + esc(w.email || '') + '" placeholder="e.g. irontemple@gmail.com"></label>' +
+      '<label class="fld"><span>Choose a password</span><input name="pass" type="password" autocomplete="new-password" maxlength="100" placeholder="At least 6 letters or numbers"></label>' +
+      '<p class="fine">Use an email you check: if you forget the password, a link to set a new one is sent there. Your members’ names, phone numbers and payments are then kept online for your login only. See the <a href="privacy.html" target="_blank" rel="noopener">Privacy policy</a>.</p>') +
+      '<p class="err" id="wizErr" role="alert"></p><div class="wiz-acts"><button class="btn ghost" type="button" data-act="wizBack">' + icon('back') + ' Back</button><button class="btn primary" type="submit">' + icon('check') + ' Finish setup</button></div>' +
+      (s ? '' : '<div class="wiz-alt"><button class="link" type="button" data-act="wizSkip">Skip: keep the data only on this device</button></div>');
+    return '<div class="wiz"><form class="wiz-card form" id="wizForm" novalidate>' + dots + body + '</form></div>';
   }
   function planEdRow(p, i) {
     return '<div class="pe-row" data-i="' + i + '"><label class="fld"><span>Plan name</span><input name="pn" maxlength="40" value="' + esc(p.name) + '"></label>' +
@@ -461,18 +475,73 @@
       if (upi && !UPI_RE.test(upi)) return bad('That doesn’t look like a UPI ID. It should look like name@bank.', 'upi');
       if (pin && !/^\d{4}$/.test(pin)) return bad('The PIN must be exactly 4 digits.', 'pin');
       wiz.gym.upi = upi; wiz.pin = pin;
-      S.setup({ gym: wiz.gym, plans: wiz.plans, pin, trials: wiz.trials });
-      wiz = null; U.setPref('pinGone', '');
-      setUnlocked(true);
-      sec = 'today'; U.setPref('osec', 'today');
-      draw();
-      window.scrollTo({ top: 0, behavior: 'instant' });
-      readyModal();
+      if (!loginReady()) { finishSetup(false); return; }
+    } else if (wiz.step === 4) {
+      wizLogin(form);
       return;
     }
     wiz.step++;
     draw();
     window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+
+  // The new gym is saved on this device and opens. online: its owner login is signed in, so it goes online too.
+  function finishSetup(online) {
+    S.setup({ gym: wiz.gym, plans: wiz.plans, pin: wiz.pin, trials: wiz.trials });
+    wiz = null; U.setPref('pinGone', '');
+    setUnlocked(true);
+    sec = 'today'; U.setPref('osec', 'today');
+    if (online) Y.enable('push').then(() => paint(false), (e) => U.toast('Your login is made, but the gym isn’t online yet. ' + syncErrText(e && e.code), 'warn'));
+    draw();
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    readyModal();
+  }
+  // Setup's last step: makes the owner login (or signs in, if the email has one), then finishes.
+  async function wizLogin(form) {
+    const bad = (t, n) => formErr(form, '#wizErr', t, n), go = $('button[type=submit]', form);
+    const wait = (yes) => { go.disabled = yes; go.innerHTML = yes ? 'Please wait…' : icon('check') + ' Finish setup'; };
+    let s = wiz.login && Q.session();
+    if (!s) {
+      const email = form.elements.email.value.trim().toLowerCase(), pass = form.elements.pass.value;
+      wiz.email = email;
+      if (!EMAIL_RE.test(email)) return bad('Please type a proper email address, like name@gmail.com.', 'email');
+      if (pass.length < 6) return bad('The password needs at least 6 letters or numbers.', 'pass');
+      bad('');
+      wait(true);
+      try { s = await makeLogin(email, pass); } catch (e) {
+        const pw = /PASSWORD|LOGIN|EXISTS|EMAIL/.test(e.code || '');
+        if (form.isConnected) { bad(loginErrText(e) + (pw ? '' : ' Or tap Skip below.'), pw ? 'pass' : ''); wait(false); }
+        return;
+      }
+    } else wait(true);
+    let head;
+    try { head = await Y.peek(); } catch (e) {
+      if (form.isConnected) { bad(e.code === 'PERMISSION_DENIED' ? 'Saving online isn’t ready yet. Tap Skip below, and turn it on later in Settings → Owner login.' : loginErrText(e) + ' Or tap Skip below.'); wait(false); }
+      return;
+    }
+    if (!form.isConnected || !wiz) return;
+    if (head) {
+      wait(false);
+      U.modal('This login already has a gym', '<p class="muted"><b>' + esc(s.email) + '</b> already has a gym saved online: <b>' + esc(head.gym || 'your gym') + '</b>, ' + plural(+head.mem || 0, 'member') + '. Open it on this device, or set up this new gym with a different email.</p>' +
+        '<div class="modal-actions"><button class="btn ghost" type="button" id="whOther">Use another email</button><button class="btn primary" type="button" id="whOpen">Open ' + esc(head.gym || 'it') + '</button></div>',
+        (card, close) => {
+          $('#whOther', card).addEventListener('click', () => { close(); Q.signOut(); wiz.login = null; draw(); });
+          $('#whOpen', card).addEventListener('click', () => { close(); adopt(); });
+        }, { focus: false });
+      return;
+    }
+    finishSetup(true);
+  }
+  /* Makes a new owner login. If the email has one already, signs in to it instead, when the password matches.
+     Rejects with the sign-in service's code, or EXISTS_PW (the email has a login with another password). */
+  async function makeLogin(email, pass) {
+    try { return await Q.signIn(email, pass, true); } catch (e) {
+      if (e.code !== 'EMAIL_EXISTS') throw e;
+      try { return await Q.signIn(email, pass, false); } catch (x) {
+        if (/LOGIN|PASSWORD|EMAIL_NOT/.test(x.code || '')) { const f = new Error('EXISTS_PW'); f.code = 'EXISTS_PW'; throw f; }
+        throw x;
+      }
+    }
   }
 
   /* ---------- lock screen ---------- */
@@ -514,7 +583,8 @@
       ['Collected this month', money(st.month.total), 'rupee', 'go', 'money'],
     ];
     let out = '<div class="tiles">' + tiles.map((t) => '<button class="tile" type="button" data-act="' + t[3] + '"' + (t[4] ? ' data-to="' + t[4] + '"' : '') + '><small>' + icon(t[2]) + t[0] + '</small><b>' + t[1] + '</b></button>').join('') + '</div>';
-    out += installCard() + checklist() + backupCard();
+    const nudge = loginNudge();
+    out += installCard() + nudge + checklist() + (nudge ? '' : backupCard());
     const blocks = [];
     if (st.toCall.length) {
       blocks.push(todo('red', 'Call these members', st.toCall.length, 'No visit for ' + R.awayDays + '+ days. A call or message brings many back.',
@@ -587,14 +657,14 @@
     const can = I.can();
     if (!can && !I.ios()) return '';
     return '<section class="card inst-o"><span class="m-ic lime">' + icon('download') + '</span><div class="inst-t"><b>Install the Gymzaro app</b><small>' +
-      (can ? 'Open it from your home screen like any other app, even without internet.' : 'In Safari, tap the Share button, then <b>Add to Home Screen</b>. The app there keeps its own data, separate from Safari, so it starts empty: download a backup here first, then open the app and tap Restore a backup.') + '</small>' +
-      '<div class="row-btns">' + (can ? btn('install', 'Install app', 'download', 'primary') : btn('backup', 'Download backup', 'download', 'primary')) + '<button class="link" type="button" data-act="instHide">Not now</button></div></div></section>';
+      (can ? 'Open it from your home screen like any other app, even without internet.' : Y.isOn() ? 'In Safari, tap the Share button, then <b>Add to Home Screen</b>. The app there keeps its own data, separate from Safari, so it starts empty: open it and sign in with your owner login.' : 'In Safari, tap the Share button, then <b>Add to Home Screen</b>. The app there keeps its own data, separate from Safari, so it starts empty: download a backup here first, then open the app and tap Restore a backup.') + '</small>' +
+      '<div class="row-btns">' + (can ? btn('install', 'Install app', 'download', 'primary') : Y.isOn() ? '' : btn('backup', 'Download backup', 'download', 'primary')) + '<button class="link" type="button" data-act="instHide">Not now</button></div></div></section>';
   }
   /* Settings tells owners to download a backup every week: this card reminds them when a week has gone by.
      Until the first backup, the Getting started list asks for it instead (unless it's hidden). "Later" waits 3 days. */
   function backupCard() {
     const st = S.state, now = Date.now(), DAY = 864e5;
-    if (ex() || !st.members.length || +U.pref('bkLater', '0') > now) return '';
+    if (ex() || Y.isOn() || !st.members.length || +U.pref('bkLater', '0') > now) return '';
     if (!st.backupAt && U.pref('chkHide', '') !== '1') return '';
     if (!U.install.can() && installCard()) return '';   // the iPhone install card already offers Download backup
     const last = st.backupAt || st.created || now, days = Math.floor((now - last) / DAY);
@@ -614,7 +684,8 @@
       [!!st.gym.upi || S.payWays().bank || S.payWays().qr, 'Choose how members pay you', 'Your UPI ID, QR or bank details, so members can pay you from their app.', btn('go', 'Add UPI ID', 'wallet', 'ghost', ' data-to="settings:set-pay"')],
       [!!st.gym.review, 'Add your Google review link', 'Gymzaro then tells you which happy members to ask for a review.', btn('go', 'Add link', 'star', 'ghost', ' data-to="settings:set-gym"')],
       [st.addons.some((a) => a.active), 'Switch on the extras you sell', 'Personal training, diet plans, protein. Optional.', btn('go', 'Choose extras', 'bag', 'ghost', ' data-to="settings:set-addons"')],
-      [!!st.backupAt, 'Download a backup', 'Your data lives on this device. Keep a copy safe.', btn('backup', 'Download backup', 'download', 'ghost')],
+      loginReady() ? [Y.isOn(), 'Save your gym online', 'Make an owner login. If this device is lost or reset, sign in on a new one and everything comes back.', btn(qrAcct() ? 'loginOn' : 'loginMake', qrAcct() ? 'Turn on' : 'Make login', 'lock', 'ghost')]
+        : [!!st.backupAt, 'Download a backup', 'Your data lives on this device. Keep a copy safe.', btn('backup', 'Download backup', 'download', 'ghost')],
     ].filter(Boolean);
     const left = steps.filter((s) => !s[0]).length;
     if (!left) return '';
@@ -1658,7 +1729,7 @@
     if (!qrReady()) acts = btn('qrPoster', 'See the QR poster', 'qr');
     else if (!on) acts = btn('qrOn', 'Turn on QR check-in', 'check', 'primary') + btn('qrPoster', 'See the QR poster', 'qr');
     else if (!live) acts = btn('qrOn', 'Sign in', 'lock', 'primary') + btn('qrPoster', 'QR poster', 'qr');
-    else acts = btn('qrPoster', 'Print QR poster', 'print', 'primary') + btn('qrNow', 'Check now', 'refresh') + btn('qrNew', 'New QR code', 'qr') + btn('qrOut', 'Sign out', 'out');
+    else acts = btn('qrPoster', 'Print QR poster', 'print', 'primary') + btn('qrNow', 'Check now', 'refresh') + btn('qrNew', 'New QR code', 'qr') + (Y.isOn() ? '' : btn('qrOut', 'Sign out', 'out'));
     return setCard('set-qr', 'Check-in QR', 'Your gym’s own QR code. Members scan it with their Gymzaro app to check in, so no one needs to be at the desk.',
       '<div class="qr-set"><div class="qr-mini">' + U.qrSvg(S.ciLink(), 'Your gym’s check-in QR', 'L') + '</div><div>' + qrStatHtml() +
         (on && live ? '<p class="fine">Account: ' + esc(on.email) + '. If a member’s app has no “Scan to check in” button, send them their app link again: open the member and tap Send app link.</p>' : '') + '</div></div>' +
@@ -1677,7 +1748,7 @@
         '<p class="fine">It’s always on Today, under Check in a member, and in Settings → Check-in QR.</p></div>',
       (card) => {
         const on = $('#rdOn', card), po = $('#rdPoster', card);
-        if (on) on.addEventListener('click', qrOnModal);
+        if (on) on.addEventListener('click', qrTurnOn);
         if (po) po.addEventListener('click', qrPosterModal);
       }, { focus: false });
   }
@@ -1696,6 +1767,24 @@
       wirePrint, { focus: false, cls: 'sheet' });
   }
 
+  /* "Turn on QR check-in". With the owner login signed in, it uses that account straight away; signed out, the
+     owner signs in to the login; without a login, it asks for an account (qrOnModal). */
+  function qrTurnOn() {
+    const y = S.state.sync, s = Q.session();
+    if (!Y.isOn()) { qrOnModal(); return; }
+    if (!s || !y || s.uid !== y.uid) { U.closeModal(); loginIn(); return; }
+    if (S.state.online) { qrSync(true); return; }
+    const done = busyModal('Turning on QR check-in…');
+    (async () => {
+      try { await Q.claimGym(S.state.qr, S.state.gym.name); } catch (x) {
+        if (x.code !== 'taken') throw x;
+        S.newQrKey(true);
+        await Q.claimGym(S.state.qr, S.state.gym.name);
+      }
+      S.qrOn({ email: s.email, uid: s.uid });
+      S.qrSynced({ kp: 0 });
+    })().then(() => { done(); qrErr = null; qrSync(); paint(false); qrDoneModal(); }, (x) => { done(); U.toast(authText(x), 'warn'); paint(false); });
+  }
   // Turn on QR check-in with a Gymzaro online account, or sign in again on this phone.
   function qrOnModal() {
     const on = S.state.online;
@@ -1755,6 +1844,311 @@
       '<ol class="steps-l"><li>Print your QR poster and put it up at the entrance.</li><li>If a member’s app has no “Scan to check in” button, send them their app link again.</li></ol>' +
       '<div class="ok-acts"><button class="btn ghost" type="button" data-close>Done</button><button class="btn primary" type="button" id="qdPoster">' + icon('print') + ' Print QR poster</button></div></div>',
       (card) => $('#qdPoster', card).addEventListener('click', qrPosterModal), { focus: false });
+  }
+
+
+  /* ---------- owner login (js/sync.js) ----------
+     The gym's data, saved online with the owner's email and password: nothing is lost with a phone, and the owner's
+     phone, the desk's phone and a laptop share one gym. QR check-in uses the same account. */
+  const Y = CB.sync;
+  const loginReady = () => Q.ready() && !ex();
+  // QR check-in's account, when it's on here: the owner login must be the same one.
+  const qrAcct = () => (S.state.online && S.state.online.email) || '';
+  const support = () => (CB.config && CB.config.support && CB.config.support.email) || '';
+  const coded = (code) => { const e = new Error(code); e.code = code; return e; };
+  function syncErrText(c) {
+    const mail = support(), write = mail ? ' If it lasts, email ' + mail + '.' : '';
+    if (c === 'offline') return 'No internet right now. Your changes are safe on this device and go online when it’s back.';
+    if (c === 'signedOut') return 'Signed out. Sign in again to keep saving online.';
+    if (c === 'PERMISSION_DENIED') return 'Gymzaro online isn’t taking saves right now. Your data is safe on this device, and it tries again by itself.' + write;
+    if (c === 'tooBig') return 'Your gym’s data is too big to save online in one piece. Your data is safe on this device.' + (mail ? ' Please email ' + mail + '.' : '');
+    if (c === 'newer') return 'Another phone or laptop saved with a newer Gymzaro. Close Gymzaro and open it again to update.';
+    if (c === 'empty') return 'No gym is saved online for this login.';
+    if (c === 'broken') return 'The online copy couldn’t be read. Your data is safe on this device.' + write;
+    if (c === 'BAD_KEY' || c === 'NO_DATABASE') return qrErrText({ code: c });
+    return 'Couldn’t reach Gymzaro online. It tries again by itself.';
+  }
+  // The status line in Settings → Owner login.
+  function loginStatus() {
+    const i = Y.info();
+    switch (i.st) {
+      case 'off': return ['off', '<b>Off.</b> Your gym’s data is only on this device.'];
+      case 'signedOut': return ['warn', '<b>Signed out on this device.</b> Sign in again to keep saving online. Until then, changes stay on this device.'];
+      case 'gone': return ['warn', '<b>The online copy was deleted</b> on another phone or laptop. This device still has everything, but isn’t saving online.'];
+      case 'busy': return ['on', '<b>On.</b> Saving…'];
+      case 'wait': return ['on', '<b>On.</b> ' + (navigator.onLine === false ? 'No internet. Your changes are safe on this device and go online when it’s back.' : 'Saving your latest changes…')];
+      case 'err': return ['warn', '<b>On.</b> ' + esc(syncErrText(i.code))];
+      default: return ['on', '<b>On.</b> Everything is saved online' + (i.at ? ', last saved ' + U.ago(i.at) : '') + '.'];
+    }
+  }
+  const loginStatHtml = () => { const s = loginStatus(); return '<p class="qr-stat ' + s[0] + '" id="loginStat"><i></i><span>' + s[1] + '</span></p>'; };
+  function loginShowStatus() { const el = host && $('#loginStat', host); if (el) el.outerHTML = loginStatHtml(); }
+  function loginCard() {
+    if (!Q.ready()) return '';
+    if (ex()) return setCard('set-login', 'Owner login', 'The example gym can’t be saved online. Set up your own gym to use it.', '');
+    const i = Y.info();
+    let acts;
+    if (i.st === 'off') acts = qrAcct() ? btn('loginOn', 'Turn on', 'check', 'primary') : btn('loginMake', 'Make a login', 'userPlus', 'primary') + btn('loginHave', 'I already have a login', 'lock');
+    else if (i.st === 'signedOut') acts = btn('loginIn', 'Sign in', 'lock', 'primary') + btn('loginOut', 'Sign out of this device', 'out');
+    else if (i.st === 'gone') acts = btn('loginAgain', 'Save online again', 'upload', 'primary') + btn('loginStop', 'Stop saving online', 'x');
+    else acts = btn('loginNow', 'Save now', 'refresh') + btn('loginOut', 'Sign out of this device', 'out') + btn('loginDrop', 'Delete online copy', 'trash');
+    const sub = i.st === 'off' ? 'Save your gym online with your email and a password. If this phone is lost or reset, sign in on a new one and everything comes back. The desk phone or a laptop can use the same login.'
+      : 'Your gym is saved online with <b>' + esc(i.email) + '</b>. Sign in with it on another phone or laptop to use the same gym there. The PIN stays on each device.';
+    return setCard('set-login', 'Owner login', sub, loginStatHtml() +
+      (i.st === 'off' && qrAcct() ? '<p class="fine">It uses your check-in QR account, ' + esc(qrAcct()) + '.</p>' : '') +
+      '<div class="row-btns">' + acts + '</div>');
+  }
+  // On Today, for a gym without a login, once the Getting started list is hidden (until then it's a step there).
+  function loginNudge() {
+    if (!loginReady() || Y.isOn() || !S.state.members.length || +U.pref('loginLater', '0') > Date.now()) return '';
+    if (U.pref('chkHide', '') !== '1') return '';
+    return '<section class="card inst-o" id="loginCard"><span class="m-ic lime">' + icon('lock') + '</span><div class="inst-t"><b>Keep your gym safe online</b><small>' +
+      'Your gym’s data is only on this device. Make an owner login, and if the device is lost or reset, sign in on a new one and everything comes back.</small>' +
+      '<div class="row-btns">' + (qrAcct() ? btn('loginOn', 'Turn on', 'lock', 'primary') : btn('loginMake', 'Make a login', 'lock', 'primary')) + '<button class="link" type="button" data-act="loginLater">Not now</button></div></div></section>';
+  }
+
+  /* Email and password. o: { title, text, email, fixed (the email can't be changed), create (a new login), ok,
+     done(session, close, err) } — done may reject with a coded error, shown in the form. */
+  function authModal(o) {
+    U.modal(o.title, '<p class="muted">' + o.text + '</p><form class="form" id="fAuth" novalidate>' +
+      '<label class="fld"><span>Email</span><input name="email" type="email" inputmode="email" autocomplete="' + (o.create ? 'email' : 'username') + '" autocapitalize="off" spellcheck="false" maxlength="120" value="' + esc(o.email || '') + '"' + (o.fixed ? ' readonly' : '') + ' placeholder="e.g. irontemple@gmail.com"></label>' +
+      '<label class="fld"><span>' + (o.create ? 'Choose a password' : 'Password') + '</span><input name="pass" type="password" autocomplete="' + (o.create ? 'new-password' : 'current-password') + '" maxlength="100" placeholder="At least 6 letters or numbers"' + (o.email ? ' autofocus' : '') + '></label>' +
+      (o.create ? '<p class="fine">Use an email you check: if you forget the password, a link to set a new one is sent there.</p>' : '') +
+      '<p class="err" id="auErr" role="alert"></p>' +
+      '<div class="modal-actions"><button class="btn ghost" type="button" id="auForgot">Forgot password?</button><button class="btn primary" type="submit">' + esc(o.ok) + '</button></div></form>',
+      (card, close) => {
+        const f = $('#fAuth', card), el = f.elements, go = $('button[type=submit]', f);
+        const err = (t, n) => formErr(f, '#auErr', t, n);
+        const wait = (yes) => { go.disabled = yes; go.textContent = yes ? 'Please wait…' : o.ok; };
+        $('#auForgot', card).addEventListener('click', () => {
+          const email = el.email.value.trim().toLowerCase();
+          if (!EMAIL_RE.test(email)) { err('Type your email first, then tap “Forgot password?”.', 'email'); return; }
+          Q.resetPassword(email).then(() => U.toast('If this email has a login, a link to set a new password is on its way.'), (e) => err(loginErrText(e)));
+        });
+        f.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const email = el.email.value.trim().toLowerCase(), pass = el.pass.value;
+          if (!EMAIL_RE.test(email)) return err('Please type a proper email address, like name@gmail.com.', 'email');
+          if (pass.length < 6) return err('The password needs at least 6 letters or numbers.', 'pass');
+          err('');
+          wait(true);
+          try {
+            const s = o.create ? await makeLogin(email, pass) : await Q.signIn(email, pass, false);
+            await o.done(s, close, err);
+          } catch (x) {
+            // The form may be gone (a please-wait note took its place): then the problem shows as a message.
+            if (card.isConnected) { err(loginErrText(x), /PASSWORD|LOGIN|EMAIL_NOT|EXISTS_PW/.test(x.code || '') ? 'pass' : ''); wait(false); } else U.toast(loginErrText(x), 'warn');
+          }
+        });
+      }, { focus: true });
+  }
+  const LOGIN_ERRS = {
+    EXISTS_PW: 'This email already has a Gymzaro login, and that isn’t its password. Type its password, or tap “Forgot password?”.',
+    otherUser: 'That’s a different login from the one this gym uses.',
+    empty: 'No gym is saved online for this login.',
+    PERMISSION_DENIED: 'Saving online isn’t ready yet. Please try again later.',
+  };
+  // What went wrong, in the login forms (the check-in QR's own words are about check-ins).
+  function loginErrText(x) {
+    const c = (x && x.code) || '';
+    if (c in LOGIN_ERRS) return LOGIN_ERRS[c];
+    if (c === 'offline') return 'No internet right now. Please try again when you’re online.';
+    if (c === 'tooBig' || c === 'newer' || c === 'broken') return syncErrText(c);
+    const t = authText(x);
+    return t === qrErrText(null) ? 'Couldn’t reach Gymzaro online. Please try again.' : t;
+  }
+  // A please-wait note while something goes online.
+  function busyModal(text) {
+    let shut = null;
+    U.modal('Please wait', '<p class="muted">' + text + '</p>', (card, close) => { shut = close; }, { focus: false });
+    return () => { if (shut) shut(); };
+  }
+
+  // Signed in: turns on owner login here. If the login has a gym online already, the owner chooses which one to keep.
+  async function startOnline(s) {
+    const head = await Y.peek();
+    if (!head) {
+      const done = busyModal('Saving your gym online…');
+      try { await Y.enable('push'); } catch (e) { done(); Y.forget(); throw e; }
+      done();
+      paint(false);
+      U.toast('Your gym is saved online. Sign in with ' + s.email + ' on another phone or laptop to use it there.');
+      return;
+    }
+    chooseModal(head);
+  }
+  // This device has a gym, and the login has one online too.
+  function chooseModal(head) {
+    const g = S.state.gym, n = S.state.members.length;
+    U.modal('This login already has a gym online',
+      '<p class="muted">Online: <b>' + esc(head.gym || 'a gym') + '</b>, ' + plural(+head.mem || 0, 'member') + (head.t ? ', saved ' + U.ago(head.t) : '') + '.<br>On this device: <b>' + esc(g.name) + '</b>, ' + plural(n, 'member') + '.</p>' +
+      '<p class="muted">Which one do you want to keep? If they’re the same gym, keep the one with your latest changes.</p>' +
+      '<div class="pick-list"><button class="btn ghost wide" type="button" id="chUse">' + icon('download') + '<span><b>Use the online gym here</b><small>This device’s gym is replaced. A backup of it is downloaded first.</small></span></button>' +
+      '<button class="btn ghost wide" type="button" id="chPut">' + icon('upload') + '<span><b>Put this device’s gym online</b><small>The online gym is replaced by this one, on every phone signed in with this login.</small></span></button></div>' +
+      '<div class="modal-actions"><button class="btn ghost" type="button" data-close>Cancel</button></div>',
+      (card, close) => {
+        $('#chUse', card).addEventListener('click', () => { close(); adopt(); });
+        $('#chPut', card).addEventListener('click', () => {
+          close();
+          U.confirm({ title: 'Replace the online gym?', text: '<b>' + esc(head.gym || 'The online gym') + '</b> is replaced by <b>' + esc(g.name) + '</b> from this device. This can’t be undone.', ok: 'Replace it', danger: true,
+            onOk: async () => {
+              const done = busyModal('Saving your gym online…');
+              try { await Y.enable('replace', head); done(); paint(false); U.toast('Done. Your gym from this device is saved online.'); } catch (e) { done(); Y.forget(); U.toast(loginErrText(e), 'warn'); paint(false); }
+            } });
+        });
+      }, { focus: false });
+  }
+  // The gym saved online comes to this device, in place of what's here (after a backup of it is downloaded).
+  async function adopt() {
+    if (S.state.setup && !ex()) {
+      const name = 'gymzaro-backup-' + S.iso(Date.now()) + '.json';
+      if (U.download(name, S.exportData(), 'application/json')) S.markBackup();
+    }
+    const done = busyModal('Getting your gym from Gymzaro online…');
+    try { await Y.enable('adopt'); } catch (e) {
+      done(); Y.forget();
+      U.toast(loginErrText(e), 'warn');
+      draw();
+      return;
+    }
+    done();
+    wiz = null; setUnlocked(true); sec = 'today'; U.setPref('osec', 'today'); U.setPref('pinGone', '');
+    draw();
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    U.toast('Signed in. ' + S.state.gym.name + ' is on this device now.');
+    qrSync();
+  }
+  // Setup's "Already use Gymzaro? Sign in".
+  function signInModal() {
+    authModal({ title: 'Sign in', text: 'Sign in with your owner login to open your gym on this device.', ok: 'Sign in',
+      done: async (s, close) => {
+        const head = await Y.peek();
+        close();
+        if (head) { adopt(); return; }
+        U.modal('No gym online yet', '<p class="muted">No gym is saved online for <b>' + esc(s.email) + '</b> yet. Set up your gym now, and it’s saved online with this login.</p>' +
+          '<div class="modal-actions"><button class="btn ghost" type="button" id="ngNo">Cancel</button><button class="btn primary" type="button" id="ngGo">Set up my gym</button></div>',
+          (card, shut) => {
+            $('#ngNo', card).addEventListener('click', () => { shut(); Q.signOut(); });
+            $('#ngGo', card).addEventListener('click', () => { shut(); if (!wiz) draw(); wiz.login = true; wiz.step = 1; draw(); window.scrollTo({ top: 0, behavior: 'instant' }); });
+          }, { focus: false });
+      } });
+  }
+  // Settings and Today: turn owner login on for the gym on this device.
+  function loginMake() {
+    authModal({ title: 'Make your owner login', text: 'Your gym is then saved online too. If this device is lost or reset, sign in on a new one with the same email and password, and everything comes back.', ok: 'Make login', create: true,
+      done: async (s, close) => { await startOnline(s); close(); } });
+  }
+  function loginHave() {
+    authModal({ title: 'Sign in', text: 'Sign in with your owner login. This gym is then saved online with it.', ok: 'Sign in',
+      done: async (s, close) => { close(); await startOnline(s).catch((e) => U.toast(loginErrText(e), 'warn')); } });
+  }
+  // With QR check-in on, the login is its account.
+  function loginOn() {
+    const s = Q.session(), on = S.state.online;
+    if (s && on && s.uid === on.uid) { startOnline(s).catch((e) => U.toast(loginErrText(e), 'warn')); return; }
+    authModal({ title: 'Turn on owner login', text: 'Type the password of your check-in QR account. Your gym is then saved online with it.', email: qrAcct(), fixed: true, ok: 'Turn on',
+      done: async (x, close) => {
+        if (on && x.uid !== on.uid) throw coded('otherUser');
+        S.qrSynced({ email: x.email, uid: x.uid });
+        close();
+        await startOnline(x).catch((e) => U.toast(loginErrText(e), 'warn'));
+      } });
+  }
+  // Signed out on this device (the password changed, or the sign-in ended): sign in again.
+  function loginIn() {
+    const i = Y.info();
+    authModal({ title: 'Sign in again', text: 'Sign in with your owner login to keep saving this gym online.', email: i.email, fixed: true, ok: 'Sign in',
+      done: async (s, close) => {
+        const y = S.state.sync;
+        if (!y || s.uid !== y.uid) { Q.signOut(); throw coded('otherUser'); }
+        close();
+        qrErr = null;
+        Y.run('poll');
+        qrSync();
+        paint(false);
+        U.toast('Signed in. Saving online again.');
+      } });
+  }
+  // Forgot the PIN: the owner login opens the app instead, and the PIN goes.
+  function pinByLogin() {
+    const i = Y.info();
+    authModal({ title: 'Forgot the PIN?', text: 'Sign in with your owner login to open the app. The PIN is then turned off, and you can set a new one in Settings.', email: i.email, fixed: true, ok: 'Sign in',
+      done: async (s, close) => {
+        const y = S.state.sync;
+        if (!y || s.uid !== y.uid) throw coded('otherUser');
+        close();
+        S.setPin('');
+        setUnlocked(true);
+        draw();
+        Y.run('poll');
+        qrSync();
+        U.toast('PIN turned off. Set a new one in Settings → PIN lock.');
+      } });
+  }
+  // Removes the gym from this device; it stays online. Anything not online yet is offered as a backup first.
+  function loginOut() {
+    const i = Y.info();
+    U.confirm({ title: 'Sign out of this device?', text: '<b>' + esc(S.state.gym.name) + '</b> is removed from this device. It stays saved online with ' + esc(i.email) + ', and comes back when you sign in again.', ok: 'Sign out',
+      onOk: leaveDevice });
+  }
+  // Sign out and Start again (with a login): the latest changes go online first, or are offered as a backup.
+  async function leaveDevice() {
+    const done = busyModal('Saving your latest changes online…');
+    let all = false;
+    try { all = await Y.flush(); } catch (e) { all = false; }
+    done();
+    const out = () => { Q.signOut(); Y.forget(); startOver(); U.toast('Signed out. Your gym is saved online.'); };
+    if (all) { out(); return; }
+    U.modal('Some changes aren’t online yet', '<p class="muted">' + esc(syncErrText(Y.info().code || (navigator.onLine === false ? 'offline' : ''))) + '</p><p class="muted">If you sign out now, they’re lost. Download a backup first, so you can restore them later.</p>' +
+      '<div class="modal-actions"><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn red" type="button" id="soGo">' + icon('download') + ' Download backup and sign out</button></div>',
+      (card, close) => $('#soGo', card).addEventListener('click', () => {
+        const name = 'gymzaro-backup-' + S.iso(Date.now()) + '.json';
+        if (!U.download(name, S.exportData(), 'application/json')) { U.toast(NO_DL, 'warn'); return; }
+        close(); out();
+      }), { focus: false });
+  }
+  // Deletes the online copy (after the password, as it can't be undone). Every device keeps its own data.
+  function loginDrop() {
+    const i = Y.info();
+    authModal({ title: 'Delete the online copy?', text: '<b>' + esc(S.state.gym.name) + '</b> is deleted from Gymzaro online. This device keeps everything, and stops saving online. Other phones signed in with this login keep what they have. Type your password to confirm.', email: i.email, fixed: true, ok: 'Delete online copy',
+      done: async (s, close) => {
+        const y = S.state.sync;
+        if (!y || s.uid !== y.uid) throw coded('otherUser');
+        await Y.dropOnline();
+        close();
+        paint(false);
+        U.toast('The online copy is deleted. Your gym is still on this device.');
+      } });
+  }
+  // Members another phone gave the same number at the same moment: told once there's no form open.
+  let renamedWait = [];
+  function renamedNote() {
+    if (!renamedWait.length || U.modalOpen()) return;
+    const list = renamedWait;
+    renamedWait = [];
+    U.modal(list.length === 1 ? 'A member’s number changed' : 'Some members’ numbers changed',
+      '<p class="muted">' + (list.length === 1 ? 'Another phone added a member at the same moment as this one, so this member got a new number. Their app link changed too: send it again' : 'Another phone added members at the same moment as this one, so these members got new numbers. Their app links changed too: send them again') + ' (open the member, then Send app link).</p>' +
+      '<ul class="steps-l">' + list.map((x) => '<li><b>' + esc(x.name) + '</b> is now ' + esc(x.to) + ' (was ' + esc(x.from) + ')</li>').join('') + '</ul>' +
+      '<div class="modal-actions"><button class="btn primary" type="button" data-close>OK</button></div>', null, { focus: false });
+  }
+  // News from another phone: redraw, unless the owner is typing or a form is open (then on the next news).
+  let syncStale = false;
+  function onSync(e) {
+    const d = (e && e.detail) || {};
+    if (!host) return;
+    if (d.renamed && d.renamed.length) renamedWait = renamedWait.concat(d.renamed);
+    if (d.changed) syncStale = true;
+    const a = document.activeElement, typing = !!(a && host.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.id !== 'ciQ' && a.id !== 'memQ');
+    if (syncStale && !U.modalOpen() && !typing) {
+      syncStale = false;
+      if (!S.state.setup || !$('#oMain', host)) { if (S.state.setup || !wiz) draw(); }
+      else if (isUnlocked()) {
+        $$('.o-gym b, .o-top b', host).forEach((b) => { b.textContent = S.state.gym.name; });
+        refresh();
+      }
+    }
+    loginShowStatus();
+    renamedNote();
   }
 
   /* ---------- Enquiries ---------- */
@@ -1933,7 +2327,7 @@
   /* ---------- Settings ---------- */
   function settingsView() {
     const st = S.state, g = st.gym, R = st.rules;
-    const jump = (CB.plan.on() ? [['set-plan', 'Gymzaro plan']] : []).concat([['set-gym', 'Gym'], ['set-pay', 'Payments'], ['set-qr', 'Check-in QR'], ['set-plans', 'Plans'], ['set-addons', 'Extras'], ['set-classes', 'Classes'], ['set-page', 'Gym page'], ['set-trials', 'Free trials'], ['set-rules', 'Reminders'], ['set-refer', 'Referrals'], ['set-msgs', 'Messages'], ['set-pin', 'PIN'], ['set-backup', 'Backup']]);
+    const jump = (CB.plan.on() ? [['set-plan', 'Gymzaro plan']] : []).concat(Q.ready() && !ex() ? [['set-login', 'Owner login']] : []).concat([['set-gym', 'Gym'], ['set-pay', 'Payments'], ['set-qr', 'Check-in QR'], ['set-plans', 'Plans'], ['set-addons', 'Extras'], ['set-classes', 'Classes'], ['set-page', 'Gym page'], ['set-trials', 'Free trials'], ['set-rules', 'Reminders'], ['set-refer', 'Referrals'], ['set-msgs', 'Messages'], ['set-pin', 'PIN'], ['set-backup', 'Backup']]);
     const planRows = S.plans(true).map((p) => setRow(p.name, plural(p.months, 'month') + ' · ' + money(p.price) + (S.saving(p) ? ' · saves ' + money(S.saving(p)) : ''), 'plan', p.id, p.active)).join('');
     const addonRows = st.addons.map((a) => setRow(a.name, S.CATS[a.cat] + ' · ' + money(a.price) + S.UNITS[a.unit], 'addon', a.id, a.active)).join('');
     const classRows = st.classes.slice().sort((a, b) => a.time.localeCompare(b.time) || a.name.localeCompare(b.name)).map((c) => '<button class="set-row btn-row" type="button" data-act="classEdit" data-id="' + c.id + '"><span class="set-main"><b>' + esc(c.name) + '</b><small>' + esc(classLine(c)) + '</small></span>' + icon('chev') + '</button>').join('');
@@ -1941,6 +2335,7 @@
     return head('Settings', 'Your gym, prices and reminders. Members see new prices the next time you send them their link.') +
       '<nav class="chips jump" aria-label="Settings sections">' + jump.map((j) => '<button class="chip" type="button" data-act="jump" data-to="' + j[0] + '">' + j[1] + '</button>').join('') + '</nav>' +
       planCard() +
+      loginCard() +
       setCard('set-gym', 'Gym details', 'Shown to members in their app and in your messages.',
         '<form class="form" id="fGym" novalidate><div class="two"><label class="fld"><span>Gym name</span><input name="name" maxlength="60" value="' + esc(g.name) + '" autocapitalize="words"></label><label class="fld"><span>Area or address</span><input name="area" maxlength="80" value="' + esc(g.area) + '" autocapitalize="words"></label></div>' +
         '<div class="two"><label class="fld"><span>WhatsApp number</span><input name="phone" type="tel" inputmode="tel" maxlength="16" value="' + esc(g.phone) + '" placeholder="e.g. 98765 43210" autocomplete="tel"></label></div>' +
@@ -1979,11 +2374,11 @@
         '<div class="set-list">' + MSG_INFO.filter((x) => x[0] !== 'trial' || R.trials).map((x) => '<button class="set-row btn-row" type="button" data-act="msgEdit" data-k="' + x[0] + '"><span class="set-main"><b>' + x[1] + (st.msgs[x[0]] ? ' <em class="tag active">Edited</em>' : '') + '</b><small>' + esc(S.msg(x[0])) + '</small></span>' + icon('chev') + '</button>').join('') + '</div>') +
       setCard('set-pin', 'PIN lock', st.pin ? 'On. The app asks for the PIN when it’s opened in a new tab or window.' : 'Off. Set a PIN if staff or members can see this device.',
         '<div class="row-btns">' + (st.pin ? btn('pinSet', 'Change PIN', 'lock') + btn('pinOff', 'Turn off', 'x') + btn('lock', 'Lock now', 'lock') : btn('pinSet', 'Set a PIN', 'lock', 'primary')) + '</div>') +
-      setCard('set-backup', 'Backup', 'Everything is saved in this browser on this device. Download a backup every week and keep it somewhere safe, like your email or Google Drive. Restore it to move to a new phone or laptop.',
+      setCard('set-backup', 'Backup', Y.isOn() ? 'Your gym is saved online and on this device. A backup file is an extra copy you keep yourself. Restoring one replaces your gym on this device and online.' : 'Everything is saved in this browser on this device. Download a backup every week and keep it somewhere safe, like your email or Google Drive. Restore it to move to a new phone or laptop.',
         '<p class="muted sm">Last backup: <b>' + (st.backupAt ? dateY(st.backupAt) + ' (' + U.ago(st.backupAt) + ')' : 'never') + '</b>' + (S.storageOk ? '' : ' · <span class="red-t">' + (S.storageWhy === 'full' ? 'This phone’s browser has no more room for Gymzaro, so new changes aren’t saved. Download a backup now.' : 'This browser isn’t saving data. Use a normal window, not a private one.') + '</span>') + '</p>' +
         '<div class="row-btns">' + btn('backup', 'Download backup', 'download', 'primary') + btn('restore', 'Restore from a file', 'upload') + '</div>') +
       appCard() +
-      setCard('set-danger', ex() ? 'Leave the example gym' : 'Start again', ex() ? 'Remove the example gym and set up your own.' : 'Delete every member, payment and setting on this device. Download a backup first if you might need it.',
+      setCard('set-danger', ex() ? 'Leave the example gym' : 'Start again', ex() ? 'Remove the example gym and set up your own.' : Y.isOn() ? 'Delete every member, payment and setting on this device, and sign out. The online copy stays: to delete it too, use Delete online copy above first.' : 'Delete every member, payment and setting on this device. Download a backup first if you might need it.',
         '<div class="row-btns">' + (ex() ? btn('leaveExample', 'Set up my own gym', 'arrow', 'primary') : btn('wipe', 'Delete all data on this device', 'trash', 'danger')) + '</div>') +
       // In a new tab: an installed app on an iPhone has no Back button to come back from another page.
       '<p class="set-legal"><a href="privacy.html" target="_blank" rel="noopener">Privacy policy</a><a href="terms.html" target="_blank" rel="noopener">Terms of use</a></p>';
@@ -2166,9 +2561,11 @@
       // A wrong file is turned away before anything is asked; a right one says what's in it.
       const c = S.checkBackup(text);
       if (!c.ok) { U.toast(c.why, 'warn'); return; }
+      const online = Y.isOn() && !fromWizard;
       const run = () => {
-        const r = S.importData(text);
+        const r = S.importData(text, online);
         if (!r.ok) { U.toast(r.why, 'warn'); return; }
+        if (online) Y.replaceOnline();
         // After "Forgot the PIN?", the backup's PIN (the forgotten one) is left out, or the gym would lock again.
         const noPin = U.pref('pinGone', '') === '1' && !!S.state.pin;
         U.setPref('pinGone', '');
@@ -2178,7 +2575,7 @@
         U.toast('Backup restored: ' + plural(r.members, 'member') + (noPin ? '. The old PIN is off: set a new one in Settings.' : ''));
       };
       if (fromWizard) run();
-      else U.confirm({ title: 'Restore this backup?', text: (c.name ? '<b>' + esc(c.name) + '</b>, ' : '') + plural(c.members, 'member') + (c.saved ? ', saved ' + dateY(c.saved) : '') + '. Everything on this device is replaced by what’s in this file.', ok: 'Restore', danger: true, onOk: run });
+      else U.confirm({ title: 'Restore this backup?', text: (c.name ? '<b>' + esc(c.name) + '</b>, ' : '') + plural(c.members, 'member') + (c.saved ? ', saved ' + dateY(c.saved) : '') + '. ' + (online ? 'Everything on this device, and your gym’s online copy, is replaced by what’s in this file.' : 'Everything on this device is replaced by what’s in this file.'), ok: 'Restore', danger: true, onOk: run });
     });
   }
   // Clears this device's data (the example gym, or everything on "Start again"), so the setup form comes next.
@@ -2211,9 +2608,11 @@
       case 'wizBack': { const f = $('#wizForm', host); if (f && wiz.step === 2) wiz.plans = readPlans(f); wiz.step--; draw(); break; }
       case 'wizExample': S.loadExample(); wiz = null; setUnlocked(true); sec = 'today'; U.setPref('osec', 'today'); draw(); U.toast('This is an example gym. Try anything.'); break;
       case 'wizRestore': restore(true); break;
+      case 'wizSignIn': signInModal(); break;
+      case 'wizSkip': if (wiz) finishSetup(false); break;
       case 'wizAddPlan': { const f = $('#wizForm', host); wiz.plans = readPlans(f).concat([{ name: '', months: 1, price: '' }]); draw(); const ins = $$('.pe-row [name=pn]', host); if (ins.length) ins[ins.length - 1].focus(); break; }
       case 'wizDelPlan': { const f = $('#wizForm', host), i = +b.closest('.pe-row').dataset.i; wiz.plans = readPlans(f).filter((x, k) => k !== i); draw(); break; }
-      case 'forgotPin': U.modal('Forgot the PIN?', '<p class="muted">For your security the PIN can’t be shown or reset. You can delete the data on this device and then restore your latest backup file. The restored gym opens without the old PIN, and you can set a new one in Settings.</p><div class="modal-actions"><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn red" type="button" id="fpGo">Delete data on this device</button></div>',
+      case 'forgotPin': if (Y.isOn()) { pinByLogin(); break; } U.modal('Forgot the PIN?', '<p class="muted">For your security the PIN can’t be shown or reset. You can delete the data on this device and then restore your latest backup file. The restored gym opens without the old PIN, and you can set a new one in Settings.</p><div class="modal-actions"><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn red" type="button" id="fpGo">Delete data on this device</button></div>',
         (card, close) => $('#fpGo', card).addEventListener('click', () => { close(); U.confirm({ title: 'Delete all data on this device?', text: 'This can’t be undone. You can restore a backup file afterwards.', ok: 'Delete everything', danger: true, onOk: () => { U.setPref('pinGone', '1'); startOver(); } }); }), { focus: false }); break;
       case 'lock': setUnlocked(false); draw(); break;
       // navigation
@@ -2278,7 +2677,18 @@
       case 'pageWa': U.msgModal({ title: 'Share your gym’s page', text: S.state.gym.name + (S.state.gym.area ? ', ' + S.state.gym.area : '') + ': plans, prices' + (trialsOn() ? ', timings and a free trial' : ' and timings') + '. Have a look: ' + S.pageLink(), note: 'Opens WhatsApp. Choose a chat, a group or your status.' }); break;
       case 'pagePoster': posterModal(); break;
       case 'qrPoster': qrPosterModal(); break;
-      case 'qrOn': qrOnModal(); break;
+      case 'qrOn': qrTurnOn(); break;
+      // owner login
+      case 'loginMake': loginMake(); break;
+      case 'loginHave': loginHave(); break;
+      case 'loginOn': loginOn(); break;
+      case 'loginIn': loginIn(); break;
+      case 'loginOut': loginOut(); break;
+      case 'loginDrop': loginDrop(); break;
+      case 'loginNow': Y.flush().then((all) => { loginShowStatus(); U.toast(all ? 'Everything is saved online.' : syncErrText(Y.info().code || 'offline'), all ? 'ok' : 'warn'); }); loginShowStatus(); break;
+      case 'loginAgain': Y.restart().then(() => paint(false), (x) => { U.toast(syncErrText(x.code), 'warn'); paint(false); }); break;
+      case 'loginStop': U.confirm({ title: 'Stop saving online?', text: 'This device keeps everything, but stops saving online. You can make a login again later.', ok: 'Stop', onOk: () => { Y.forget(); paint(false); } }); break;
+      case 'loginLater': U.setPref('loginLater', String(Date.now() + 7 * 864e5)); refresh(); U.toast('OK. You can do it any time in Settings → Owner login.'); break;
       case 'qrNow': qrSync(true); break;
       case 'qrNew': U.confirm({ title: 'Make a new QR code?', text: 'The QR you printed stops working, so print the new poster and put it up in place of the old one. Do this if someone is checking in from outside the gym with a photo of your QR.', ok: 'Make a new QR', onOk: () => { S.newQrKey(); qrSync(); paint(false); qrPosterModal(); } }); break;
       case 'qrOut': U.confirm({ title: 'Sign out on this phone?', text: 'Members can still check in with the QR. Their check-ins wait online until you sign in again, on this phone or another one.', ok: 'Sign out', onOk: () => { Q.signOut(); qrErr = null; paint(false); U.toast('Signed out of Gymzaro online'); } }); break;
@@ -2310,7 +2720,13 @@
       case 'planCheck': CB.plan.check(); break;
       case 'planBill': CB.plan.bill(+b.dataset.i || 0); break;
       case 'restore': restore(false); break;
-      case 'wipe': U.confirm({ title: 'Delete all data on this device?', text: 'Every member, payment, enquiry and setting is removed. This can’t be undone. Download a backup first if you might need it.', ok: 'Delete everything', danger: true, onOk: startOver }); break;
+      case 'wipe':
+        if (Y.isOn()) {
+          U.confirm({ title: 'Delete all data on this device?', text: 'Every member, payment, enquiry and setting is removed from this device, and it signs out. Your gym stays saved online, and comes back when you sign in again.', ok: 'Delete and sign out', danger: true,
+            onOk: leaveDevice });
+          break;
+        }
+        U.confirm({ title: 'Delete all data on this device?', text: 'Every member, payment, enquiry and setting is removed. This can’t be undone. Download a backup first if you might need it.', ok: 'Delete everything', danger: true, onOk: startOver }); break;
       case 'leaveExample': U.confirm({ title: 'Leave the example gym?', text: 'The example members and payments are removed, and you can set up your own gym.', ok: 'Set up my own gym', onOk: startOver }); break;
     }
   }
@@ -2447,7 +2863,12 @@
     window.addEventListener('gymzaro-saved', onSaved);
     qrStart();
     const offPlan = CB.plan.start(planChanged);
-    return () => { off(); qrStop(); offPlan(); document.removeEventListener('gymzaro-installable', onInstall); window.removeEventListener('gymzaro-saved', onSaved); host = null; };
+    document.addEventListener('gymzaro-sync', onSync);
+    // Changes from another phone that came while a popup was open are shown when it closes.
+    const onModalClosed = () => { if (syncStale || renamedWait.length) onSync(null); };
+    document.addEventListener('gymzaro-modal-closed', onModalClosed);
+    const offSync = Y.start();
+    return () => { off(); qrStop(); offPlan(); offSync(); document.removeEventListener('gymzaro-sync', onSync); document.removeEventListener('gymzaro-modal-closed', onModalClosed); document.removeEventListener('gymzaro-installable', onInstall); window.removeEventListener('gymzaro-saved', onSaved); host = null; };
   }
 
   CB.owner = { render, queueCheckin, leaveExample };

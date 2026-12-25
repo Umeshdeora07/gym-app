@@ -123,9 +123,10 @@ Gymzaro is online at `https://gymzaro.netlify.app` (see "Put it online").
 - Member links, installing the app and opening it without internet.
 - The gym's check-in QR and poster, and checking in at the desk with the member's pass.
 - Members checking themselves in with the gym's QR, once Gymzaro online is set up (below). It was tested end to end with a stand-in for Firebase and a test camera; try it with your own Firebase project before the gym uses it.
+- **Owner login**: the gym's data saved online with the owner's email and password, and shared by the owner's phone, the desk phone and a laptop (see "Owner login" below). It was tested with a stand-in for Firebase; it needs the rules from 25 December 2026 published (below).
 
 **Limits of this version (no server yet):**
-- **Data lives in one browser on one device.** The gym's data is saved in the browser of the phone or laptop that set it up. Another device won't see it. Download a backup every week (Settings → Backup; Today reminds the owner when a week has passed) and send it to email or Google Drive; restore it to move to a new device.
+- **Without an owner login, data lives in one browser on one device.** The gym's data is saved in the browser of the phone or laptop that set it up. Another device won't see it. Download a backup every week (Settings → Backup; Today reminds the owner when a week has passed) and send it to email or Google Drive; restore it to move to a new device. With an owner login, a copy is kept online and every device signed in with it shares the gym.
 - **On an iPhone, the app on the Home Screen keeps its own data, separate from Safari.** So the gym app tells iPhone owners to add Gymzaro to the Home Screen before setting up, or to move their gym there with a backup. (Safari can also clear a website's data that isn't opened for a while; the Home Screen app is safer.) The member app doesn't offer the Home Screen on an iPhone, because the app there would open without the member's pass: iPhone members open their app from the gym's WhatsApp link.
 - **A browser keeps about 5 million characters for a website.** A gym with 300 members uses roughly 1 million a year (mostly check-ins and payments), so a big gym reaches the limit after about 4 years. The gym app shows a warning at the top when its data gets near the limit, and a red one if a change couldn't be saved, both with a Download backup button. Before that happens, old visits need to be cleared out, or the data moved to an online database.
 - **A member's link and the gym page are snapshots.** They show the plan dates, prices and classes from when they were sent. After a renewal or a change, send the link again (the profile has a "Send app link" button).
@@ -137,7 +138,7 @@ Gymzaro is online at `https://gymzaro.netlify.app` (see "Put it online").
 - **Gyms pay Gymzaro by UPI, and you confirm it by hand.** There is no AutoPay yet: a gym pays when the app reminds it, and you check the money arrived (see "Get paid by gyms").
 
 These need an online database and server, so they are not built yet:
-- **Live sync** between the owner's phone, the desk and members.
+- **Members' apps updating by themselves.** A member's app shows what was in their link; after a renewal, the gym sends the link again.
 - **Automatic WhatsApp reminders** (the WhatsApp Business API).
 - **Payments that confirm themselves**, and UPI AutoPay for the Gymzaro plan (for example Razorpay).
 - **Busy hours**: when the gym is most crowded, shown to members.
@@ -169,9 +170,27 @@ Gymzaro online is a free Firebase project that carries members' QR check-ins to 
    These two values are safe to put in the website: they only say which project to use. Never put a service account key or a password there.
 6. Put the website online (below). In the gym app, open **Settings → Check-in QR → Turn on QR check-in**, make the gym's account, and print the poster.
 
-**How each gym's data stays separate.** All gyms share one Firebase project, but each gym's check-ins are kept under its own QR ID. The rules in `firestore.rules` let only the account that turned on that gym's QR read its check-ins. A check-in is accepted only with the gym's current QR key and the member's own secret code from their app link, so a photo of the poster alone can't check anyone in, and a deleted member can't check in. Members don't need an account. The gym's phone deletes each check-in from Firebase once it has it; the gym's other data (members, payments, money) stays on the gym's own device as before.
+**How each gym's data stays separate.** All gyms share one Firebase project, but each gym's check-ins are kept under its own QR ID. The rules in `firestore.rules` let only the account that turned on that gym's QR read its check-ins. A check-in is accepted only with the gym's current QR key and the member's own secret code from their app link, so a photo of the poster alone can't check anyone in, and a deleted member can't check in. Members don't need an account. The gym's phone deletes each check-in from Firebase once it has it. Without an owner login, the gym's other data (members, payments, money) stays on the gym's own device; with one, it's kept under the owner's account (see "Owner login").
 
 **Cost.** Firebase's free plan (Spark) has no time limit and needs no card. Every day it gives 50,000 reads, 20,000 writes and 20,000 deletes, and it starts again at midnight US Pacific time (about 1 pm in India). A gym phone or computer with Gymzaro open on screen looks for check-ins once a minute, which uses about 2 reads (one for the look, one for the rules that check it is the gym's own account); each check-in uses about 4 reads, 1 write and 1 delete. So the free plan is enough for roughly 20 gyms that keep Gymzaro on screen 16 hours a day, and more where owners only open it now and then. If a day's free reads run out, QR check-ins stop until the free amounts start again; members can still show their pass at the desk. To keep that from happening, switch to the pay-as-you-go plan (Blaze) before you reach that many gyms: the same free amounts stay, and only the extra is billed each month, about US$0.03 per 100,000 reads. For 100 gyms that comes to roughly ₹200 a month.
+
+## Owner login (the gym's data online)
+
+With an owner login, a gym's data (members, visits, payments, enquiries, expenses, plans, classes, messages and settings) is also kept in Gymzaro online, under the owner's account. If a phone is lost or reset, the owner signs in on a new one and everything comes back. The owner's phone, the desk phone and a laptop can all sign in with the same login and share one gym.
+
+- **Making it.** A new gym makes it in the last setup step (email and password), or skips it. An existing gym makes it in **Settings → Owner login** (Today also suggests it). A gym with QR check-in on uses its QR check-in account, so there's one login for both. Nothing is sent online until the owner makes or turns on a login.
+- **Another device.** On the first setup screen, tap **Already use Gymzaro? Sign in**. If that device already has a gym and the login has one online too, the owner chooses which to keep; a backup of the device's gym is downloaded first.
+- **How it stays in step.** Each change is saved on the device first, then sent online a few seconds later. Every device looks for changes from the others every minute while another device is busy, every 4 minutes otherwise, and whenever Gymzaro is opened. Without internet, changes wait and go online when it's back. If two devices change the same member at the same time, the later change wins; check-ins from both are kept; a change wins over a deletion. If two devices add a member at the same moment, both are kept, and one gets the next member number; the owner is told to send that member their app link again.
+- **Each device keeps its own** PIN, backup dates and Gymzaro plan reminders.
+- **Forgot the PIN?** With a login, the owner signs in with it and the PIN is turned off.
+- **Signing out** of a device removes the gym from it (it stays online). **Delete online copy** deletes it from Gymzaro online after the password; every device keeps its own data.
+- **Restoring a backup** on a device with a login replaces the online copy too.
+
+**Its rules.** The owner login needs the `owners/` part of `firestore.rules` (added 25 December 2026). Publish the rules again after this update, with the Cloud Shell line in "Turn on Gymzaro online" step 4. Until then, saving online is refused, and the app says so; everything keeps working on the device.
+
+**How it's kept.** `owners/{account}` lists the gym's parts; each part (`owners/{account}/parts/…`) holds up to 50 members, a month of check-ins for 100 members, up to 500 payments of a month, 200 enquiries or a year of expenses. A change sends only the parts it touched, so a check-in sends one small part. Only the account itself can read or change them; nobody can list them. A device only saves when it has seen the latest online copy, so two devices never overwrite each other. The code is in `js/sync.js`.
+
+**Cost.** A device with Gymzaro open looks for changes about 15 to 60 times an hour (1 read each), and each change costs about 2 writes. With QR check-in as well, the free plan is enough for roughly 20 to 40 busy gyms; switch to the pay-as-you-go plan (Blaze) before that, as in "Turn on Gymzaro online".
 
 ## Get paid by gyms (the Gymzaro plan)
 
@@ -202,7 +221,7 @@ The example gym is never charged. The plan needs Gymzaro online (above).
 
 **The admin page** (`admin.html`) shows how many gyms are paying (and up to how much a month), on free trial, ending in 2 days or closed. **Payments to check** lists each "I've paid", with the amount, months, UPI reference and when it was sent (an amount that doesn't match the months, deals included, shows what was expected): press **Confirm** or **Not received**. **Gyms** lists every gym, with search and filters. Tap one to add 1 month or 7 days, set the paid-until date, send a WhatsApp reminder, copy its plan code or remove it.
 
-**What's kept online for each gym**: its name, area and WhatsApp number, how many members it has, when its plan began and until when it has paid, under a long random plan code only its phone knows. Members' details never leave the gym's phone. Each gym's app asks for news about every 6 hours, so the plan adds only a few reads a day to Firebase.
+**What's kept online for each gym**: its name, area and WhatsApp number, how many members it has, when its plan began and until when it has paid, under a long random plan code only its devices know. The plan itself never holds members' details. Each gym's app asks for news about every 6 hours, so the plan adds only a few reads a day to Firebase.
 
 **Who gets the money.** Every payment goes straight from the gym's UPI app to your UPI ID, the same as any UPI payment. Nothing passes through Gymzaro's code, Netlify or Firebase, and there are no fees.
 
@@ -210,7 +229,7 @@ The example gym is never charged. The plan needs Gymzaro online (above).
 
 ## Your support email
 
-The website shows Gymzaro's support email, **gymzora@gmail.com**, so gym owners can write to you: in the footer under **Help**, and as the last question, **How do I get help?** Tapping it opens their email app with the subject "Gymzaro help". It's on the website only; the gym app and members' apps don't show it.
+The website shows Gymzaro's support email, **gymzaro@gmail.com**, so gym owners can write to you: in the footer under **Help**, and as the last question, **How do I get help?** Tapping it opens their email app with the subject "Gymzaro help". It's on the website only; the gym app and members' apps don't show it.
 
 To change it, edit `support` in `js/config.js`. Anyone can see it, so use an email meant for the business. Write `email: ''` to hide it. Then change `VERSION` in `sw.js` so the website publishes. The privacy policy and terms (below) show the same email: change the email written in `privacy.html` and `terms.html` too, for anyone who opens them without JavaScript.
 
@@ -225,7 +244,7 @@ To change it, edit `support` in `js/config.js`. Anyone can see it, so use an ema
 
 ## Later
 
-- **Live sync** of all the gym's data between the owner's phone, the desk and members.
+- **Live updates in members' apps**, so a renewal shows without sending the link again.
 - A domain of your own, like `gymzaro.in` or `gymzaro.com` (about ₹500–2,000 a year), added to the site on Netlify (see "Put it online").
 - **Razorpay** for automatic payment confirmation, UPI AutoPay renewals, and UPI AutoPay for the Gymzaro plan.
 - **WhatsApp Business API** for automatic reminders.
@@ -294,6 +313,7 @@ js/page.js              the gym's own page
 js/main.js              opens the right part for the address (#home, #owner, #member, #pass=…, #in=…, #ci=…, #gym=…, #start)
 js/config.js            the two Firebase values for Gymzaro online (filled in for the gymzaro project), and Gymzaro's own price, free days, UPI ID and WhatsApp (billing)
 js/cloud.js             talks to Gymzaro online: the gym's account, members' codes, check-ins and Gymzaro plans
+js/sync.js              owner login: keeps the gym's data online and in step on every device signed in
 js/plan.js              the gym's Gymzaro plan: free days, reminders, Pay, I've paid, bills, and closing when it ends unpaid
 js/bill.js              bills as PDF files: a gym's receipt for a member, and Gymzaro's receipt for a gym (drawn, then shared or downloaded)
 admin.html, js/admin.js the admin page for Gymzaro's owner: payments to check and every gym's plan

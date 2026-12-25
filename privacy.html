@@ -20,24 +20,25 @@
 
 <main class="lg-in lg-doc">
   <h1>Privacy policy</h1>
-  <p class="lg-date">Last updated: 12 December 2026</p>
+  <p class="lg-date">Last updated: 25 December 2026</p>
   <p class="lg-lead">Gymzaro is gym software for India. This page explains, in plain words, what Gymzaro keeps, where it keeps it, and what you can do about it. It covers the Gymzaro website, the gym app, the member app and each gym’s page.</p>
 
   <div class="lg-box">
     <h2>The short version</h2>
     <ul>
-      <li>A gym’s data (its members, payments, visits and enquiries) is saved on the gym’s own phone or laptop, not on our servers.</li>
-      <li>Gymzaro online keeps only what QR check-in and the gym’s Gymzaro plan need. Members’ names and phone numbers never go online.</li>
+      <li>A gym’s data (its members, payments, visits and enquiries) is saved on the gym’s own phone or laptop.</li>
+      <li>If the gym makes an owner login, a copy is also kept in Gymzaro online, so nothing is lost with a phone. Only that login can open it.</li>
+      <li>Without an owner login, Gymzaro online keeps only what QR check-in and the gym’s Gymzaro plan need, and members’ names and phone numbers never go online.</li>
       <li>We don’t sell data, show ads, or use tracking or analytics tools.</li>
       <li>Payments go straight from the payer’s UPI app to the person being paid. We never see UPI PINs, cards or bank logins.</li>
     </ul>
   </div>
 
   <h2>Who we are</h2>
-  <p>Gymzaro (“we”) makes the Gymzaro website and apps, in India. For any question about this policy or your data, email <a data-mail="Gymzaro privacy" href="mailto:gymzora@gmail.com?subject=Gymzaro%20privacy">gymzora@gmail.com</a>.</p>
+  <p>Gymzaro (“we”) makes the Gymzaro website and apps, in India. For any question about this policy or your data, email <a data-mail="Gymzaro privacy" href="mailto:gymzaro@gmail.com?subject=Gymzaro%20privacy">gymzaro@gmail.com</a>.</p>
 
   <h2>Data saved on the gym’s phone or laptop</h2>
-  <p>Everything a gym adds in the gym app is saved in the browser of the device it uses: members’ names, phone numbers, birthdays, plans, payments, visits, notes and training, and also enquiries, expenses, messages and settings. It stays on that device, and we can’t see it.</p>
+  <p>Everything a gym adds in the gym app is saved in the browser of the device it uses: members’ names, phone numbers, birthdays, plans, payments, visits, notes and training, and also enquiries, expenses, messages and settings. Without an owner login, it stays on that device, and we can’t see it. With an owner login, a copy also goes online (see below).</p>
   <p>The gym decides what to add, and is responsible for it. Backup files the gym downloads are saved wherever the gym keeps them. The gym can lock the app with a PIN.</p>
 
   <h2>Data saved on a member’s phone</h2>
@@ -46,9 +47,15 @@
 
   <h2>What goes online</h2>
   <p>Gymzaro online is a database run for us by Google Firebase. It keeps only the following.</p>
+  <p><b>With an owner login, if the gym makes one:</b></p>
+  <ul>
+    <li>the login’s email address (Firebase handles its password, and we never see it);</li>
+    <li>a copy of everything in the gym app, listed above, so the gym can sign in on another phone or laptop and use the same gym there, or get it back if a device is lost. The app’s PIN and the gym’s backup files stay on each device.</li>
+  </ul>
+  <p>Only the gym’s own login can read or change this copy. As the people who run Gymzaro online, we could reach it with Google’s tools, but we don’t look at it, except to fix a problem the gym asks us about, or when the law requires it.</p>
   <p><b>For QR check-in, if the gym turns it on:</b></p>
   <ul>
-    <li>the email address the gym chooses for QR check-in (Firebase handles its password, and we never see it);</li>
+    <li>the email address the gym uses for QR check-in, which is its owner login if it has one (Firebase handles its password, and we never see it);</li>
     <li>the gym’s name and the code in its check-in QR;</li>
     <li>a random code for each member, with no name or phone number;</li>
     <li>each check-in (the member’s code and the date), only until the gym’s phone collects it.</li>
@@ -60,7 +67,7 @@
     <li>each “I’ve paid” note: the amount, the number of months and the UPI reference number the gym types;</li>
     <li>Gymzaro’s bills to the gym.</li>
   </ul>
-  <p>Plan records are kept under a long random plan code that only the gym’s phone knows. Google may store this data in India or in other countries.</p>
+  <p>Plan records are kept under a long random plan code that only the gym’s devices know. Google may store the data in Gymzaro online in India or in other countries.</p>
 
   <h2>Other services Gymzaro uses</h2>
   <ul>
@@ -79,15 +86,16 @@
 
   <h2>How long data is kept</h2>
   <ul>
-    <li><b>On a device:</b> until the gym or member deletes it. Settings → Start again deletes everything on that device, and so does clearing the browser’s data.</li>
+    <li><b>On a device:</b> until the gym or member deletes it. Settings → Start again deletes everything on that device, and so does clearing the browser’s data. Signing out of the owner login removes the gym from that device.</li>
+    <li><b>The online copy (with an owner login):</b> until the gym deletes it in Settings → Owner login → Delete online copy, or asks us to.</li>
     <li><b>Check-ins:</b> deleted from Gymzaro online as soon as the gym’s phone collects them.</li>
     <li><b>Plan records and bills:</b> while the gym uses Gymzaro. When a gym stops, it can ask us to delete them. We keep payment records only as long as the law requires.</li>
   </ul>
 
   <h2>Your choices and rights</h2>
   <ul>
-    <li><b>Gyms</b> can see, change and delete everything in the gym app, download it all as a backup, and stop QR check-in on a device with Sign out. To delete your gym’s records in Gymzaro online, email us.</li>
-    <li><b>Members:</b> your gym keeps your details, so ask your gym to show, correct or delete them. To remove what you added in your app, clear the browser’s data for Gymzaro on your phone.</li>
+    <li><b>Gyms</b> can see, change and delete everything in the gym app, download it all as a backup, and delete the online copy in Settings → Owner login. To delete your login itself, or your gym’s other records in Gymzaro online, email us.</li>
+    <li><b>Members:</b> your gym keeps your details (on its devices, and online if it has an owner login), so ask your gym to show, correct or delete them. To remove what you added in your app, clear the browser’s data for Gymzaro on your phone.</li>
     <li><b>Anyone</b> can email us to ask what we hold about them, to correct it, or to delete it.</li>
   </ul>
 
@@ -95,13 +103,13 @@
   <p>Gymzaro is made for gyms and their adult members. Before adding a member under 18, a gym should get a parent’s or guardian’s permission.</p>
 
   <h2>Keeping data safe</h2>
-  <p>The website uses HTTPS. In Gymzaro online, each gym can read only its own check-ins, a check-in needs both the gym’s QR code and the member’s own code, and a plan record can be opened only with its long random code. No system is completely safe, so keep your phone locked, use the PIN, and keep backups somewhere safe.</p>
+  <p>The website uses HTTPS. In Gymzaro online, a gym’s data can be read only with its owner login, each gym can read only its own check-ins, a check-in needs both the gym’s QR code and the member’s own code, and a plan record can be opened only with its long random code. No system is completely safe, so use a password you don’t use anywhere else, keep your phone locked, and use the PIN.</p>
 
   <h2>Changes to this policy</h2>
   <p>When this policy changes, we’ll update this page and the date at the top.</p>
 
   <h2>Contact</h2>
-  <p>Email <a data-mail="Gymzaro privacy" href="mailto:gymzora@gmail.com?subject=Gymzaro%20privacy">gymzora@gmail.com</a> about anything on this page. See also our <a href="terms.html">Terms of use</a>.</p>
+  <p>Email <a data-mail="Gymzaro privacy" href="mailto:gymzaro@gmail.com?subject=Gymzaro%20privacy">gymzaro@gmail.com</a> about anything on this page. See also our <a href="terms.html">Terms of use</a>.</p>
 </main>
 
 <footer class="lg-foot"><div class="lg-in">

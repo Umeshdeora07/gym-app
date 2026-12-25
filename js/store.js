@@ -1,7 +1,7 @@
 /* Gymzaro — the gym's data, kept on this device.
    Gym details, plans and prices, members, check-ins, payments and enquiries are saved in this
    browser's storage. Settings → Backup writes them to a file that can be restored on another device.
-   One shared copy for several devices needs an online database: see README, "Going live". */
+   With owner login, js/sync.js also keeps a copy online that several phones and laptops share. */
 (function () {
   'use strict';
   const CB = (window.CB = window.CB || {});
@@ -999,13 +999,31 @@
     try { const o = JSON.parse(localStorage.getItem(PLAN_KEY)); return o && typeof o === 'object' && goodCode(o.code, 20) ? o : null; } catch (e) { return null; }
   }
   function planPut(o) {
-    try { if (o) localStorage.setItem(PLAN_KEY, JSON.stringify(o)); else localStorage.removeItem(PLAN_KEY); return true; } catch (e) { return false; }
+    let ok = true;
+    try { if (o) localStorage.setItem(PLAN_KEY, JSON.stringify(o)); else localStorage.removeItem(PLAN_KEY); } catch (e) { ok = false; }
+    // Owner login keeps part of the plan online too (js/sync.js), so it hears of the change.
+    try { window.dispatchEvent(new Event('gymzaro-saved')); } catch (e) { /* ignore */ }
+    return ok;
   }
+
+  /* ---------- owner login (js/sync.js) ----------
+     S.sync is this phone's note of the gym's online copy. It's saved with the data, in the same write, so the two
+     always match; it's left out of backups. sync.js changes the data only through syncApply. */
+  function syncApply(fn) {
+    fn(S);
+    madeCodes = false;
+    S = upgrade(S);
+    save();
+  }
+  function syncSet(o) { if (o) S.sync = o; else delete S.sync; save(); }
+  const syncSave = () => save();
 
   /* ---------- backup ---------- */
   function markBackup() { S.backupAt = Date.now(); save(); }
   function exportData() {
-    const o = { app: 'Gymzaro', saved: new Date().toISOString(), data: S };
+    const data = Object.assign({}, S);
+    delete data.sync;
+    const o = { app: 'Gymzaro', saved: new Date().toISOString(), data };
     const plan = S.example ? null : planGet();
     if (plan) o.plan = plan;
     return JSON.stringify(o);
@@ -1019,12 +1037,16 @@
     const t = Date.parse(o.saved || '');
     return { ok: true, name: String(s.gym.name || '').trim(), members: s.members.length, saved: isNaN(t) ? null : t };
   }
-  function importData(text) {
+  /* With owner login on, keepSync keeps this phone's note of the online copy, so the restored data then replaces
+     the online copy as well (only what differs is sent). */
+  function importData(text, keepSync) {
     let o;
     try { o = JSON.parse(text); } catch (e) { return { ok: false, why: 'This file isn’t a Gymzaro backup.' }; }
     const s = o && o.data ? o.data : o;
     if (!looksLikeState(s)) return { ok: false, why: 'This file isn’t a Gymzaro backup.' };
+    const sy = S.sync;
     S = upgrade(s);
+    if (keepSync && sy) S.sync = sy; else delete S.sync;
     S.setup = true;
     // The file is itself a backup, so its date is this gym's last backup.
     const at = Date.parse((o && o.saved) || '');
@@ -1546,6 +1568,7 @@
     setup, saveGym, savePlan, deletePlan, setPlanActive, saveAddon, deleteAddon, setAddonActive, saveRules, saveMsg, setPin,
     cleanBody, setBody, setLeadBody,
     exportData, markBackup, checkBackup, importData, wipe, planGet, planPut, example, loadExample, examplePass, examplePage, subscribe,
+    syncApply, syncSet, syncSave,
     passData, passLink, pageData, pageLink, encode, decode, decodePage, checkinUrl, upiLink, fill, appUrl, savePay, payWays, cleanPay, IFSC_RE, payQrInfo, payQrText,
     ciLink, parseCi, qrOn, qrOff, newQrKey, qrUploads, qrUploaded, qrDeleted, qrSynced, qrCheckins, rand, dayKey,
     sod, addDays, addMonths, endFor, diffDays, iso, fromIso, digits, waNum, validPhone, int,

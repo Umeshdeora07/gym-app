@@ -3,7 +3,8 @@ rules_version = '2';
 // Gymzaro online: who may read or write what.
 // Publish it with tools/publish-rules.py (see the README), or paste it into Firebase console → Firestore Database →
 // Rules and press Publish. Each gym can only see its own data, and a member can only add a check-in for themselves,
-// with the key from the gym's QR and the secret code from their own app link.
+// with the key from the gym's QR and the secret code from their own app link. With owner login, a gym's data is
+// kept under its owner's account, and only that account can read it.
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
@@ -49,6 +50,33 @@ service cloud.firestore {
         && request.resource.data.mo is int && request.resource.data.mo >= 1 && request.resource.data.mo <= 24
         && text(request.resource.data.ref, 0, 30) && text(request.resource.data.n, 0, 60)
         && request.resource.data.t == request.time;
+    }
+
+    // Owner login: the gym's own data (members, payments and the rest), kept online for the gym owner's account.
+    // Only that account can read, change or delete it. The gym's app keeps a list of its parts in owners/{uid}, and
+    // the parts themselves (each under 1 MB) in owners/{uid}/parts/{part}. Nobody can list them.
+    function me(uid) { return signedIn() && request.auth.uid == uid; }
+    match /owners/{uid} {
+      allow get, delete: if me(uid);
+      allow create, update: if me(uid)
+        && request.resource.data.keys().hasOnly(['n', 'parts', 't', 'dev', 'v', 'gym', 'mem'])
+        && request.resource.data.keys().hasAll(['n', 'parts', 't', 'dev', 'v', 'gym', 'mem'])
+        && request.resource.data.n is int && request.resource.data.n >= 1
+        && text(request.resource.data.parts, 2, 200000)
+        && request.resource.data.t == request.time
+        && text(request.resource.data.dev, 1, 40)
+        && request.resource.data.v is int
+        && text(request.resource.data.gym, 0, 60)
+        && request.resource.data.mem is int && request.resource.data.mem >= 0;
+
+      match /parts/{pid} {
+        allow get, delete: if me(uid);
+        allow create, update: if me(uid) && pid.matches('^[gmvpex][0-9]{0,8}$')
+          && request.resource.data.keys().hasOnly(['d', 'h'])
+          && request.resource.data.keys().hasAll(['d', 'h'])
+          && text(request.resource.data.d, 2, 1000000)
+          && text(request.resource.data.h, 1, 20);
+      }
     }
 
     match /gyms/{gid} {
