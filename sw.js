@@ -6,7 +6,7 @@
    keeps using the version it has. (netlify.toml publishes the website only when this file changes.)
    The gym's data never passes through here: it's kept in the browser's own storage, and Gymzaro online
    (QR check-ins, and the gym's data with an owner login) is always asked directly. */
-const VERSION = 'gymzaro-v17';
+const VERSION = 'gymzaro-v18';
 const CACHE = VERSION;
 const FILES = ['./index.html', './css/style.css', './js/vendor/qrcode.js', './js/vendor/jsQR.js', './js/store.js', './js/ui.js', './js/config.js',
   './js/bill.js', './js/cloud.js', './js/sync.js', './js/scan.js', './js/goal.js', './js/train.js', './js/home.js', './js/plan.js', './js/owner.js', './js/member.js', './js/page.js', './js/main.js',

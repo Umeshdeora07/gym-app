@@ -48,6 +48,8 @@
   // for a plan it had no way to pay. It's asked again every few hours, and comes on once the rules are there.
   const refused = () => { const p = S.planGet(); return !!(p && p.denied); };
   const on = () => can() && !refused();
+  // The gym is saved online with an owner login (js/sync.js, which the admin page doesn't load).
+  const savedOnline = () => { const i = CB.sync && CB.sync.info ? CB.sync.info() : null; return !!i && !['none', 'off', 'gone'].includes(i.st); };
 
   /* ---------- the plan on this phone ----------
      { code, start: when it began on this phone, made: when Gymzaro online first had it (its clock), paid: paid until,
@@ -252,8 +254,9 @@
       (p.bills.length ? '<h4 class="pf-h">Your bills</h4><div class="bill-list">' + p.bills.slice(0, 12).map((b, i) => '<button class="bill-row" type="button" data-act="planBill" data-i="' + i + '"><span><b>' + esc(b.no) + ' · ' + money(b.amt) + '</b><small>' + plural(b.mo, 'month') + ' · paid ' + dateY(b.pt || b.t) + '</small></span><em>' + icon('download') + ' PDF</em></button>').join('') + '</div>' : '') +
       '<p class="fine">Pay by UPI, then press “I’ve paid”. We check that the money arrived and confirm it, usually within a day. ' +
         'We remind you ' + plural(remindDays(), 'day') + ' before your plan ends. If it isn’t renewed by then, Gymzaro closes until it’s paid. Your data always stays safe on this device.</p>' +
-      '<p class="fine">To run your plan, Gymzaro keeps your gym’s name, area, WhatsApp number and how many members you have online. Your members’ details never leave this device. ' +
-        'Using Gymzaro on another phone or laptop too? Restore a backup there, and it uses this same plan.</p>';
+      '<p class="fine">To run your plan, Gymzaro keeps your gym’s name, area, WhatsApp number and how many members you have online. ' +
+        (savedOnline() ? 'With your owner login, your gym’s data is kept online too, and only your login can open it. Using Gymzaro on another phone or laptop too? Sign in there with your owner login, and it uses this same plan.'
+          : 'Your members’ details never leave this device. Using Gymzaro on another phone or laptop too? Restore a backup there, and it uses this same plan.') + '</p>';
     return { sub, body };
   }
 
