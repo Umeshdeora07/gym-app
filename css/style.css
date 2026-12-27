@@ -1021,6 +1021,8 @@ button.tile:hover { border-color: var(--line2); transform: translateY(-2px); }
 .pg-plan small { color: var(--dim); font-size: 13px; }
 .pg-plan strong { margin-top: 12px; font-family: var(--fd); font-stretch: 75%; font-weight: 800; font-size: 38px; line-height: 1; font-variant-numeric: tabular-nums; }
 .pg-plan em { margin-top: 6px; color: var(--mute); font-size: 13px; font-style: normal; }
+/* A price of ₹1,00,000 or more is set smaller, so it fits a half-width card on a phone. */
+.pg-plan strong.long { font-size: 30px; }
 .pg-plan.best { border-color: var(--lime); background: linear-gradient(160deg, rgba(212, 255, 58, .13), var(--card) 60%); }
 .pg-plan.best strong { color: var(--lime); }
 .pg-tag { position: absolute; top: -11px; right: 14px; padding: 3px 10px; border-radius: 999px; background: var(--lime); color: var(--lime-ink); font-size: 12px; font-weight: 700; }

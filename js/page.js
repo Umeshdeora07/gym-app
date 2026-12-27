@@ -63,7 +63,7 @@
     return '<section class="pg-sec"><h2>Plans and prices</h2><div class="pg-plans">' + d.p.map((p) => {
       const save = base && p[1] > 1 ? Math.max(0, base * p[1] - p[2]) : 0;
       return '<div class="pg-plan' + (p === best ? ' best' : '') + '">' + (p === best ? '<span class="pg-tag">Best value</span>' : '') +
-        '<b>' + esc(p[0]) + '</b><small>' + plural(p[1], 'month') + '</small><strong>' + money(p[2]) + '</strong>' +
+        '<b>' + esc(p[0]) + '</b><small>' + plural(p[1], 'month') + '</small><strong' + (money(p[2]).length > 7 ? ' class="long"' : '') + '>' + money(p[2]) + '</strong>' +
         (p[1] > 1 ? '<em>' + money(Math.round(per(p))) + ' a month' + (save ? ' · save ' + money(save) : '') + '</em>' : '<em>Pay month by month</em>') + '</div>';
     }).join('') + '</div></section>';
   }
