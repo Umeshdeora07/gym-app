@@ -16,8 +16,9 @@
   // In a preview nothing is saved on the phone: workouts and the rest are kept here until it closes.
   let mem = null, memPics = null;
   // The gym's check-in QR, scanned with the phone's own camera app (#ci=…): pendingCi waits for the app to
-  // open; ciOpen is the one it opened with.
-  let pendingCi = '', ciOpen = '';
+  // open; ciOpen is the one it opened with. pendingPass and passOpen: the same for a member's pass (#in=…)
+  // opened on a phone without a gym.
+  let pendingCi = '', ciOpen = '', pendingPass = false, passOpen = false;
 
   const readMe = () => { try { return JSON.parse(localStorage.getItem(ME_KEY)) || {}; } catch (e) { return {}; } };
   const writeMe = (o) => { try { localStorage.setItem(ME_KEY, JSON.stringify(o)); return true; } catch (e) { return false; } };
@@ -111,12 +112,32 @@
     if (window.matchMedia('(max-width: 560px)').matches) window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
+  const emptyView = (ic, title, body, acts) => '<div class="m-empty"><span class="m-empty-ic">' + icon(ic) + '</span><h1>' + title + '</h1>' + body + '<div class="m-empty-acts">' + acts + '</div></div>';
   function nopass() {
+    // The gym set up on this phone, if any (not the example gym).
+    const gym = S.state.setup && !S.state.example ? S.state.gym : null;
     if (ciOpen) {
-      const own = S.state.setup && !S.state.example;
-      return '<div class="m-empty"><span class="m-empty-ic">' + icon('scan') + '</span><h1>' + (own ? 'This is your gym’s check-in QR' : 'Open your gym app first') + '</h1>' +
-        '<p>' + (own ? 'Members scan it with their Gymzaro app to check in. You see them on Today in your gym app.' : 'To check in, open the app link your gym sent you on WhatsApp, then tap Scan to check in. If you’ve added the app to your home screen, open it from there.') + '</p>' +
-        '<div class="m-empty-acts">' + (own ? '<a class="btn primary" href="#owner">Open gym app</a>' : '<a class="btn ghost" href="#home">What is Gymzaro?</a>') + '</div></div>';
+      // Only that gym's own QR is "your gym's". Another gym's QR does nothing on this phone.
+      const q = S.parseCi('ci=' + ciOpen);
+      if (gym && q && q.code === gym.code) {
+        return emptyView('scan', 'This is your gym’s check-in QR', '<p>Members scan it with their Gymzaro app to check in. You see them on Today in your gym app.</p>', '<a class="btn primary" href="#owner">Open gym app</a>');
+      }
+      if (gym) {
+        return emptyView('scan', 'This QR is for another gym', '<p>This phone has the gym app of <b>' + esc(gym.name) + '</b>. This check-in QR belongs to a different gym, so it does nothing here. That gym’s members scan it with their own Gymzaro app.</p>',
+          '<a class="btn ghost" href="#owner">Open your gym app</a>');
+      }
+      return emptyView('scan', 'This is a gym’s check-in QR',
+        '<p><b>Already a member?</b> Open the app link your gym sent you on WhatsApp, then tap Scan to check in. If you added the app to your home screen, open it from there.</p>' +
+        '<p><b>New here?</b> Ask at the desk to join. The gym adds you and sends your own app link on WhatsApp, with your plan, the prices and how to pay.</p>',
+        '<a class="btn ghost" href="#home">What is Gymzaro?</a><a class="link" href="#owner">I run this gym</a>');
+    }
+    // A member's pass, opened on a phone without a gym: only the gym's own phone can check them in with it.
+    if (passOpen) {
+      return emptyView('qr', 'This is a member’s pass',
+        '<p>The gym scans it at the desk to check the member in. It works only on the phone that has the gym’s Gymzaro app.</p>' +
+        '<p><b>Member?</b> Open the app link your gym sent you on WhatsApp. It has your plan, the prices and how to pay.</p>' +
+        '<p><b>Your gym?</b> ' + (CB.cloud.ready() ? 'Sign in with your owner login on this phone, then scan the pass again.' : 'Scan it with the phone that has your gym app.') + '</p>',
+        '<a class="btn primary" href="#owner">I run this gym</a><a class="link" href="#home">What is Gymzaro?</a>');
     }
     return '<div class="m-empty"><span class="m-empty-ic">' + icon(bad ? 'alert' : 'qr') + '</span>' +
       '<h1>' + (bad ? 'This link isn’t complete' : 'Your gym app') + '</h1>' +
@@ -1188,16 +1209,19 @@
     document.addEventListener('visibilitychange', onBack);
     ciOpen = pendingCi;
     pendingCi = '';
+    passOpen = pendingPass;
+    pendingPass = false;
     if (ciOpen && data) tab = 'home';
     draw(true);
     if (ciOpen && data) { const v = ciOpen; setTimeout(() => runScanned(v), 60); }
+    if (passOpen && data) setTimeout(() => U.toast('That’s a member’s pass. The gym scans it at the desk to check members in.'), 60);
     sendSaved();
     if (data && canScan(data) && !preview()) setTimeout(() => CB.scan.warm(), ciOpen ? 0 : 600);
     return () => {
       document.removeEventListener('gymzaro-installable', onInstallable);
       window.removeEventListener('online', onBack);
       document.removeEventListener('visibilitychange', onBack);
-      ciOpen = '';
+      ciOpen = ''; passOpen = false;
       host = null; tmpGoal = null; goalEdit = false;
       if (mode === 'preview') { mode = 'none'; data = null; mem = null; memPics = null; }
     };
@@ -1205,6 +1229,8 @@
 
   // Called by the router for #ci=… (the gym's check-in QR, scanned with the phone's camera app).
   const scanned = (v) => { pendingCi = String(v || ''); };
+  // Called by the router for #in=… (a member's pass) on a phone without a gym.
+  const passScanned = () => { pendingPass = true; };
 
-  CB.member = { render, open, preview: showPreview, scanned };
+  CB.member = { render, open, preview: showPreview, scanned, passScanned };
 })();

@@ -1,5 +1,6 @@
 /* Gymzaro — router. #home is the website, #owner the gym's app, #member the member's app.
-   #pass=… is a member's personal link; #in=… is a member's QR pass, scanned with the gym's phone;
+   #pass=… is a member's personal link; #in=… is a member's QR pass, scanned with the gym's phone (a phone
+   without a gym says what it is);
    #ci=… is a gym's check-in QR, scanned with a member's phone;
    #gym=… is a gym's own page; #start is where the installed app opens. */
 (function () {
@@ -36,6 +37,13 @@
     // The gym's check-in QR, scanned with a phone's own camera app: the member's app checks them in.
     if (raw.startsWith('ci=')) {
       CB.member.scanned(decodeURIComponent(raw.slice(3)));
+      history.replaceState(null, '', '#member');
+      show('member');
+      return;
+    }
+    // A member's pass checks them in only on the phone that has their gym. A phone without a gym explains it.
+    if (raw.startsWith('in=') && !CB.store.state.setup) {
+      CB.member.passScanned();
       history.replaceState(null, '', '#member');
       show('member');
       return;
