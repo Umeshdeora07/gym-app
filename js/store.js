@@ -1171,6 +1171,15 @@
     return d;
   }
   const pageLink = () => appUrl() + '#gym=' + encode(pageData());
+  // The gym's page as its phone keeps it online for new people who scan the check-in QR (js/cloud.js), and a short
+  // sign of what's in it, apart from its date, to tell when it has changed.
+  const pageCode = () => encode(pageData());
+  function pageSig() {
+    const s = JSON.stringify(Object.assign(pageData(), { t: '' }));
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return (h >>> 0).toString(36) + '.' + s.length;
+  }
   function encode(o) {
     const bytes = new TextEncoder().encode(JSON.stringify(o));
     let bin = '';
@@ -1569,7 +1578,7 @@
     cleanBody, setBody, setLeadBody,
     exportData, markBackup, checkBackup, importData, wipe, planGet, planPut, example, loadExample, examplePass, examplePage, subscribe,
     syncApply, syncSet, syncSave,
-    passData, passLink, pageData, pageLink, encode, decode, decodePage, checkinUrl, upiLink, fill, appUrl, savePay, payWays, cleanPay, IFSC_RE, payQrInfo, payQrText,
+    passData, passLink, pageData, pageLink, pageCode, pageSig, encode, decode, decodePage, checkinUrl, upiLink, fill, appUrl, savePay, payWays, cleanPay, IFSC_RE, payQrInfo, payQrText,
     ciLink, parseCi, qrOn, qrOff, newQrKey, qrUploads, qrUploaded, qrDeleted, qrSynced, qrCheckins, rand, dayKey,
     sod, addDays, addMonths, endFor, diffDays, iso, fromIso, digits, waNum, validPhone, int,
     phoneInfo, phoneProblem, cleanPhone, nameProblem, tidyName,

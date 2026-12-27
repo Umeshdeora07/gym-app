@@ -4,7 +4,7 @@ rules_version = '2';
 // Publish it with tools/publish-rules.py (see the README), or paste it into Firebase console → Firestore Database →
 // Rules and press Publish. Each gym can only see its own data, and a member can only add a check-in for themselves,
 // with the key from the gym's QR and the secret code from their own app link. With owner login, a gym's data is
-// kept under its owner's account, and only that account can read it.
+// kept under its owner's account, and only that account can read it. A gym's page (plans and prices) is public.
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
@@ -122,6 +122,21 @@ service cloud.firestore {
           && exists(/databases/$(database)/documents/gyms/$(gid)/members/$(request.resource.data.m))
           && request.resource.data.s == get(/databases/$(database)/documents/gyms/$(gid)/members/$(request.resource.data.m)).data.s;
       }
+    }
+
+    // A gym's page: its plans, prices, timings and WhatsApp number, as in its page link (added 27 December 2026).
+    // The gym's phone keeps it here, under the QR ID printed in its check-in QR, so a new person who scans that QR
+    // sees the gym's plans and prices. Anyone can open one by its ID, nobody can list them, and only the gym's own
+    // account can change or delete it.
+    match /pages/{gid} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if owns(gid)
+        && request.resource.data.keys().hasOnly(['d', 't'])
+        && request.resource.data.keys().hasAll(['d', 't'])
+        && text(request.resource.data.d, 2, 20000)
+        && request.resource.data.t == request.time;
+      allow delete: if owns(gid);
     }
   }
 }

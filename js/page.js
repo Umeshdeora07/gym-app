@@ -8,10 +8,13 @@
   const TIMES = [['morning', 'Morning'], ['afternoon', 'Afternoon'], ['evening', 'Evening']];
   const GOALS = [['lose weight', 'Lose weight'], ['build muscle', 'Build muscle'], ['get fit', 'Get fit']];
 
-  let host = null, d = null, title0 = '';
+  // qr: the page opened for a new person who scanned the gym's check-in QR (qrNext: it's about to).
+  let host = null, d = null, title0 = '', qr = false, qrNext = false;
 
   // Called by the router for #gym=…
-  function open(b64) { d = S.decodePage(b64); }
+  function open(b64) { d = S.decodePage(b64); qr = qrNext; qrNext = false; }
+  // Called by the member's app just before it opens the page from the gym's check-in QR.
+  const fromQr = () => { qrNext = true; };
 
   // Parts of the day for "best time for your trial": only the ones when the gym is open.
   const PARTS = { morning: [300, 720], afternoon: [720, 960], evening: [960, 1410] };
@@ -37,7 +40,8 @@
     }
     const g = d.g, ot = U.openText(g), num = g.p;
     const ex = !!d.x;
-    const bar = mine() ? '<div class="m-bar">' + icon('eye') + '<span>This is your gym’s page</span><button class="btn sm ghost" type="button" data-pg="copy">' + icon('link') + ' Copy link</button><a class="btn sm ghost" href="#owner">' + icon('back') + ' Back</a></div>' : '';
+    const qrBar = qr && !mine() ? '<div class="m-bar pg-qr">' + icon('scan') + '<span><b>Already a member?</b> Check in from your Gymzaro app: open it from your home screen, or open the link the gym sent you on WhatsApp.</span></div>' : '';
+    const bar = mine() ? '<div class="m-bar">' + icon('eye') + '<span>This is your gym’s page</span><button class="btn sm ghost" type="button" data-pg="copy">' + icon('link') + ' Copy link</button><a class="btn sm ghost" href="#owner">' + icon('back') + ' Back</a></div>' : qrBar;
     const link = (href, cls, ic, label, act) => ex || !href ? '<button class="btn ' + cls + '" type="button" data-pg="' + (ex ? 'ex' : act || 'none') + '">' + icon(ic) + ' ' + label + '</button>' : '<a class="btn ' + cls + '" href="' + esc(href) + '" target="_blank" rel="noopener">' + icon(ic) + ' ' + label + '</a>';
     const maps = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(g.n + (g.a ? ', ' + g.a : ''));
     host.innerHTML = bar + '<div class="pg-wrap">' +
@@ -166,5 +170,5 @@
     return () => { host = null; document.title = title0; };
   }
 
-  CB.page = { render, open };
+  CB.page = { render, open, fromQr };
 })();

@@ -4,6 +4,8 @@
      gyms/{gym ID}                     the gym's name, the key printed in its QR and which account owns it
      gyms/{gym ID}/members/{member ID} one secret code per member, so only real members can check in
      gyms/{gym ID}/checkins/{ID_day}   a check-in, until the gym's phone picks it up and deletes it
+     pages/{gym ID}                    the gym's page (its plans, prices, timings and WhatsApp number, as in its page
+                                       link), so a new person who scans the check-in QR sees it; anyone can read it
      billing/{plan code}               the gym's Gymzaro plan: its name, area, WhatsApp number, how many members it
                                        has, and how long it has paid for (see js/plan.js)
      pays/{ID}                         a gym's "I've paid" note, until Gymzaro's admin has checked it
@@ -175,6 +177,9 @@
   async function clear(names) {
     for (let i = 0; i < names.length; i += 200) await commit(names.slice(i, i + 200).map((n) => ({ delete: n })), true);
   }
+  // The gym's page (code: the text of its page link). Only the gym's own account can write it.
+  const pagePut = (gid, code) => commit([{ update: { name: docName('pages/' + gid), fields: fields({ d: code }) },
+    updateTransforms: [{ fieldPath: 't', setToServerValue: 'REQUEST_TIME' }] }], true);
 
   /* ---------- the member's side ----------
      o: { gid, key (from the gym's QR), m (member ID), s (their secret code), day ('YYYYMMDD'), c }.
@@ -183,6 +188,11 @@
   async function checkIn(o) {
     const r = await commit([writeNew('gyms/' + o.gid + '/checkins/' + o.m + '_' + o.day, { m: o.m, s: o.s, k: o.key, day: o.day, c: Math.max(0, Math.round(o.c || 0)) }, 't')], false);
     return when(r && r.commitTime) || Date.now();
+  }
+
+  // A new person scanned a gym's check-in QR: the gym's page, by the QR ID in it. '' when the gym keeps none online.
+  async function pageGet(gid) {
+    try { return String(plain(await db('GET', docUrl('pages/' + gid), null, false)).d || ''); } catch (e) { if (e.code === 'NOT_FOUND') return ''; throw e; }
   }
 
   /* ---------- the gym's Gymzaro plan (js/plan.js) ----------
@@ -275,6 +285,6 @@
     await commit([{ delete: docName('owners/' + uid) }], true);
   }
 
-  CB.cloud = { ready, session, signIn, signOut, resetPassword, claimGym, setGym, putMembers, dropMembers, inbox, clear, checkIn,
+  CB.cloud = { ready, session, signIn, signOut, resetPassword, claimGym, setGym, putMembers, dropMembers, inbox, clear, pagePut, checkIn, pageGet,
     billGet, billMake, billInfo, payNote, adminList, adminSet, adminDrop, ownHead, ownParts, ownSave, ownDrop };
 })();

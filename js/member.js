@@ -19,6 +19,8 @@
   // open; ciOpen is the one it opened with. pendingPass and passOpen: the same for a member's pass (#in=…)
   // opened on a phone without a gym.
   let pendingCi = '', ciOpen = '', pendingPass = false, passOpen = false;
+  // ciWait: getting the gym's page for a new person who scanned its check-in QR.
+  let ciWait = false;
 
   const readMe = () => { try { return JSON.parse(localStorage.getItem(ME_KEY)) || {}; } catch (e) { return {}; } };
   const writeMe = (o) => { try { localStorage.setItem(ME_KEY, JSON.stringify(o)); return true; } catch (e) { return false; } };
@@ -126,6 +128,7 @@
         return emptyView('scan', 'This QR is for another gym', '<p>This phone has the gym app of <b>' + esc(gym.name) + '</b>. This check-in QR belongs to a different gym, so it does nothing here. That gym’s members scan it with their own Gymzaro app.</p>',
           '<a class="btn ghost" href="#owner">Open your gym app</a>');
       }
+      if (ciWait) return '<div class="m-empty"><span class="m-empty-ic"><span class="spinner"></span></span><h1>One moment</h1><p>Getting this gym’s plans and prices…</p></div>';
       return emptyView('scan', 'This is a gym’s check-in QR',
         '<p><b>Already a member?</b> Open the app link your gym sent you on WhatsApp, then tap Scan to check in. If you added the app to your home screen, open it from there.</p>' +
         '<p><b>New here?</b> Ask at the desk to join. The gym adds you and sends your own app link on WhatsApp, with your plan, the prices and how to pay.</p>',
@@ -145,12 +148,15 @@
       '<div class="m-empty-acts"><a class="btn ghost" href="#home">What is Gymzaro?</a><a class="link" href="#owner">I run a gym</a></div></div>';
   }
 
+  const top = (d) => '<header class="m-top">' + gymAv(d) + '<div><small>' + esc(d.g.n) + '</small><b>' + hello() + ', ' + esc(first(d.m.n)) + '</b></div></header>';
   function app(anim) {
     const d = data, I = info(d);
+    // A plan that has ended locks the app: the member sees how to renew, and nothing else, until the gym's new link.
+    if (I.status === 'expired') return top(d) + '<div class="m-body" id="mBody"><div class="m-in' + (anim ? ' enter' : '') + '">' + lockTab(d, I) + '</div></div>';
     const tabs = [['home', 'Home', 'home'], ['train', 'Train', 'dumbbell'], ['goal', 'My goal', 'target'], ['plan', 'My plan', 'card']].concat(d.a.length ? [['shop', 'Extras', 'bag']] : []);
     if (!tabs.some((t) => t[0] === tab)) tab = 'home';
     const body = tab === 'plan' ? planTab(d, I) : tab === 'shop' ? shopTab(d) : tab === 'goal' ? goalTab(d) : tab === 'train' ? trainTab(d) : homeTab(d, I);
-    return '<header class="m-top">' + gymAv(d) + '<div><small>' + esc(d.g.n) + '</small><b>' + hello() + ', ' + esc(first(d.m.n)) + '</b></div></header>' +
+    return top(d) +
       '<div class="m-body" id="mBody"><div class="m-in' + (anim ? ' enter' : '') + '">' + body + '</div></div>' +
       '<nav class="m-nav" style="--n:' + tabs.length + '" aria-label="Sections">' + tabs.map((t) => '<button type="button" data-tab="' + t[0] + '"' + (t[0] === tab ? ' class="on" aria-current="page"' : '') + '>' + icon(t[2]) + '<span>' + t[1] + '</span></button>').join('') + '</nav>';
   }
@@ -160,11 +166,12 @@
   }
   const tabBtn = (t, label) => '<button class="btn sm primary" type="button" data-tab="' + t + '">' + label + '</button>';
 
+  const POW = '<p class="m-pow">Gym app by <b>' + CB.brand.name + '</b> · <a href="privacy.html" target="_blank" rel="noopener">Privacy</a></p>';
+
   /* ---------- home ---------- */
   function homeTab(d, I) {
     let out = '';
-    if (I.status === 'expired') out += alertCard('red', 'alert', 'Your plan ended on ' + date(I.end), 'Renew to keep training.', tabBtn('plan', 'Renew'));
-    else if (I.status === 'ending') out += alertCard('amber', 'calendar', I.left === 0 ? 'Your plan ends today' : 'Your plan ends in ' + plural(I.left, 'day'), 'Renew now so there’s no break.', tabBtn('plan', 'Renew'));
+    if (I.status === 'ending') out += alertCard('amber', 'calendar', I.left === 0 ? 'Your plan ends today' : 'Your plan ends in ' + plural(I.left, 'day'), 'Renew now so there’s no break.', tabBtn('plan', 'Renew'));
     else if (I.paused) out += alertCard('blue', 'pause', 'Paused till ' + date(I.till), 'Your end date has moved forward. Checking in ends the pause early.', '');
     if (d.du) out += alertCard('violet', 'rupee', money(d.du[0]) + ' left to pay', 'For ' + esc(d.du[1] || 'your plan') + '. Pay by UPI here, or at the desk.', '<button class="btn sm primary" type="button" data-act="payDue">Pay</button>');
 
@@ -182,7 +189,7 @@
 
     out += reviewCard(d) + referCard(d) + installCard();
 
-    out += '<p class="m-foot">Plan dates and prices as of ' + dateY(S.fromIso(d.t) || Date.now()) + '. ' + esc(d.g.n) + ' sends you a new link when they change.</p><p class="m-pow">Gym app by <b>' + CB.brand.name + '</b> · <a href="privacy.html" target="_blank" rel="noopener">Privacy</a></p>';
+    out += '<p class="m-foot">Plan dates and prices as of ' + dateY(S.fromIso(d.t) || Date.now()) + '. ' + esc(d.g.n) + ' sends you a new link when they change.</p>' + POW;
     return out;
   }
 
@@ -249,7 +256,12 @@
   function endedModal(d) {
     U.modal('Your plan has ended', '<p class="muted">Your ' + esc(d.m.p) + ' plan ended on ' + dateY(info(d).end) + '. Renew it to check in. If you’ve renewed already, open the new link ' + esc(d.g.n) + ' sent you.</p>' +
       '<div class="modal-actions"><button class="btn ghost" type="button" data-close>Close</button><button class="btn primary" type="button" id="ciRenew">Renew</button></div>',
-      (card, close) => $('#ciRenew', card).addEventListener('click', () => { close(); goTab('plan'); }), { focus: false });
+      (card, close) => $('#ciRenew', card).addEventListener('click', () => {
+        close();
+        // The locked app shows the plans already: go down to them.
+        const h = host && $('.m-lock ~ .m-h', host);
+        if (h) h.scrollIntoView({ behavior: U.reduced() ? 'auto' : 'smooth', block: 'start' }); else goTab('plan');
+      }), { focus: false });
   }
   // q: the gym's QR. o.anyway: the member said they're at the gym although the timings say it's closed.
   async function sendIn(d, q, o) {
@@ -972,6 +984,30 @@
   }
   const payLabel = (d) => icon('wallet') + ' Pay ' + money(d.p[pick][2]);
 
+  /* The app once the plan has ended: renew and pay the gym, or, once renewed, open the new link the gym sends with
+     the receipt. Workouts, weigh-ins and photos stay saved on the phone, and come back with the new link. */
+  function lockTab(d, I) {
+    return '<section class="m-card m-lock"><span class="m-lock-ic">' + icon('lock') + '</span><h1>Your plan has ended</h1>' +
+      '<p>Your ' + esc(d.m.p) + ' plan at ' + esc(d.g.n) + ' ended on <b>' + dateY(I.end) + '</b>. Renew it to check in and use your app again.</p>' +
+      '<small>Your workouts and progress stay saved on this phone.</small></section>' +
+      planTab(d, I) +
+      '<section class="m-card m-paid"><b>Renewed already?</b><small>Open the new app link ' + esc(d.g.n) + ' sent you on WhatsApp with your receipt. It opens your app again.</small>' +
+      '<button class="btn wa wide" type="button" data-act="askLink">' + icon('chat') + ' Ask for my new link</button>' +
+      // The app on the home screen: on an iPhone it keeps its own storage, so a link opened from WhatsApp doesn't reach it.
+      (U.install.installed() && !preview() ? '<small class="m-paste">Still locked here? Press and hold the link in WhatsApp, tap Copy, then paste it here.</small>' +
+        '<form class="wt-form" id="linkForm" novalidate><input name="lk" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your new link" aria-label="Your new app link"><button class="btn sm primary" type="submit">Open</button></form>' : '') +
+      '</section>' +
+      '<p class="m-foot">Plan dates and prices as of ' + dateY(S.fromIso(d.t) || Date.now()) + '.</p>' + POW;
+  }
+  // A new app link pasted into the locked app (the whole WhatsApp message is fine too).
+  function openPasted(text) {
+    const m = /#pass=([A-Za-z0-9_-]+)/.exec(String(text || ''));
+    const d = m ? S.decode(m[1]) : null;
+    if (!d) { U.toast('That isn’t a Gymzaro app link. Copy the whole link from WhatsApp.', 'warn'); return; }
+    if (info(d).status === 'expired') { U.toast('That link’s plan has ended too. Ask the gym for your new link.', 'warn'); return; }
+    location.hash = 'pass=' + m[1];
+  }
+
   function shopTab(d) {
     const cats = Object.keys(S.CATS).filter((k) => d.a.some((a) => a[3] === k));
     if (cat !== 'all' && !cats.includes(cat)) cat = 'all';
@@ -1071,6 +1107,7 @@
       case 'cat': cat = b.dataset.c; draw(false); break;
       case 'call': U.toast(preview() ? 'In the member’s app, this calls the gym' : 'The gym hasn’t added a phone number', 'warn'); break;
       case 'waGym': toGym(iAm(d)); break;
+      case 'askLink': toGym(iAm(d) + ' I’ve renewed my plan. Please send me my new app link.', 'Ask for your new link'); break;
       case 'askPause': {
         const n = +($('input[name=pz]:checked', host) || { value: 14 }).value;
         toGym(iAm(d) + ' I’ll be away and would like to pause my plan for ' + n + ' days from ' + dateY(Date.now()) + '.', 'Ask for a pause');
@@ -1158,6 +1195,7 @@
   }
   function onSubmit(e) {
     if (e.target.id === 'goalForm') { e.preventDefault(); saveGoal(e.target); return; }
+    if (e.target.id === 'linkForm') { e.preventDefault(); openPasted(e.target.elements.lk.value); return; }
     if (e.target.id !== 'wtForm') return;
     e.preventDefault();
     const kg = Math.round(parseFloat(String(e.target.elements.kg.value).replace(',', '.')) * 10) / 10;
@@ -1195,6 +1233,19 @@
     U.toast(preview() ? 'Here’s the plan. In the member’s app it’s saved on their phone.' : 'Your plan is ready');
   }
 
+  /* A new person scanned a gym's check-in QR: open the gym's page, with its plans and prices, if the gym's phone keeps
+     it online (js/owner.js). Without it, or a signal, after 12 seconds at most, the words for members and new people. */
+  async function ciPage(v) {
+    const q = S.parseCi('ci=' + v);
+    let b = '';
+    try { b = q ? await Promise.race([CB.cloud.pageGet(q.gid), new Promise((ok) => setTimeout(() => ok(''), 12000))]) : ''; } catch (e) { b = ''; }
+    if (!host || ciOpen !== v) return;
+    const pg = b ? S.decodePage(b) : null;
+    if (pg && !pg.x && pg.g.k === q.code) { CB.page.fromQr(); location.replace('#gym=' + b); return; }
+    ciWait = false;
+    draw(false);
+  }
+
   function render(rootEl) {
     if (mode !== 'preview' && mode !== 'link') loadSaved();
     rootEl.innerHTML = '<div class="member view" id="member"></div>';
@@ -1212,16 +1263,19 @@
     passOpen = pendingPass;
     pendingPass = false;
     if (ciOpen && data) tab = 'home';
+    // A new person (no member link, no gym on this phone): the gym's page, if the gym keeps it online.
+    ciWait = !!ciOpen && !data && !(S.state.setup && !S.state.example) && CB.cloud.ready();
     draw(true);
+    if (ciWait) ciPage(ciOpen);
     if (ciOpen && data) { const v = ciOpen; setTimeout(() => runScanned(v), 60); }
     if (passOpen && data) setTimeout(() => U.toast('That’s a member’s pass. The gym scans it at the desk to check members in.'), 60);
     sendSaved();
-    if (data && canScan(data) && !preview()) setTimeout(() => CB.scan.warm(), ciOpen ? 0 : 600);
+    if (data && canScan(data) && !preview() && info(data).status !== 'expired') setTimeout(() => CB.scan.warm(), ciOpen ? 0 : 600);
     return () => {
       document.removeEventListener('gymzaro-installable', onInstallable);
       window.removeEventListener('online', onBack);
       document.removeEventListener('visibilitychange', onBack);
-      ciOpen = ''; passOpen = false;
+      ciOpen = ''; passOpen = false; ciWait = false;
       host = null; tmpGoal = null; goalEdit = false;
       if (mode === 'preview') { mode = 'none'; data = null; mem = null; memPics = null; }
     };

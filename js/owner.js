@@ -1671,6 +1671,7 @@
         qrErr = null;
         if (got.length) qrArrived(got);
         else if (loud) U.toast('All up to date. No new check-ins.');
+        await pageSync(gid);
       } catch (e) {
         qrErr = e;
         if (e.code !== 'offline') console.warn('Gymzaro online:', e.code);
@@ -1681,6 +1682,26 @@
       }
     })();
     return qrBusy;
+  }
+  /* The gym's page (plans, prices, timings), kept online so a new person who scans the check-in QR sees it. Sent when
+     it changes, and once a week so its "Prices as of" date stays recent. It never holds up check-ins: when Gymzaro
+     online refuses it (its rules from before 27 December 2026), it's tried again when the app next opens, or in
+     6 hours. */
+  let pageWait = 0;
+  async function pageSync(gid) {
+    const on = S.state.online;
+    if (!on || !S.state.qr || S.state.qr.id !== gid || ex() || Date.now() < pageWait) return;
+    const sig = S.pageSig();
+    if (on.pg === sig && Date.now() - (on.pgAt || 0) < 7 * 864e5) return;
+    const code = S.pageCode();
+    if (code.length > 20000) return;
+    try {
+      await Q.pagePut(gid, code);
+      S.qrSynced({ pg: sig, pgAt: Date.now() });
+    } catch (e) {
+      if (e.code === 'PERMISSION_DENIED') pageWait = Date.now() + 6 * 36e5;
+      else if (e.code !== 'offline') console.warn('Gymzaro online (page):', e.code);
+    }
   }
   // Soon after a member is added or deleted, so a new member can check in straight away.
   function qrSoon() { clearTimeout(qrSoonT); if (qrLive()) qrSoonT = setTimeout(() => qrSync(), 1200); }
@@ -1732,7 +1753,7 @@
     else acts = btn('qrPoster', 'Print QR poster', 'print', 'primary') + btn('qrNow', 'Check now', 'refresh') + btn('qrNew', 'New QR code', 'qr') + (Y.isOn() ? '' : btn('qrOut', 'Sign out', 'out'));
     return setCard('set-qr', 'Check-in QR', 'Your gym’s own QR code. Members scan it with their Gymzaro app to check in, so no one needs to be at the desk.',
       '<div class="qr-set"><div class="qr-mini">' + U.qrSvg(S.ciLink(), 'Your gym’s check-in QR', 'L') + '</div><div>' + qrStatHtml() +
-        (on && live ? '<p class="fine">Account: ' + esc(on.email) + '. If a member’s app has no “Scan to check in” button, send them their app link again: open the member and tap Send app link.</p>' : '') + '</div></div>' +
+        (on && live ? '<p class="fine">New people who scan it with their phone’s camera see your plans and prices. Account: ' + esc(on.email) + '. If a member’s app has no “Scan to check in” button, send them their app link again: open the member and tap Send app link.</p>' : '') + '</div></div>' +
       '<div class="row-btns">' + acts + '</div>');
   }
 
@@ -1761,7 +1782,7 @@
       '<div class="poster ci-poster" id="poster"><div class="poster-in">' + (g.area ? '<small>' + esc(g.area) + '</small>' : '') + '<h2>' + esc(g.name) + '</h2>' +
         '<b class="ci-go">' + icon('scan') + ' Scan to check in</b>' + U.qrSvg(S.ciLink(), 'Check-in QR for ' + g.name, 'L') +
         '<ol class="ci-steps"><li>Open your <b>Gymzaro</b> app</li><li>Tap <b>Scan to check in</b></li><li>Point your camera at this QR</li></ol>' +
-        '<span class="poster-by">No app yet? Ask at the desk for your app link.</span></div></div>' +
+        '<span class="poster-by">New here? Scan it with your phone’s camera to see our plans and prices.</span></div></div>' +
       '<p class="fine">If printing doesn’t open here, take a screenshot of the poster and print that.</p>' +
       '<div class="modal-actions"><button class="btn ghost" type="button" data-close>Close</button><button class="btn primary" type="button" id="psPrint">' + icon('print') + ' Print</button></div>',
       wirePrint, { focus: false, cls: 'sheet' });
